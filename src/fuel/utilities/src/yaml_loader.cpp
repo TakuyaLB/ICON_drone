@@ -1,0 +1,248 @@
+#include "utilities/yaml_loader.h"
+
+// functions for converting between YAML::Node and Eigen::VectorXd
+namespace YAML
+{
+  template <>
+  struct convert<Eigen::VectorXd>
+  {
+    static YAML::Node encode(const Eigen::VectorXd& eigen_vector)
+    {
+      YAML::Node YAML_node;
+      int idx;
+      for (idx = 0; idx < eigen_vector.rows(); idx++)
+        YAML_node.push_back(eigen_vector(idx));
+      return YAML_node;
+    }
+
+    static bool decode(const YAML::Node& YAML_node, Eigen::VectorXd& eigen_vector)
+    {
+      if (!YAML_node.IsSequence())
+        return false;
+      eigen_vector.resize(YAML_node.size());
+      for (size_t idx = 0; idx < YAML_node.size(); idx++)
+        eigen_vector(idx) = YAML_node[idx].as<double>();
+      return true;
+    }
+  };
+} // namespace YAML
+
+namespace utilities
+{
+  AllParams loadParamsFromYaml(const std::string& file_path)
+  {
+    AllParams params;
+    YAML::Node config = YAML::LoadFile(file_path);
+
+    loadSysParams(params, config);
+    loadConstraints(params, config);
+    loadMPCParams(params, config);
+    loadGovernorParams(params, config);
+
+    return params;
+  }
+
+  void loadSysParams(AllParams& params, const YAML::Node& config)
+  {
+    // generic parameters
+    params.sys_params.g = config["g"].as<double>();
+    params.sys_params.agent_mass = config["agent_mass"].as<double>();
+    params.sys_params.agent_size = config["agent_size"].as<double>();
+    params.sys_params.state_dim = config["state_dim"].as<int>();
+    params.sys_params.ctrl_input_dim = config["ctrl_input_dim"].as<int>();
+    params.sys_params.state_ctrl_input_dim = params.sys_params.state_dim + params.sys_params.ctrl_input_dim;
+    params.sys_params.equilib_dim = config["equilib_dim"].as<int>();
+    double equilib_yaw = params.sys_params.equilib_yaw = config["equilib_yaw"].as<double>();
+    double sampling_time = params.sys_params.sampling_time = config["sampling_time"].as<double>();
+    int num_intervals = params.sys_params.discretization_integration_num_intervals = config["discretization_integration_num_intervals"].as<int>();
+    params.MPC_params.N = config["N"].as<int>(); // this is loaded here as it is used in loadConstraints()
+
+    // constuction of the continuous-time A and B system matrices
+    Eigen::MatrixXd G(3, 3); // intermediate matrix
+    double sin_equilib_yaw = std::sin(equilib_yaw);
+    double cos_equilib_yaw = std::cos(equilib_yaw);
+    // clang-format off
+    G << sin_equilib_yaw, cos_equilib_yaw, 0.0,
+        -cos_equilib_yaw, sin_equilib_yaw, 0.0,
+         0.0,             0.0,             0.0;
+    // clang-format on
+    G *= params.sys_params.g;
+    Eigen::MatrixXd A_continuous = Eigen::MatrixXd::Zero(9, 9);
+    A_continuous.block(0, 3, 3, 3).setIdentity();
+    A_continuous.block(3, 6, 3, 3) = G;
+    Eigen::MatrixXd B_continuous = Eigen::MatrixXd::Zero(9, 4);
+    B_continuous.block(6, 1, 3, 3).setIdentity();
+    B_continuous(5, 0) = 1.0 / params.sys_params.agent_mass;
+
+    // --- DISCRETIZATION ---
+    // zero-order hold is used (taken from the MECH 468/509 lecture notes)
+
+    // A_discrete = exp(AT)
+    params.sys_params.A_matrix = (A_continuous * params.sys_params.sampling_time).exp();
+
+    // B_discrete = (integral_0^T exp(At) dt) * B
+    int interval_idx;
+    Eigen::MatrixXd integrated_term = Eigen::MatrixXd::Identity(9, 9); // setting it to the identity matrix takes care of left endpoint
+    for (interval_idx = 1; interval_idx < num_intervals; interval_idx++)
+      integrated_term += 2.0 * (A_continuous * (sampling_time * interval_idx / num_intervals)).exp(); // points between the left and right endpoints
+    integrated_term += 2.0 * (A_continuous * (sampling_time * interval_idx / num_intervals)).exp();   // right endpoint
+    integrated_term *= sampling_time / (2.0 * num_intervals);
+    params.sys_params.B_matrix = integrated_term * B_continuous;
+  }
+
+  void loadConstraints(AllParams& params, const YAML::Node& config)
+  {
+    params.constraints.ctrl_input_min = config["ctrl_input_min"].as<Eigen::VectorXd>();
+    params.constraints.ctrl_input_max = config["ctrl_input_max"].as<Eigen::VectorXd>();
+    params.constraints.state_max = config["state_max"].as<Eigen::VectorXd>();
+    params.constraints.state_min = -params.constraints.state_max;
+    params.constraints.num_constraints = (params.MPC_params.N + 1) * (params.sys_params.state_dim + 1);
+  }
+
+  void loadMPCParams(AllParams& params, const YAML::Node& config)
+  {
+    Eigen::VectorXd Q_diag = config["Q_MPC_diagonal"].as<Eigen::VectorXd>();
+    params.MPC_params.Q_matrix = Q_diag.asDiagonal();
+    Eigen::VectorXd R_diag = config["R_MPC_diagonal"].as<Eigen::VectorXd>();
+    params.MPC_params.R_matrix = R_diag.asDiagonal();
+    computeMPCParams(params);
+  }
+
+  // this function calculatres all parameters that aren't directly loaded from the YAML file
+  void computeMPCParams(AllParams& params)
+  {
+    // shorthands
+    int state_dim = params.sys_params.state_dim;
+
+    // declarations
+    int predicted_step;
+    Eigen::VectorXd state_ctrl_input_max;
+    Eigen::VectorXd state_ctrl_input_min;
+    int row_start_idx;
+    int col_start_idx;
+    int row_idx;
+    int col_idx;
+    double state_space_constr_element;
+    int state_space_constr_idx;
+
+    params.MPC_params.decision_var_dim = params.MPC_params.N * params.sys_params.state_ctrl_input_dim + state_dim;
+    params.MPC_params.decision_var_init = Eigen::VectorXd::Zero(params.MPC_params.decision_var_dim);
+
+    solveLQR(params);
+
+    // decision variable upper bound
+    state_ctrl_input_max.resize(params.sys_params.state_ctrl_input_dim);
+    state_ctrl_input_max
+      << params.constraints.state_max,
+      params.constraints.ctrl_input_max;
+    params.MPC_params.decision_var_upper_bound.resize(params.MPC_params.decision_var_dim);
+    params.MPC_params.decision_var_upper_bound
+      << state_ctrl_input_max.colwise().replicate(params.MPC_params.N),
+      params.constraints.state_max;
+
+    // decision variable lower bound
+    state_ctrl_input_min.resize(params.sys_params.state_ctrl_input_dim);
+    state_ctrl_input_min
+      << params.constraints.state_min,
+      params.constraints.ctrl_input_min;
+    params.MPC_params.decision_var_lower_bound.resize(params.MPC_params.decision_var_dim);
+    params.MPC_params.decision_var_lower_bound
+      << state_ctrl_input_min.colwise().replicate(params.MPC_params.N),
+      params.constraints.state_min;
+
+    // state-space constraint matrix
+    params.MPC_params.state_space_constr = Eigen::MatrixXd::Zero( // initialize it to zero, otherwise we will be accessing rows that don't exist
+      state_dim * (params.MPC_params.N + 1), params.MPC_params.decision_var_dim);
+    params.MPC_params.state_space_constr.topLeftCorner(state_dim, state_dim).setIdentity(); // the first timestep is special since it is the initial condition
+    row_start_idx = state_dim;
+    col_start_idx = 0;
+    for (predicted_step = 1; predicted_step < params.MPC_params.N; predicted_step++)
+    {
+      params.MPC_params.state_space_constr.block(
+        row_start_idx, col_start_idx,
+        state_dim, params.sys_params.state_ctrl_input_dim + state_dim)
+        << params.sys_params.A_matrix,
+        params.sys_params.B_matrix,
+        Eigen::MatrixXd::Identity(state_dim, state_dim); // set a part of the matrix to [A, B, -I]
+      row_start_idx += state_dim;
+      col_start_idx += params.sys_params.state_ctrl_input_dim;
+    }
+
+    // convert state_space_constr to the format that IPOPT uses (i.e., a 1D array)
+    // we basically just loop over the entire matrix and extract the row and column indices of nonzero elements
+    params.MPC_params.state_space_constr_array.resize(params.MPC_params.state_space_constr.size());
+    params.MPC_params.state_space_constr_row_indices.resize(params.MPC_params.state_space_constr.size());
+    params.MPC_params.state_space_constr_col_indices.resize(params.MPC_params.state_space_constr.size());
+    state_space_constr_idx = 0;
+    for (row_idx = 0; row_idx < params.MPC_params.state_space_constr.rows(); row_idx++)
+      for (col_idx = 0; col_idx < params.MPC_params.state_space_constr.rows(); col_idx++)
+      {
+        state_space_constr_element = params.MPC_params.state_space_constr(row_idx, col_idx);
+        if (std::abs(state_space_constr_element) > params.zero_threshold)
+        {
+          params.MPC_params.state_space_constr_array(state_space_constr_idx) = state_space_constr_element;
+          params.MPC_params.state_space_constr_row_indices(state_space_constr_idx) = row_idx;
+          params.MPC_params.state_space_constr_col_indices(state_space_constr_idx) = col_idx;
+          state_space_constr_idx++;
+        }
+      }
+
+    // // TODO implement stuff for quadratic_weight (or just make a loop for computing the cost function)
+    // params.MPC_params.quadratic_weight;
+  }
+
+  // solver for the discrete Riccati equation;
+  // the algorithm used is from "Structure-Preserving Algorithms for Periodic Discrete-Time Algebraic Riccati Equations"
+  void solveLQR(AllParams& params, // this will be modified
+                double tolerance,
+                int max_iter)
+  {
+    // declarations and shorthands
+    int iter;
+    Eigen::MatrixXd B = params.sys_params.B_matrix;
+    Eigen::MatrixXd R = params.MPC_params.R_matrix;
+    Eigen::MatrixXd I = Eigen::MatrixXd::Identity(params.sys_params.state_dim, params.sys_params.state_dim);
+    Eigen::MatrixXd A;
+    Eigen::MatrixXd A_next;
+    Eigen::MatrixXd G;
+    Eigen::MatrixXd G_next;
+    Eigen::MatrixXd& P = params.MPC_params.P_matrix;
+    Eigen::MatrixXd P_next;
+
+    // initialization
+    A = params.sys_params.A_matrix;
+    G = B * R.inverse() * B.transpose();
+    P = params.MPC_params.Q_matrix;
+
+    // the solver loop
+    for (iter = 0; iter < max_iter; iter++)
+    {
+      // compute values for the next iteration
+      A_next = A * (I + G * P).inverse() * A;
+      G_next = G + A * (I + G * P).inverse() * G * A.transpose();
+      P_next = P + A.transpose() * P * (I + G * P).inverse() * A;
+
+      // update (cwiseAbs() computes the component-wise absolute value)
+      if ((P_next - P).cwiseAbs().maxCoeff() < tolerance)
+        break;
+      A = A_next;
+      G = G_next;
+      P = P_next;
+    }
+
+    // the LQR gain matrix
+    params.MPC_params.K_matrix = (R + B.transpose() * P * B).inverse() * B.transpose() * P * params.sys_params.A_matrix;
+  }
+
+  void loadGovernorParams(AllParams& params, const YAML::Node& config)
+  {
+    params.governor_params.scale_factor_thrust = config["scale_factor_thrust"].as<double>();
+    params.governor_params.scale_factor_obstacle = config["scale_factor_obstacle"].as<double>();
+    params.governor_params.scale_factor_angular_rate = config["scale_factor_angular_rate"].as<double>();
+    params.governor_params.interpolation_factor = config["interpolation_factor"].as<double>();
+    params.governor_params.max_iter_PathFG = config["max_iter_PathFG"].as<int>();
+    params.governor_params.lower_dsm_bound_PathFG = config["lower_dsm_bound_PathFG"].as<double>();
+    params.governor_params.upper_dsm_bound_PathFG = config["upper_dsm_bound_PathFG"].as<double>();
+  }
+
+} // namespace utilities

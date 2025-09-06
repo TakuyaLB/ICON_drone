@@ -1,0 +1,37 @@
+# system parameters
+g: 9.81 # gravitational acceleration
+agent_mass: 2.57921
+agent_size: 0.246
+state_dim: 9
+ctrl_input_dim: 4
+equilib_dim: 4
+equilib_yaw: 0.0
+sampling_time: 0.1
+discretization_integration_num_intervals: 200 # the larger, the more accurate
+
+# constraints
+ctrl_input_min: [-25.30, -1.57, -1.57, -1.57] # [thrust, omega_x,..., omega_z] in Newtons and radians
+ctrl_input_max: [8.892, 1.57,  1.57,  1.57]
+state_max:
+[
+  100, 100, 100, # x, y, z in meters
+  5, 5, 5,       # x_dot, y_dot, z_dot in m/s
+  0.5, 0.5, 0.5  # roll, pitch, yaw in rad
+]
+
+# MPC parameters
+N: 10
+Q_MPC_diagonal: [1, 1, 1, 0.5, 0.5, 0.5, 1, 1, 1]
+R_MPC_diagonal: [0.5, 5, 5, 5]
+
+# governor parameters
+scale_factor_thrust:    2.0
+scale_factor_angular_rate:    10.0
+scale_factor_obstacle:  5.0
+interpolation_factor:   0.5
+max_iter_PathFG:        50
+lower_dsm_bound_PathFG: 0
+upper_dsm_bound_PathFG: 1
+
+# controller manager parameters // TODO: not in use yet
+ctrl_freq: 10

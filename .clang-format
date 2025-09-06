@@ -1,0 +1,18 @@
+# this file specifies the formatting rules for clang-format
+# note that clang-format is a program, not a specific format!
+# this file should also be automatically detected by VS Code
+# if not, you can manually specify it in Settings > C_cpp > clang_format_style
+
+BasedOnStyle: LLVM # fun fact: LLVM used to be an acronym, but it's not anymore
+UseTab: Never
+IndentWidth: 2
+TabWidth: 2
+ContinuationIndentWidth: 2 # for indenting multiple lines
+ConstructorInitializerIndentWidth: 0 # same as above, but for initializer lists in constructors
+BreakBeforeBraces: Allman # always break before braces
+AllowShortIfStatementsOnASingleLine: true
+IndentCaseLabels: false
+ColumnLimit: 0 # i.e., no column limit
+NamespaceIndentation: All # indents the contents of namespaces
+FixNamespaceComments: true # automatically adds "// namespace ..."
+PointerAlignment: Left # use "int* ptr" or "int& ref" instead of "int *ptr" or "int& ref"

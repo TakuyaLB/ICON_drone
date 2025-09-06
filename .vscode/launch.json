@@ -1,0 +1,14 @@
+{
+    "version": "0.2.0",
+    "configurations": [ {
+        "name": "Controller manager",
+        "type": "cppdbg",
+        "request": "launch",
+        "program": "${workspaceFolder}/install/controller_manager/lib/controller_manager/controller_manager",
+        "stopAtEntry": true,
+        "cwd": "/home/serena",
+        "externalConsole": false,
+        "MIMode": "gdb",
+        "miDebuggerServerAddress": "localhost:3000"
+    } ]
+}

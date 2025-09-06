@@ -1,0 +1,340 @@
+#include "astar2.h"
+#include <sstream>
+
+using namespace std;
+using namespace Eigen;
+
+Astar::Astar(const std::shared_ptr<VoxelMap> map) : map_(map)
+{
+  cout << "Path_planner Astar initialized " << endl;
+
+  // Declare and get parameters in ROS2
+
+  // nh->get_parameter("astar/resolution_astar", resolution_);
+  // nh->get_parameter("astar/lambda_heu", lambda_heu_);
+  // nh->get_parameter("astar/max_search_time", max_search_time_);
+  // nh->get_parameter("astar/allocate_num", allocate_num_);
+
+  tie_breaker_ = 1.0 + 1.0 / 1000;
+
+  // this->edt_env_ = env;
+
+  /* ---------- map params ---------- */
+  // this->inv_resolution_ = 1.0 / resolution_;
+  map->getRegion(origin_, map_size_3d_);
+  // resolution_ = map->mp_.resolution_;
+  //  cout << "origin_: " << origin_.transpose() << endl;
+  //  cout << "map size: " << map_size_3d_.transpose() << endl;
+
+  path_node_pool_.resize(allocate_num_);
+  for (int i = 0; i < allocate_num_; i++)
+  {
+    path_node_pool_[i] = new Node;
+  }
+  use_node_num_ = 0;
+  iter_num_ = 0;
+  early_terminate_cost_ = 0.0;
+  cout << "Path_searching Astar2 init completed" << endl;
+}
+
+Astar::~Astar()
+{
+  for (int i = 0; i < allocate_num_; i++)
+    delete path_node_pool_[i];
+}
+
+// void Astar::init(const std::shared_ptr<rclcpp::Node> &nh, const std::shared_ptr<VoxelMap> map)
+// void Astar::init(const std::shared_ptr<VoxelMap> map)
+// {
+
+//   cout << "Path_planner Astar initialized " << endl;
+
+//   // Declare and get parameters in ROS2
+
+//   // nh->get_parameter("astar/resolution_astar", resolution_);
+//   // nh->get_parameter("astar/lambda_heu", lambda_heu_);
+//   // nh->get_parameter("astar/max_search_time", max_search_time_);
+//   // nh->get_parameter("astar/allocate_num", allocate_num_);
+
+//   tie_breaker_ = 1.0 + 1.0 / 1000;
+
+//   // this->edt_env_ = env;
+//   this->map_ = map;
+
+//   /* ---------- map params ---------- */
+//   this->inv_resolution_ = 1.0 / resolution_;
+//   map_->getRegion(origin_, map_size_3d_);
+//   cout << "origin_: " << origin_.transpose() << endl;
+//   cout << "map size: " << map_size_3d_.transpose() << endl;
+
+//   path_node_pool_.resize(allocate_num_);
+//   for (int i = 0; i < allocate_num_; i++)
+//   {1th_node_pool_[i] = new Node;
+//   }
+//   use_node_num_ = 0;
+//   iter_num_ = 0;
+//   early_terminate_cost_ = 0.0;
+//   cout << "Path_searching Astar2 init completed" << endl;
+// }
+
+void Astar::setResolution(const double& res)
+{
+  resolution_ = res;
+  this->inv_resolution_ = 1.0 / resolution_;
+}
+
+void Astar::setLambdaHeu(const double& lambda_heu)
+{
+  lambda_heu_ = lambda_heu;
+}
+
+int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt)
+{
+
+  std::cout << "FUEL Astar called. Start: " << start_pt.transpose() << "\nEnd: " << end_pt.transpose() << endl;
+
+  NodePtr cur_node = path_node_pool_[0];
+  cur_node->parent = NULL;
+  cur_node->position = start_pt;
+  posToIndex(start_pt, cur_node->index);
+  cur_node->g_score = 0.0;
+  cur_node->f_score = lambda_heu_ * getDiagHeu(cur_node->position, end_pt);
+
+  Eigen::Vector3i end_index;
+  posToIndex(end_pt, end_index);
+
+  open_set_.push(cur_node);
+  open_set_map_.insert(make_pair(cur_node->index, cur_node));
+  use_node_num_ += 1;
+
+  // const auto t1 = rclcpp::Clock(RCL_ROS_TIME).now(); //might have to edit this
+  const auto t1 = std::chrono::steady_clock::now();
+  /* ---------- search loop ---------- */
+  while (!open_set_.empty())
+  {
+    cur_node = open_set_.top();
+    bool reach_end = abs(cur_node->index(0) - end_index(0)) <= 1 &&
+                     abs(cur_node->index(1) - end_index(1)) <= 1 && abs(cur_node->index(2) - end_index(2)) <= 1;
+    if (reach_end)
+    {
+      backtrack(cur_node, end_pt);
+      // std::cout << "FUEL Astar target reached" << std::endl;
+      return REACH_END;
+    }
+    // std::cout << "FUEL Astar iter: " << iter_num_ << ", open set size: " << open_set_.size() << ", current node: " << cur_node->position.transpose() << endl;
+    //  Early termination if time up
+    //  if ((rclcpp::Clock(RCL_ROS_TIME).now() - t1).seconds() > max_search_time_) //might have to edit this
+    if ((std::chrono::duration<double>(std::chrono::steady_clock::now() - t1).count() > max_search_time_))
+    {
+      // std::cout << "early";
+      early_terminate_cost_ = cur_node->g_score + getDiagHeu(cur_node->position, end_pt);
+      return NO_PATH;
+    }
+
+    open_set_.pop();
+    open_set_map_.erase(cur_node->index);
+    close_set_map_.insert(make_pair(cur_node->index, 1));
+    iter_num_ += 1;
+
+    Eigen::Vector3d cur_pos = cur_node->position;
+    Eigen::Vector3d nbr_pos;
+    Eigen::Vector3d step;
+
+    for (double dx = -resolution_; dx <= resolution_ + 1e-3; dx += resolution_)
+      for (double dy = -resolution_; dy <= resolution_ + 1e-3; dy += resolution_)
+        for (double dz = -resolution_; dz <= resolution_ + 1e-3; dz += resolution_)
+        {
+          step << dx, dy, dz;
+          if (step.norm() < 1e-3)
+          {
+            // std::cout << "FUEL Astar step is too small, skipping." << std::endl;
+            continue;
+          }
+          nbr_pos = cur_pos + step;
+          // Check safety
+          if (!map_->isInBox(nbr_pos))
+          {
+            // std::cout << "FUEL Astar unsafe neighbor isInBox error " << nbr_pos.transpose() << std::endl;
+            continue;
+          }
+          if (map_->getInflateOccupancy(nbr_pos) == 1 ||
+              map_->getOccupancy(nbr_pos) == VoxelMap::UNKNOWN)
+          {
+            // std::cout << "FUEL Astar unsafe neighbor getInflateOccupancy or getOccupancy error: " << nbr_pos.transpose() << std::endl;
+            continue;
+          }
+
+          bool safe = true;
+          Vector3d dir = nbr_pos - cur_pos;
+          double len = dir.norm();
+          dir.normalize();
+          for (double l = 0.1; l < len; l += 0.1)
+          {
+            Vector3d ckpt = cur_pos + l * dir;
+            if (map_->getInflateOccupancy(ckpt) == 1 ||
+                map_->getOccupancy(ckpt) == VoxelMap::UNKNOWN)
+            {
+              // std::cout << "FUEL Astar unsafe neighbor: " << nbr_pos.transpose() << std::endl;
+              safe = false;
+              break;
+            }
+          }
+          if (!safe)
+          {
+            // std::cout << "!safe check" << std::endl;
+            continue;
+          }
+
+          // Check not in close set
+          Eigen::Vector3i nbr_idx;
+          posToIndex(nbr_pos, nbr_idx);
+          if (close_set_map_.find(nbr_idx) != close_set_map_.end())
+          {
+            // If the neighbor is already in the close set, skip it
+            // std::cout << "FUEL Astar neighbor already in close set, skipping." << std::endl;
+            continue;
+          }
+
+          NodePtr neighbor;
+          double tmp_g_score = step.norm() + cur_node->g_score;
+          auto node_iter = open_set_map_.find(nbr_idx);
+          if (node_iter == open_set_map_.end())
+          {
+            // std::cout << "A" << std::endl;
+            neighbor = path_node_pool_[use_node_num_];
+            use_node_num_ += 1;
+            if (use_node_num_ == allocate_num_)
+            {
+              // cout << "run out of node pool." << endl;
+              return NO_PATH;
+            }
+            neighbor->index = nbr_idx;
+            neighbor->position = nbr_pos;
+          }
+          else if (tmp_g_score < node_iter->second->g_score)
+          {
+            // std::cout << "B" << std::endl;
+            neighbor = node_iter->second;
+          }
+          else
+          {
+            // If the neighbor is already in the open set with a higher g_score, skip it
+            // std::cout << "FUEL Astar neighbor already in open set with higher g_score, skipping." << std::endl;
+            continue;
+          }
+
+          neighbor->parent = cur_node;
+          neighbor->g_score = tmp_g_score;
+          neighbor->f_score = tmp_g_score + lambda_heu_ * getDiagHeu(nbr_pos, end_pt);
+          // std::cout << "FUEL Astar neighbor: " << nbr_pos.transpose() << ", f_score: " << neighbor->f_score << std::endl;
+          open_set_.push(neighbor);
+          open_set_map_[nbr_idx] = neighbor;
+        }
+  }
+  // cout << "open set empty, no path!" << endl;
+  // cout << "use node num: " << use_node_num_ << endl;
+  // cout << "iter num: " << iter_num_ << endl;
+  // std::cout << "Open set size " << open_set_.size() << std::endl;
+  return NO_PATH;
+}
+
+double Astar::getEarlyTerminateCost()
+{
+  return early_terminate_cost_;
+}
+
+void Astar::reset()
+{
+  open_set_map_.clear();
+  close_set_map_.clear();
+  path_nodes_.clear();
+
+  std::priority_queue<NodePtr, std::vector<NodePtr>, NodeComparator0> empty_queue;
+  open_set_.swap(empty_queue);
+  for (int i = 0; i < use_node_num_; i++)
+  {
+    path_node_pool_[i]->parent = NULL;
+  }
+  use_node_num_ = 0;
+  iter_num_ = 0;
+}
+
+double Astar::pathLength(const vector<Eigen::Vector3d>& path)
+{
+  double length = 0.0;
+  if (path.size() < 2)
+    return length;
+  for (int i = 0; i < path.size() - 1; ++i)
+    length += (path[i + 1] - path[i]).norm();
+  return length;
+}
+
+void Astar::backtrack(const NodePtr& end_node, const Eigen::Vector3d& end)
+{
+  path_nodes_.push_back(end);
+  path_nodes_.push_back(end_node->position);
+  NodePtr cur_node = end_node;
+  while (cur_node->parent != NULL)
+  {
+    cur_node = cur_node->parent;
+    path_nodes_.push_back(cur_node->position);
+  }
+  reverse(path_nodes_.begin(), path_nodes_.end());
+}
+
+std::vector<Eigen::Vector3d> Astar::getPath()
+{
+  return path_nodes_;
+}
+
+double Astar::getDiagHeu(const Eigen::Vector3d& x1, const Eigen::Vector3d& x2)
+{
+  double dx = fabs(x1(0) - x2(0));
+  double dy = fabs(x1(1) - x2(1));
+  double dz = fabs(x1(2) - x2(2));
+  double h;
+  double diag = min(min(dx, dy), dz);
+  dx -= diag;
+  dy -= diag;
+  dz -= diag;
+
+  if (dx < 1e-4)
+  {
+    h = 1.0 * sqrt(3.0) * diag + sqrt(2.0) * min(dy, dz) + 1.0 * abs(dy - dz);
+  }
+  if (dy < 1e-4)
+  {
+    h = 1.0 * sqrt(3.0) * diag + sqrt(2.0) * min(dx, dz) + 1.0 * abs(dx - dz);
+  }
+  if (dz < 1e-4)
+  {
+    h = 1.0 * sqrt(3.0) * diag + sqrt(2.0) * min(dx, dy) + 1.0 * abs(dx - dy);
+  }
+  return tie_breaker_ * h;
+}
+
+double Astar::getManhHeu(const Eigen::Vector3d& x1, const Eigen::Vector3d& x2)
+{
+  double dx = fabs(x1(0) - x2(0));
+  double dy = fabs(x1(1) - x2(1));
+  double dz = fabs(x1(2) - x2(2));
+  return tie_breaker_ * (dx + dy + dz);
+}
+
+double Astar::getEuclHeu(const Eigen::Vector3d& x1, const Eigen::Vector3d& x2)
+{
+  return tie_breaker_ * (x2 - x1).norm();
+}
+
+std::vector<Eigen::Vector3d> Astar::getVisited()
+{
+  vector<Eigen::Vector3d> visited;
+  for (int i = 0; i < use_node_num_; ++i)
+    visited.push_back(path_node_pool_[i]->position);
+  return visited;
+}
+
+void Astar::posToIndex(const Eigen::Vector3d& pt, Eigen::Vector3i& idx)
+{
+  idx = ((pt - origin_) * inv_resolution_).array().floor().cast<int>();
+}
