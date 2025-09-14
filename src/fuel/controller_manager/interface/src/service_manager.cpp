@@ -167,8 +167,9 @@ namespace ctrl_manager
     cache_distance_ = voxel_map_ptr->distance_buffer_;
     cache_valid_ = true;
 
-    // RCLCPP_INFO(node_->get_logger(), "MapData updated: raw=%zu inflate=%zu",
-    //             cache_raw_.size(), cache_inflate_.size());
+    RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 3000,
+                         "MapData updated: raw=%zu inflate=%zu",
+                         cache_raw_.size(), cache_inflate_.size());
     return true;
   }
 

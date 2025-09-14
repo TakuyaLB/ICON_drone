@@ -11,9 +11,9 @@ int main(int argc, char** argv)
 {
   rclcpp::init(argc, argv);
   auto node = std::make_shared<rclcpp::Node>("controller_manager_node");
-  RCLCPP_INFO(node->get_logger(), "controller_manager created");
+  RCLCPP_INFO(node->get_logger(), "Controller manager created");
 
-  // Check the path
+  // load parameters from YAML file
   std::string base = __FILE__;
   auto pos = base.find_last_of("/\\");
   base = (pos == std::string::npos) ? "." : base.substr(0, pos);
@@ -25,12 +25,12 @@ int main(int argc, char** argv)
   RCLCPP_INFO(node->get_logger(), "controller_manager instantiated");
 
   controller_manager.start();
-  RCLCPP_INFO(node->get_logger(), "Controller Manager started");
+  RCLCPP_INFO(node->get_logger(), "Controller manager started");
 
   rclcpp::spin(node);
 
   controller_manager.stop();
-  RCLCPP_INFO(node->get_logger(), "Controller Manager stopped");
+  RCLCPP_INFO(node->get_logger(), "Controller manager stopped");
 
   rclcpp::shutdown();
   return 0;

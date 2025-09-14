@@ -5,33 +5,37 @@ agent_size: 0.246
 state_dim: 9
 ctrl_input_dim: 4
 equilib_dim: 4
-equilib_yaw: 0.0
+# a value of alph means that we will linearize the system around the yaw angles 
+# 0, alph, 2 * alph, 3 * alph,..., 2 * pi - alph (assuming 2 * pi is a multiple of alph)
+equilib_yaw_interval: 30 # 0.52359878 # pi / 6 !!! TODO should use radian
 sampling_time: 0.1
 discretization_integration_num_intervals: 200 # the larger, the more accurate
+zero_threshold: 1e-6 # if |num| < zero_threshold, num is considered to be 0
 
 # constraints
 ctrl_input_min: [-25.30, -1.57, -1.57, -1.57] # [thrust, omega_x,..., omega_z] in Newtons and radians
 ctrl_input_max: [8.892, 1.57,  1.57,  1.57]
 state_max:
 [
-  100, 100, 100, # x, y, z in meters
-  5, 5, 5,       # x_dot, y_dot, z_dot in m/s
-  0.5, 0.5, 0.5  # roll, pitch, yaw in rad
+  1000, 1000, 1000, # x, y, z in meters
+  5, 5, 5,          # x_dot, y_dot, z_dot in m/s
+  0.5, 0.5, 10      # roll, pitch, yaw in rad
 ]
+# state_min is just -state_max
 
 # MPC parameters
 N: 10
 Q_MPC_diagonal: [1, 1, 1, 0.5, 0.5, 0.5, 1, 1, 1]
-R_MPC_diagonal: [0.5, 5, 5, 5]
+R_MPC_diagonal: [0.5, 2, 2, 2]
 
 # governor parameters
-scale_factor_thrust:    2.0
-scale_factor_angular_rate:    10.0
-scale_factor_obstacle:  5.0
-interpolation_factor:   0.5
-max_iter_PathFG:        50
-lower_dsm_bound_PathFG: 0
-upper_dsm_bound_PathFG: 1
+scale_factor_thrust:       2.0
+scale_factor_angular_rate: 10.0
+scale_factor_obstacle:     5.0
+interpolation_factor:      0.5
+max_iter_PathFG:           50
+lower_dsm_bound_PathFG:    0
+upper_dsm_bound_PathFG:    1
 
-# controller manager parameters // TODO: not in use yet
-ctrl_freq: 10
+# controller manager parameters
+ctrl_freq: 10 # TODO not in use yet

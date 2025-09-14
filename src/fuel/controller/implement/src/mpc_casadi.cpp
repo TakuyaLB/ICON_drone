@@ -1,30 +1,204 @@
 #include "mpc_casadi.h"
 
+// kind of ironic that the constructor is the largest function in this class;
+// trivia: did you know that the first OOP language was called Simula?
 MPCCasadi::MPCCasadi(const utilities::AllParams& params,
                      const std::shared_ptr<VoxelMap> voxel_map_ptr,
                      const std::shared_ptr<DynamicSafetyMargin> DSM_ptr,
                      const rclcpp::Logger& logger)
-: A_(eigenToCasadi(params.sys_params.A_matrix)),
-  B_(eigenToCasadi(params.sys_params.B_matrix)),
-  Q_(eigenToCasadi(params.MPC_params.Q_matrix)),
+: Q_(eigenToCasadi(params.MPC_params.Q_matrix)),
   R_(eigenToCasadi(params.MPC_params.R_matrix)),
   P_(eigenToCasadi(params.MPC_params.P_matrix)),
+  K_(eigenToCasadi(params.MPC_params.K_matrix)),
   N_(params.MPC_params.N),
   state_dim_(params.sys_params.state_dim),
+  ctrl_input_dim_(params.sys_params.ctrl_input_dim),
   state_ctrl_input_dim_(params.sys_params.state_ctrl_input_dim),
+  decision_var_dim_(params.MPC_params.decision_var_dim),
+  num_constraints_(params.constraints.num_constraints),
+  constraint_vec_size_(N_ + 3),
+  SSC_start_idx_(N_ + 1 + state_dim_), // SSC stands for state-space constraint
   zero_threshold_(params.zero_threshold),
-  constraint_vec_size_(2 * (N_ + 1)),
+  equilib_yaw_interval_(params.sys_params.equilib_yaw_interval),
   DSM_ptr_(DSM_ptr),
   voxel_map_ptr_(voxel_map_ptr),
-  grid_layout_(3), // 3D grid for the SDF (modified later)
-  predicted_states_(casadi::SX::sym("xi", params.sys_params.state_dim, N_ + 1)),
-  predicted_ctrl_inputs_(casadi::SX::sym("mu", params.sys_params.ctrl_input_dim, N_)),
-  cost_(casadi::SX::zeros(1, 1)),                                         // initialize the cost to 0
-  decision_var_init_(eigenToCasadi(params.MPC_params.decision_var_init)), // stores the optimal solution from the previous timestep
-  logger_(logger)
+  logger_(logger), // std::cout and std::ofstream sometimes doesn't work
+  SDF_layout_(3),
+  predicted_states_(casadi::SX::sym("xi", state_dim_, N_ + 1)),
+  predicted_ctrl_inputs_(casadi::SX::sym("mu", ctrl_input_dim_, N_)),
+  prev_optimal_solution_(eigenToCasadi(params.MPC_params.decision_var_init))
 {
-  // decision variable
-  // format: [xi_0, mu_0, xi_1, mu_1,..., xi_N]
+  casadi::SX current_state = casadi::SX::sym("x", state_dim_);
+  casadi::SX ref_state = casadi::SX::sym("xr", state_dim_);
+
+  initSys(params);
+  initConstr(current_state, ref_state);
+  initSolverArgs(params);
+  initNLPAndSolverOptions(current_state, ref_state);
+}
+
+Eigen::VectorXd MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
+                                         const Eigen::VectorXd& ref_state)
+{
+  // --- IMPORTANT STUFF ---
+  // TODO implement the state-space model constraint so that it will choose the correct system matrices
+  // based on the yaw angles of the predicted states
+  // TODO get the Lyapunov threshold computation to work
+
+  // --- OPTIMIZATIONS FOR EFFICIENCY ---
+  // TODO try using FATROP as the solver; you can do this by simply changing "ipopt" to "fatrop"
+  // (the constraint structure may need to be changed to meet the requirements of FATROP)
+  // TODO try using casadi::MX for the symbolics instead of casadi::SX; NOTE: the decision variable
+  // cannot be a vertical concatenation (casadi::vconcat) of casadi::MX symbolic since CasADi sees
+  // it as being "not purely symbolic"
+  // TODO try removing the terminal state, and instead use A * xi_{N-1} + B * mu_{N-1} as a replacement
+  // TODO try removing the current state from the decision variable, which would reduce 9 dimensions
+  // from the optimization problem and potentially increase performance
+
+  casadi::DM ref_state_casadi = eigenToCasadi(ref_state);
+  casadi::DM current_state_casadi = eigenToCasadi(current_state);
+
+  setObstacleAvoidanceConstr();
+  setStateSpaceConstr(current_state, ref_state);
+
+  // update the constraints and solver
+  MPC_NLP_["g"] = constraints_;
+  casadi::Function solver = casadi::nlpsol("solver", "ipopt", MPC_NLP_, solver_options_);
+
+  // pass the current state and reference state along and compute the initial guess
+  solver_args_["p"] = casadi::DM::vertcat({current_state_casadi, ref_state_casadi});
+  solver_args_["x0"] = POSS(current_state_casadi, ref_state_casadi);
+
+  // OPTIMIZATION!
+  casadi::DMDict solver_output = solver(solver_args_);
+  casadi::DM optimal_solution = solver_output["x"];
+  prev_optimal_solution_ = optimal_solution; // store the result for next time
+  casadi::DM optimal_ctrl_input = optimal_solution(
+    casadi::Slice(state_dim_, state_ctrl_input_dim_));
+
+  return casadiToEigen(optimal_ctrl_input);
+}
+
+// conversion from Eigen matrices to CasADi matices
+casadi::DM MPCCasadi::eigenToCasadi(const Eigen::MatrixXd& eigen_matrix)
+{
+  casadi::DM casadi_matrix(eigen_matrix.rows(), eigen_matrix.cols());
+  for (int i = 0; i < eigen_matrix.rows(); i++)
+    for (int j = 0; j < eigen_matrix.cols(); j++)
+      // CasADi uses a sparse matrix format, so the following lines is
+      // (theoretically) very important for making the optimization faster
+      if (std::abs(eigen_matrix(i, j)) >= zero_threshold_)
+        casadi_matrix(i, j) = eigen_matrix(i, j);
+  return casadi_matrix;
+}
+
+// conversion from CasADi vectors to Eigen vectors;
+// cannot be const due to how Eigen::Map works
+Eigen::VectorXd MPCCasadi::casadiToEigen(casadi::DM& casadi_vector)
+{
+  Eigen::VectorXd eigen_vector =
+    Eigen::Map<Eigen::VectorXd>(casadi_vector.nonzeros().data(), casadi_vector.rows());
+  return eigen_vector;
+}
+
+// state-space model system matrices (i.e., A and B)
+void MPCCasadi::initSys(const utilities::AllParams& params)
+{
+  A_.reserve(params.sys_params.A_matrices.size());
+  B_.reserve(params.sys_params.B_matrices.size());
+  for (size_t i = 0; i < params.sys_params.A_matrices.size(); i++)
+  {
+    A_.push_back(eigenToCasadi(params.sys_params.A_matrices[i]));
+    B_.push_back(eigenToCasadi(params.sys_params.B_matrices[i]));
+  }
+}
+
+// initialize constraints;
+// format: [SDF/obstacles, terminal set, initial condition, state-space model]
+void MPCCasadi::initConstr(const casadi::SX& current_state, const casadi::SX& ref_state)
+{
+  std::vector<casadi::SX> constraint_vec;
+  constraint_vec.reserve(constraint_vec_size_);
+
+  // specify the grid layout (computed from the provided voxel map)
+  // format: {{x_1,..., x_L}, {y_1,..., y_M}, {z_1,..., z_N}} (nested vector)
+  Eigen::Vector3i SDF_dims = voxel_map_ptr_->map_params_.map_voxel_num_;
+  for (int dim = 0; dim < 3; dim++)
+  {
+    SDF_layout_[dim].reserve(SDF_dims(dim));
+    for (int i = 0; i < SDF_dims(dim); i++)
+    {
+      double pos = voxel_map_ptr_->map_params_.map_min_boundary_(dim) +
+                   i * voxel_map_ptr_->map_params_.resolution_;
+      SDF_layout_[dim].push_back(pos);
+    }
+  }
+
+  // placeholder for the obstacle abvoidance constraints;
+  // using the parametric version casadi::interpolant makes the program run slower than a rock
+  constraint_vec.push_back(casadi::SX::zeros(N_));
+
+  // terminal set constraint
+  // double lyapunov_threshold = DSM_ptr_->getLyapunovThreshold(current_state, ref_state); // TODO this is currently erroring
+  double lyapunov_threshold = 1e4;
+  casadi::SX terminal_state = predicted_states_(casadi::Slice(), N_);
+  casadi::SX terminal_state_err = terminal_state - ref_state;
+  casadi::SX lyapunov_value = casadi::SX::mtimes({terminal_state_err.T(), P_, terminal_state_err});
+  constraint_vec.push_back(lyapunov_threshold - lyapunov_value);
+
+  // initial condition
+  casadi::SX initial_state = predicted_states_(casadi::Slice(), 0);
+  constraint_vec.push_back(initial_state - current_state);
+
+  // placeholder for state-space model constraints
+  for (int i = 0; i < N_; i++)
+  {
+    casadi::SX next_predicted_state =
+      casadi::SX::mtimes(A_[0], predicted_states_(casadi::Slice(), i)) +
+      casadi::SX::mtimes(B_[0], predicted_ctrl_inputs_(casadi::Slice(), i));
+    constraint_vec.push_back(predicted_states_(casadi::Slice(), i + 1) - next_predicted_state);
+  }
+
+  constraints_ = casadi::SX::vertcat(constraint_vec);
+}
+
+// initialize solver_args_, which is really just specifying the upper
+// and lower bounds of the decision variable and the constraints
+void MPCCasadi::initSolverArgs(const utilities::AllParams& params)
+{
+  // bounds on the decision variable
+  casadi::DM decision_var_lower_bound = eigenToCasadi(params.MPC_params.decision_var_lower_bound);
+  casadi::DM decision_var_upper_bound = eigenToCasadi(params.MPC_params.decision_var_upper_bound);
+
+  // bounds on the constraints
+  casadi::DM constraints_lower_bound = casadi::DM::zeros(num_constraints_);
+  casadi::DM constraints_upper_bound = casadi::DM::zeros(num_constraints_);
+  constraints_upper_bound(casadi::Slice(0, N_ + 1)) = std::numeric_limits<double>::infinity();
+
+  // arguments to the solver;
+  // only the initial guess changes every timestep
+  solver_args_["lbx"] = decision_var_lower_bound;
+  solver_args_["ubx"] = decision_var_upper_bound;
+  solver_args_["lbg"] = constraints_lower_bound;
+  solver_args_["ubg"] = constraints_upper_bound;
+}
+
+// initialize MPC_NLP_ and solver_options_
+void MPCCasadi::initNLPAndSolverOptions(const casadi::SX& current_state,
+                                        const casadi::SX& ref_state)
+{
+  // the NLP and solver options
+  MPC_NLP_["x"] = getDecisionVar();
+  MPC_NLP_["f"] = getCost(ref_state);
+  MPC_NLP_["p"] = casadi::SX::vertcat({current_state, ref_state});
+  solver_options_["ipopt.print_level"] = 0; // IPOPT-specific option
+  solver_options_["print_time"] = false;
+}
+
+// decision variable
+// format: [xi_0, mu_0, xi_1, mu_1,..., xi_N]
+casadi::SX MPCCasadi::getDecisionVar()
+{
   std::vector<casadi::SX> decision_var_vec;
   decision_var_vec.reserve(2 * N_ + 1); // N + 1 states, N control inputs
   for (int i = 0; i < N_; i++)
@@ -33,134 +207,95 @@ MPCCasadi::MPCCasadi(const utilities::AllParams& params,
     decision_var_vec.push_back(predicted_states_(casadi::Slice(), i));
     decision_var_vec.push_back(predicted_ctrl_inputs_(casadi::Slice(), i));
   }
-  decision_var_vec.push_back(predicted_states_(casadi::Slice(), N_)); // teref_state_rminal state
-  decision_var_ = casadi::SX::vertcat(decision_var_vec);              // concatenate
-
-  // specify the grid layout (computed from the provided voxel map)
-  // format: {{x_1,..., x_L}, {y_1,..., y_M}, {z_1,..., z_N}} (nested vector)
-  for (int dim = 0; dim < 3; dim++)
-    for (int i = 0; i < voxel_map_ptr_->map_params_.map_voxel_num_(dim); i++)
-    {
-      double pos = voxel_map_ptr_->map_params_.map_min_boundary_(dim) +
-                   i * voxel_map_ptr_->map_params_.resolution_;
-      grid_layout_[dim].push_back(pos);
-    }
-
-  // bounds on the decision variable
-  casadi::DM decision_var_lower_bound = eigenToCasadi(params.MPC_params.decision_var_lower_bound);
-  casadi::DM decision_var_upper_bound = eigenToCasadi(params.MPC_params.decision_var_upper_bound);
-
-  // bounds on the constraints
-  casadi::DM constraints_lower_bound = casadi::DM::zeros(params.constraints.num_constraints);
-  casadi::DM constraints_upper_bound = casadi::DM::zeros(params.constraints.num_constraints);
-  constraints_upper_bound(casadi::Slice(0, N_ + 1)) = 2e10; // for the obstacle and terminal set constraints (note that any number greater than 10^10 is treated as infinity by IPOPT)
-
-  // arguments to the solver
-  // only the initial guess changes every timestep
-  solver_args_["x0"] = decision_var_init_;
-  solver_args_["lbx"] = decision_var_lower_bound;
-  solver_args_["ubx"] = decision_var_upper_bound;
-  solver_args_["lbg"] = constraints_lower_bound;
-  solver_args_["ubg"] = constraints_upper_bound;
+  decision_var_vec.push_back(predicted_states_(casadi::Slice(), N_)); // terminal state
+  casadi::SX decision_var = casadi::SX::vertcat(decision_var_vec);
+  return decision_var;
 }
 
-casadi::DM MPCCasadi::eigenToCasadi(Eigen::MatrixXd eigen_matrix)
+// the cost function
+casadi::SX MPCCasadi::getCost(const casadi::SX& ref_state)
 {
-  casadi::DM casadi_matrix(eigen_matrix.rows(), eigen_matrix.cols());
-  for (int i = 0; i < eigen_matrix.rows(); i++)
-    for (int j = 0; j < eigen_matrix.cols(); j++)
-      if (std::abs(eigen_matrix(i, j)) >= zero_threshold_)
-        casadi_matrix(i, j) = eigen_matrix(i, j); // CasADi uses a sparse matrix format
-  return casadi_matrix;
-}
-
-Eigen::VectorXd MPCCasadi::casadiToEigen(casadi::DM casadi_vector)
-{
-  Eigen::VectorXd eigen_vector = Eigen::Map<Eigen::VectorXd>(
-    casadi_vector.nonzeros().data(), casadi_vector.rows());
-  return eigen_vector;
-}
-
-Eigen::VectorXd MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
-                                         const Eigen::VectorXd& ref_state)
-{
-  // TODO remove as much stuff as possible from this function and into the constructor (especially the constraints)
-  // TODO try using Fatrop as the solver; you can do this by simply changing "ipopt" to "fatrop" (the constraint structure may need to be changed to meet the requirements of Fatrop)
-  // TODO reminder that some of the TODOs in mpc.cpp applies here too
-  // TODO try using casadi::MX for the symbolics instead of casadi::SX
-  // NOTE: the decision variable cannot be a vertical concatenation (casadi::vconcat) of casadi::MX symbolic since CasADi sees it as being "not purely symbolic"
-
-  casadi::DM ref_state_casadi = eigenToCasadi(ref_state);
-  casadi::DM current_state_casadi = eigenToCasadi(current_state);
-
-  // cost function
-  cost_ = casadi::SX::zeros(1, 1);
+  casadi::SX cost = 0.0;
   for (int i = 0; i < N_; i++)
   {
     casadi::SX predicted_state = predicted_states_(casadi::Slice(), i);
-    casadi::SX state_err = predicted_state - casadi::SX(ref_state_casadi);
+    casadi::SX state_err = predicted_state - ref_state;
     casadi::SX ctrl_input_err = predicted_ctrl_inputs_(casadi::Slice(), i);
-    cost_ += casadi::SX::mtimes({state_err.T(), Q_, state_err}) +
-             casadi::SX::mtimes({ctrl_input_err.T(), R_, ctrl_input_err});
+    cost += casadi::SX::mtimes({state_err.T(), Q_, state_err}) +
+            casadi::SX::mtimes({ctrl_input_err.T(), R_, ctrl_input_err});
   }
   casadi::SX terminal_state = predicted_states_(casadi::Slice(), N_);
-  casadi::SX terminal_state_err = terminal_state - casadi::SX(ref_state_casadi);
-  cost_ += casadi::SX::mtimes({terminal_state_err.T(), P_, terminal_state_err});
+  casadi::SX terminal_state_err = terminal_state - ref_state;
+  cost += casadi::SX::mtimes({terminal_state_err.T(), P_, terminal_state_err});
+  return cost;
+}
 
-  // --- CONSTRAINTS ---
-  // format: [SDF/obstacles, terminal set, initial condition, state-space model]
-  std::vector<casadi::SX> constraint_vec;
-  constraint_vec.reserve(constraint_vec_size_);
-
-  // obstacle avoidance constraints via an SDF
-  // NOTE: the last two arguments to casadi::interpolant must be numerical values (not symbols)
-  casadi::Function SDF = casadi::interpolant("SDF", "linear", grid_layout_, voxel_map_ptr_->getRawSDFMap());
+// obstacle avoidance constraints via an SDF;
+// this has to be set every time getMPCCommand is invoked because
+// casadi::interpolant takes its arguments by value and not by reference
+void MPCCasadi::setObstacleAvoidanceConstr()
+{
+  casadi::Function SDF =
+    casadi::interpolant("SDF", "linear", SDF_layout_, voxel_map_ptr_->getRawSDFMap());
   for (int i = 0; i < N_; i++)
   {
     casadi::SX pos = predicted_states_(casadi::Slice(0, 3), i);
-    constraint_vec.push_back(SDF(pos)[0]); // SDF(pos) returns a std::vector<casadi::SX>
+    constraints_(i) = SDF(pos)[0]; // SDF(pos) returns a std::vector<casadi::SX>
   }
+}
 
-  // terminal set constraint
-  // double lyapunov_threshold = DSM_ptr_->getLyapunovThreshold(current_state, ref_state); // TODO this is currently erroring
-  double lyapunov_threshold = 1e4;
-  casadi::SX lyapunov_value = casadi::SX::mtimes({terminal_state_err.T(), P_, terminal_state_err});
-  constraint_vec.push_back(lyapunov_threshold - lyapunov_value);
+// state-space model constraints;
+// we interpolate the yaw angles of current_state and ref_state to get an equilibrium yaw for
+// every predicted state; then we pick the best A and B matrices from A_matrices_ and B_matrices_
+// for each predicted timstep, and use that for the state-space model constraint of that timestep;
+// note that this function appears in getMPCCommand and not the constructor
+void MPCCasadi::setStateSpaceConstr(const Eigen::VectorXd& current_state,
+                                    const Eigen::VectorXd& ref_state)
+{
+  // normalize the yaw angles to 0 to 2 * pi, which makes the below calculations easier;
+  // and yes, I like ?: syntax better than if-statments because they're fancy
+  double ref_yaw = ref_state(8) < 0 ? ref_state(8) + 2 * M_PI : ref_state(8);
+  double current_yaw = current_state(8) < 0 ? current_state(8) + 2 * M_PI : current_state(8);
 
-  // initial condition
-  casadi::SX initial_state = predicted_states_(casadi::Slice(), 0);
-  constraint_vec.push_back(initial_state - casadi::SX(current_state_casadi));
+  // this is the difference in yaw between predicted timesteps,
+  // which will get incremented to current_equilib_yaw
+  double equilib_yaw_diff = (ref_yaw - current_yaw) / (N_ - 1);
 
-  // state-space model constraint
+  // main loop
+  double current_equilib_yaw = current_yaw; // the yaw of the current predicted timestep
   for (int i = 0; i < N_; i++)
   {
-    casadi::SX next_predicted_state =
-      casadi::SX::mtimes(A_, predicted_states_(casadi::Slice(), i)) +
-      casadi::SX::mtimes(B_, predicted_ctrl_inputs_(casadi::Slice(), i));
-    constraint_vec.push_back(predicted_states_(casadi::Slice(), i + 1) - next_predicted_state);
+    assert(current_equilib_yaw >= 0); // we're casting from long int to size_t--better not go wrong
+    size_t sys_matrix_idx = std::lround(current_equilib_yaw / equilib_yaw_interval_);
+    if (sys_matrix_idx == A_.size()) sys_matrix_idx = 0; // ensures sys_matrix_idx won't cause probelms
+    constraints_(casadi::Slice(SSC_start_idx_ + state_dim_ * i, SSC_start_idx_ + state_dim_ * (i + 1))) =
+      predicted_states_(casadi::Slice(), i + 1) -
+      casadi::SX::mtimes(A_[sys_matrix_idx], predicted_states_(casadi::Slice(), i)) -
+      casadi::SX::mtimes(B_[sys_matrix_idx], predicted_ctrl_inputs_(casadi::Slice(), i));
+    current_equilib_yaw += equilib_yaw_diff;
   }
+}
 
-  constraints_ = casadi::SX::vertcat(constraint_vec);
+// initialize the decision variable using padded one-step shift (POSS);
+// taken from "A Terminal State Feasibility Governor for Real-Time Nonlinear Model Predictive
+// Control over Arbitrary Horizons," it basically modifies the optimal control inputs and
+// predicted states from the last timestep so that they act as better warm starts
+casadi::DM MPCCasadi::POSS(const casadi::DM& current_state, const casadi::DM& ref_state)
+{
+  // use the LQR controller to approximate a solution to the optimization problem
+  casadi::DM prev_terminal_state = prev_optimal_solution_(casadi::Slice(decision_var_dim_ - state_dim_, decision_var_dim_));
+  casadi::DM u_LQR = casadi::SX::mtimes(K_, ref_state - prev_terminal_state);
+  int sys_matrix_idx = std::lround(static_cast<double>(ref_state(8)) / equilib_yaw_interval_);
+  casadi::DM padded_terminal_state =
+    casadi::SX::mtimes(A_[sys_matrix_idx], prev_terminal_state) +
+    casadi::SX::mtimes(B_[sys_matrix_idx], u_LQR);
 
-  // the NLP and solver
-  casadi::SXDict MPC_NLP = {{"x", decision_var_}, {"f", cost_}, {"g", constraints_}};
-  casadi::Dict solver_options;
-  solver_options["ipopt.print_level"] = 0;
-  solver_options["print_time"] = false;
-  casadi::Function solver_ = casadi::nlpsol("solver", "ipopt", MPC_NLP, solver_options);
+  // discard the first control input and state in prev_optimal_solution_ and append padded_terminal_state
+  casadi::DM decision_var_init = casadi::DM::vertcat(
+    {current_state,
+     prev_optimal_solution_(casadi::Slice(state_ctrl_input_dim_ + state_dim_, decision_var_dim_)),
+     u_LQR,
+     padded_terminal_state});
 
-  // TODO POSS the initial guess
-
-  // do the actual optimization
-  casadi::DMDict solver_output = solver_(solver_args_);
-  casadi::DM optimal_solution = solver_output["x"];
-
-  // save the optimal solution for the next timestep
-  decision_var_init_ = optimal_solution;
-
-  // extract the optimal control input
-  casadi::DM optimal_ctrl_input = optimal_solution(casadi::Slice(state_dim_, state_ctrl_input_dim_));
-
-  // and that's it!
-  return casadiToEigen(optimal_ctrl_input);
+  return decision_var_init;
 }

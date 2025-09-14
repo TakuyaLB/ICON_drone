@@ -47,6 +47,9 @@ namespace fast_planner
     mp_->resolution_inv_ = 1 / mp_->resolution_;
     mp_->map_origin_ = Eigen::Vector3d(-x_size / 2.0, -y_size / 2.0, mp_->ground_height_);
     mp_->map_size_ = Eigen::Vector3d(x_size, y_size, z_size);
+
+    RCLCPP_INFO(nh->get_logger(), "map_size: %.3f, %.3f, %.3f", x_size, y_size, z_size);
+
     for (int i = 0; i < 3; ++i)
       mp_->map_voxel_num_(i) = ceil(mp_->map_size_(i) / mp_->resolution_);
     mp_->map_min_boundary_ = mp_->map_origin_;

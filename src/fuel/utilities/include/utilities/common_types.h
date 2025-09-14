@@ -14,11 +14,19 @@ namespace utilities
     int ctrl_input_dim;
     int state_ctrl_input_dim; // state_dim + ctrl_input_dim
     int equilib_dim;
-    double equilib_yaw;                           // the yaw angle at which the nonlinear system is linearized
-    double sampling_time;                         // for discretization, in seconds
-    int discretization_integration_num_intervals; // number of intervals used for the trapezoidal method in the integration part for discretization of the system matrices
-    Eigen::MatrixXd A_matrix;                     // x_{i+1} = A * x_i + B * u_i
-    Eigen::MatrixXd B_matrix;
+    // the interval of the yaw angles at which the nonlinear system is linearized
+    double equilib_yaw_interval;
+    double sampling_time; // discretization sampling time in seconds
+    // number of intervals used for the trapezoidal method in the
+    // integration part for discretization of the system matrices
+    int discretization_integration_num_intervals;
+    // A_matrix and B_matrix is provided as an alternative to using A_matrices[0]
+    Eigen::MatrixXd A_matrix; // the A in x_{i+1} = A * x_i + B * u_i
+    Eigen::MatrixXd B_matrix; // the B in x_{i+1} = A * x_i + B * u_i
+    // the different A's and B's and in these vectors correspond to the
+    // different equilibrium yaw angles around which they were linearized
+    std::vector<Eigen::MatrixXd> A_matrices;
+    std::vector<Eigen::MatrixXd> B_matrices;
   };
 
   struct Constraints
@@ -27,23 +35,30 @@ namespace utilities
     Eigen::VectorXd ctrl_input_max;
     Eigen::VectorXd state_min; // [x, y, z, x_dot, y_dot, z_dot, roll, pitch, yaw]
     Eigen::VectorXd state_max;
-    int num_constraints; // (N + 1) * (state_dim + 1), including the obstacle (N), terminal set (1), initial condition (state_dim), and state space model (N * state_dim) constraints
+    // (N + 1) * (state_dim + 1), including the obstacle (N), terminal set (1),
+    // initial condition (state_dim), and state space model (N * state_dim) constraints
+    int num_constraints;
   };
 
   struct MPCParams
   {
-    int N;                                          // prediction horizon
-    int decision_var_dim;                           // N * (ctrl_input_dim + state_dim) + state_dim;
-    Eigen::VectorXd decision_var_init;              // initial decision varaible for the first time step
-    Eigen::MatrixXd Q_matrix;                       // stage cost for the state
-    Eigen::MatrixXd R_matrix;                       // stage cost for the control input
-    Eigen::MatrixXd K_matrix;                       // LQR gain matrix
-    Eigen::MatrixXd P_matrix;                       // terminal cost matrix
-    Eigen::MatrixXd state_space_constr;             // this enforces the constraint xi_{i+1} = A * xi_i + B * mu_i using state_space_constr * X = [ x_0, 0, 0,...]
+    int N;                             // prediction horizon
+    int decision_var_dim;              // N * (ctrl_input_dim + state_dim) + state_dim;
+    Eigen::VectorXd decision_var_init; // initial decision varaible for the first time step
+    Eigen::MatrixXd Q_matrix;          // stage cost for the state
+    Eigen::MatrixXd R_matrix;          // stage cost for the control input
+    Eigen::MatrixXd K_matrix;          // LQR gain matrix
+    Eigen::MatrixXd P_matrix;          // terminal cost matrix
+    // this enforces the constraint xi_{i+1} = A * xi_i + B * mu_i
+    // using state_space_constr * X = [ x_0, 0, 0,...]
+    Eigen::MatrixXd state_space_constr;
     Eigen::VectorXi state_space_constr_row_indices; // the row indices of the nonzero elements
     Eigen::VectorXi state_space_constr_col_indices; // the column indices of the nonzero elements
     Eigen::VectorXd state_space_constr_array;       // contains the nonzero elements of state_space_constr
-    Eigen::MatrixXd quadratic_weight;               // the weight matrix for the quadratic term in the OCP cost function (i.e., the H in 1/2 * X^T * H * X); has Q's and R's alternating on its diagonal, ending with a P in the lower right corner
+    // the weight matrix for the quadratic term in the OCP cost function
+    // (i.e., the H in 1/2 * X^T * H * X); has Q's and R's alternating on
+    // its diagonal, ending with a P in the lower right corner
+    Eigen::MatrixXd quadratic_weight;
     Eigen::VectorXd decision_var_lower_bound;
     Eigen::VectorXd decision_var_upper_bound;
   };
@@ -65,6 +80,6 @@ namespace utilities
     Constraints constraints;
     MPCParams MPC_params;
     GovernorParams governor_params;
-    double zero_threshold; // if |num| < zero_threshold, then it is considered to be 0
+    double zero_threshold; // if |num| < zero_threshold, then num is considered to be 0
   };
 } // namespace utilities

@@ -66,7 +66,7 @@ void PathPlanner::setPotentialFieldParams(double stepSize, double smoothing_radi
   potential_field_ptr_->setPfStepSize(stepSize);
   potential_field_ptr_->setRepulseVars(influence_margin, static_safety_margin, collision_radius, circulation_gain);
   potential_field_ptr_->setSmoothingRadius(smoothing_radius);
-  potential_field_ptr_->setGoalThreshold(0.20); // Set a default goal threshold, can be adjusted
+  potential_field_ptr_->setGoalThreshold(0.10); // Set a default goal threshold, can be adjusted
 }
 
 void PathPlanner::setAStarParams(double lambda_heu, double resolution)

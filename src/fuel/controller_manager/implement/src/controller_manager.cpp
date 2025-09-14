@@ -14,20 +14,18 @@ namespace ctrl_manager
     running_flag_(false),
     current_status_(ctrl_manager::NEW_TARGET)
   {
-    // initialize ros topic and service managers
     topic_manager_ptr_ = std::make_shared<TopicManager>(node);
+    RCLCPP_INFO(node_->get_logger(), "Topic manager instantiated");
     service_manager_ptr_ = std::make_shared<ServiceManager>(node);
-
+    RCLCPP_INFO(node_->get_logger(), "Service manager instantiated");
     voxel_map_ptr_ = std::make_shared<VoxelMap>();
     service_manager_ptr_->updateMapParam(voxel_map_ptr_);
     service_manager_ptr_->syncUpdateMapData(voxel_map_ptr_);
     // service_manager_ptr_->asyncUpdateMapData(voxel_map_ptr_);
-
-    RCLCPP_INFO(node_->get_logger(), "VoxelMap instantiated");
+    RCLCPP_INFO(node_->get_logger(), "Voxel map instantiated");
     path_planner_ptr_ = std::make_shared<PathPlanner>(params, voxel_map_ptr_, node_->get_logger());
     RCLCPP_INFO(node_->get_logger(), "Path planner instantiated");
-    controller_ptr_ = std::make_shared<Controller>(
-      params, voxel_map_ptr_, node_->get_logger());
+    controller_ptr_ = std::make_shared<Controller>(params, voxel_map_ptr_, node_->get_logger());
     RCLCPP_INFO(node_->get_logger(), "Controller instantiated");
     governor_ptr_ = std::make_shared<Governor>(params, voxel_map_ptr_, node_->get_logger());
     RCLCPP_INFO(node_->get_logger(), "Governor instantiated");
@@ -40,10 +38,11 @@ namespace ctrl_manager
 
     square_path_.clear();
     square_path_ = {
-      Eigen::Vector3d(0.0, 0.0, 5.0),
-      Eigen::Vector3d(3.0, 0.0, 1.5),
-      Eigen::Vector3d(3.0, 8.0, 5.0),
-      Eigen::Vector3d(0.0, 8.0, 1.5)};
+      Eigen::Vector4d(0.0, 0.0, 2.0, 0.0),
+      Eigen::Vector4d(3.0, 0.0, 1.0, 0.0),
+      Eigen::Vector4d(3.0, 6.0, 2.0, 0.0),
+      Eigen::Vector4d(0.0, 6.0, 1.0, 0.0)};
+    next_pos_and_yaw_ = square_path_[0];
   }
 
   void ControllerManager::start()
@@ -68,10 +67,9 @@ namespace ctrl_manager
 
     double MPC_average_time = 0.0;
     int MPC_count = 0;
+
     while (running_flag_ && rclcpp::ok())
     {
-      // RCLCPP_INFO(node_->get_logger(), "[FSM] 1");
-
       auto loop_start = std::chrono::steady_clock::now();
       odom_world_ = topic_manager_ptr_->getOdom();
       current_state_ = convertToState(odom_world_);
@@ -81,41 +79,46 @@ namespace ctrl_manager
       if (service_manager_ptr_->hasNewMap(last_used_map_version_))
       {
         last_used_map_version_ = service_manager_ptr_->currentVersion();
-        RCLCPP_INFO(node_->get_logger(), "map update with version no. %lu", last_used_map_version_);
+        RCLCPP_INFO(node_->get_logger(), "Map update with version %lu", last_used_map_version_);
       }
-
-      // RCLCPP_INFO(node_->get_logger(), "[FSM] 2");
 
       if (topic_manager_ptr_->getNewTargetFlag())
         current_status_ = ctrl_manager::NEW_TARGET;
 
-      switch (current_status_.load())
-      {
-      case ctrl_manager::IDLE:
-        handleIdleState();
-        break;
-      case ctrl_manager::NEW_TARGET:
-        handleNewTargetState();
-        break;
-      case ctrl_manager::EXECUTING:
-        handleExecutingState();
-        break;
-      case ctrl_manager::SAFETY_HOVERING:
-        handleSafetyHoveringState();
-        break;
-      case ctrl_manager::LANDING:
-        handleLandingState();
-        break;
-      default:
-        break;
-      }
+      // switch (current_status_.load())
+      // {
+      // case ctrl_manager::IDLE:
+      //   handleIdleState();
+      //   break;
+      // case ctrl_manager::NEW_TARGET:
+      //   handleNewTargetState();
+      //   break;
+      // case ctrl_manager::EXECUTING:
+      //   handleExecutingState();
+      //   break;
+      // case ctrl_manager::SAFETY_HOVERING:
+      //   handleSafetyHoveringState();
+      //   break;
+      // case ctrl_manager::LANDING:
+      //   handleLandingState();
+      //   break;
+      // default:
+      //   break;
+      // }
 
       // TODO for testing, make the drone fly in a square path
-      if ((current_state_.head<3>() - square_path_[current_index_]).norm() < tolerance_)
+      Eigen::IOFormat vec_format(3, Eigen::DontAlignCols, ", ", ", ", "", "", "(", ")");
+      if ((current_state_.head(3) - square_path_[current_index_].head(3)).norm() < tolerance_ &&
+          std::abs(current_state_(8) - square_path_[current_index_](3)) < tolerance_)
       {
+        RCLCPP_INFO_STREAM(
+          node_->get_logger(),
+          "WAYPOINT SWITCH\n"
+            << "Current state: " << current_state_.format(vec_format) << "\n"
+            << "Goal achieved: " << next_pos_and_yaw_.format(vec_format));
         current_index_ = (current_index_ + 1) % square_path_.size();
       }
-      next_pos_and_yaw_.head<3>() = square_path_[current_index_];
+      next_pos_and_yaw_ = square_path_[current_index_];
 
       // compute local path
       bool local_planner_flag = false;
@@ -128,49 +131,22 @@ namespace ctrl_manager
         local_path_.push_back(current_state_.head<3>());
       }
 
-      // RCLCPP_INFO_STREAM(node_->get_logger(), "local path size: " << local_path_.size() << ", preview: " << vector3dPreview(local_path_));
-
-      next_pos_and_yaw_(3) = 0.0; // TODO disable yaw change for now
+      // RCLCPP_INFO_STREAM(node_->get_logger(), "local path size: " << local_path_.size() << "\npreview: " << vector3dPreview(local_path_));
       std::vector<Eigen::VectorXd> path9d = pathTo9D(local_path_, current_state_(8), next_pos_and_yaw_(3));
 
       // compute the next auxiliary target reference
       // TODO currently use the current state, later change to the last predicted state from MPC
-      // TODO If the local path is executed every iteration, the s needs to start from 0 every time
-      double prior_s = 0.0;
+      // TODO if the local path is executed every iteration, the s needs to start from 0 every time
+      std::tie(s_, ref_state_) = governor_ptr_->getGovernorRef(path9d, current_state_, 0.0);
 
-      std::tie(s_, ref_state_) = governor_ptr_->getGovernorRef(path9d, current_state_, prior_s);
+      if (path9d.size() > 1) double path_percentage = s_ / (path9d.size() - 1) * 100.0;
 
-      // RCLCPP_INFO(node_->get_logger(), "cur pos and yaw: (%.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f)", current_state_(0), current_state_(1), current_state_(2), current_state_(3), current_state_(4), current_state_(5), current_state_(6), current_state_(7), current_state_(8));
-      // RCLCPP_INFO(node_->get_logger(), "next_pos_and_yaw_: (%.3f, %.3f, %.3f, %.3f)", next_pos_and_yaw_(0), next_pos_and_yaw_(1), next_pos_and_yaw_(2), next_pos_and_yaw_(3));
-      double path_percentage;
-      if (path9d.size() > 1)
-        path_percentage = s_ / (path9d.size() - 1) * 100.0;
-      // RCLCPP_INFO(node_->get_logger(), "governor output: path_percentage: %.3f %%", path_percentage);
-      // RCLCPP_INFO(node_->get_logger(), "ref pos: (%.3f, %.3f, %.3f,%.3f)", ref_state_(0), ref_state_(1), ref_state_(2), ref_state_(8));
-
-      // ref_state_(0) = next_pos_and_yaw_(0);
-      // ref_state_(1) = next_pos_and_yaw_(1);
-      // ref_state_(2) = next_pos_and_yaw_(2);
-      // ref_state_(8) = next_pos_and_yaw_(3);
-      // ref_state_(0) = 1.0;
-      // ref_state_(1) = 2.0;
-      // ref_state_(2) = 5.0;
+      // ref_state_(0) = 0.0;
+      // ref_state_(1) = 0.0;
+      // ref_state_(2) = 3.0;
       // ref_state_(8) = 0.0;
-      // ctrl_cmd_ = controller_ptr_->getLQRCommand(current_state_, ref_state_);
-
-      const auto MPC_start = std::chrono::steady_clock::now();
       ctrl_cmd_ = controller_ptr_->getMPCCommand(current_state_, ref_state_);
-      const auto MPC_end = std::chrono::steady_clock::now();
-      const double MPC_duration = std::chrono::duration<double>(MPC_end - MPC_start).count();
-      MPC_average_time = (MPC_average_time * MPC_count + MPC_duration) / (MPC_count + 1);
-      // RCLCPP_INFO(node_->get_logger(), "[FSM] MPC time: %.3fms", MPC_duration * 1000.0);
-      // RCLCPP_INFO(node_->get_logger(), "[FSM] MPC average time: %.3fms over %d calls", MPC_average_time * 1000.0, MPC_count + 1);
-      MPC_count++;
-
       topic_manager_ptr_->publishThrustAndOmega(ctrl_cmd_);
-
-      // RCLCPP_INFO(node_->get_logger(), "[FSM] 4");
-      // RCLCPP_INFO(node_->get_logger(), "thrust: %.3f, p: %.3f, q: %.3f, r: %.3f", ctrl_cmd_(0), ctrl_cmd_(1), ctrl_cmd_(2), ctrl_cmd_(3));
 
       checkLoopTiming(loop_start);
       rate.sleep();
@@ -220,16 +196,11 @@ namespace ctrl_manager
 
     if (utilization >= 1.0)
     {
-      // RCLCPP_WARN(node_->get_logger(),
-      //             "[FSM] Loop took %.3fms (period %.3fms) — OVERRUN",
-      //             loop_time_s * 1000.0, period_s * 1000.0);
+      // RCLCPP_WARN(
+      //   node_->get_logger(),
+      //   "[FSM] Loop took %.3fms (period %.3fms) — OVERRUN",
+      //   loop_time_s * 1000.0, period_s * 1000.0);
       current_status_ = ctrl_manager::NEW_TARGET; // TODO update to safety hovering state once implemented
-    }
-    else
-    {
-      // RCLCPP_INFO(node_->get_logger(),
-      //             "[FSM] Loop at %.0f%% of budget (%.3f / %.3f ms)",
-      //             utilization * 100.0, loop_time_s * 1000.0, period_s * 1000.0);
     }
   }
 

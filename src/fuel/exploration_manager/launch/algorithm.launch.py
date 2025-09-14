@@ -8,7 +8,7 @@ def generate_launch_description():
     args = [
         DeclareLaunchArgument('map_size_x_', default_value='8.0'),
         DeclareLaunchArgument('map_size_y_', default_value='24.0'),
-        DeclareLaunchArgument('map_size_z_', default_value='10.0'),
+        DeclareLaunchArgument('map_size_z_', default_value='5.0'),
         DeclareLaunchArgument('box_min_x', default_value='-4.0'),
         DeclareLaunchArgument('box_min_y', default_value='-12.0'),
         DeclareLaunchArgument('box_min_z', default_value='-0.8'),

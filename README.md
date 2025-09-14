@@ -63,7 +63,6 @@ This repository contains a simple example of a PX4 software-in-the-loop (SITL) c
 
     ```sh
     sudo apt install ros-humble-ros-gzharmonic
-    sudo apt install ros-humble-ros-gz-bridge
     ```
 
 3. Run `launch_drone_circle.sh` as usual.
@@ -83,6 +82,7 @@ ros2 launch exploration_manager exploration_combined_2.launch.py
 ```
 
 Currently I have debugged it so that the nodes are subscribed to the correct topics, and all nodes can initialize.
+
 
 # List of ROS 2 topics that can be used
 
@@ -106,6 +106,7 @@ Currently I have debugged it so that the nodes are subscribed to the correct top
 
 - `/depth_camera/points`: cloud topic (just set one of these, either one is good and set the other to some random topic name).
 
+
 # Updates July 20th
 
 - The PX4 odometry converter now publishes to a ROS 2 topic in ROS coordinates.
@@ -115,3 +116,8 @@ Currently I have debugged it so that the nodes are subscribed to the correct top
     > **Note:** make sure that all ROS time follows this timestamp.
 
 - The FUEL pipeline is mostly debugged. To trigger the FUEL algorithm, use the same method as the original repo by clicking a navigation goal on RViz.
+
+
+# Debug
+
+- Note ROS domain

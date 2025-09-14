@@ -59,7 +59,7 @@ namespace ctrl_manager
     Eigen::VectorXd current_state_;            // position, position_dot, roll, pitch, yaw
     std::vector<Eigen::Vector3d> global_path_; // position and yaw
     std::vector<Eigen::Vector3d> local_path_;
-    std::vector<Eigen::Vector3d> square_path_;
+    std::vector<Eigen::Vector4d> square_path_;
     size_t current_index_ = 0;
     double tolerance_ = 0.30;   // waypoint switching tolerance in meters
     double s_;                  // auxiliary target reference

@@ -19,37 +19,49 @@ public:
                                 const Eigen::VectorXd& ref_state);
 
 private:
-  casadi::DM eigenToCasadi(Eigen::MatrixXd eigen_matrix);
-  Eigen::VectorXd casadiToEigen(casadi::DM casadi_vector);
+  casadi::DM eigenToCasadi(const Eigen::MatrixXd& eigen_matrix);
+  Eigen::VectorXd casadiToEigen(casadi::DM& casadi_vector);
+  void initSys(const utilities::AllParams& params);
+  void initConstr(const casadi::SX& current_state, const casadi::SX& ref_state);
+  void initSolverArgs(const utilities::AllParams& params);
+  void initNLPAndSolverOptions(const casadi::SX& current_state, const casadi::SX& ref_state);
+  casadi::SX getDecisionVar();
+  casadi::SX getCost(const casadi::SX& ref_state);
+  void setObstacleAvoidanceConstr();
+  void setStateSpaceConstr(const Eigen::VectorXd& current_state, const Eigen::VectorXd& ref_state);
+  casadi::DM POSS(const casadi::DM& current_state, const casadi::DM& ref_state);
 
 private:
-  // constant parameters
-  casadi::DM A_;
-  casadi::DM B_;
+  // parameters that remain constant after the constructor
+  casadi::DMVector A_;
+  casadi::DMVector B_;
   casadi::DM Q_;
   casadi::DM R_;
   casadi::DM P_;
+  casadi::DM K_;
   int N_;
   int state_dim_;
+  int ctrl_input_dim_;
   int state_ctrl_input_dim_;
-  double zero_threshold_;
+  int decision_var_dim_;
+  int num_constraints_;
   int constraint_vec_size_;
+  int SSC_start_idx_;
+  double zero_threshold_;
+  double equilib_yaw_interval_;
   std::shared_ptr<DynamicSafetyMargin> DSM_ptr_;
   std::shared_ptr<VoxelMap> voxel_map_ptr_;
-  std::vector<std::vector<double>> grid_layout_;
-  casadi::Function solver_;
+  rclcpp::Logger logger_;
+  std::vector<std::vector<double>> SDF_layout_;
+  casadi::Dict solver_options_;
 
-  // CasADi symbols
+  // CasADi symbolics
   casadi::SX predicted_states_;
   casadi::SX predicted_ctrl_inputs_;
-  casadi::SX decision_var_;
-  casadi::SX cost_;
   casadi::SX constraints_;
 
-  // changing member variables
-  casadi::DM decision_var_init_;
+  // non-constant variables
+  casadi::SXDict MPC_NLP_;
   casadi::DMDict solver_args_;
-
-  // std::cout and std::ofstream sometimes doesn't work
-  rclcpp::Logger logger_;
+  casadi::DM prev_optimal_solution_;
 };

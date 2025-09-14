@@ -114,7 +114,7 @@ void DroneCircleNode::nextPosAndYawCallback(const quadrotor_msgs::msg::NextPosAn
                                                 // good mental visualization skills
   RCLCPP_INFO_THROTTLE_THIS(
     log_frequency_,
-    "publish next_pos_and_yaw to PX4: (%.2f, %.2f, %.2f, %.2f)",
+    "Ref: (%.2f, %.2f, %.2f, %.2f)",
     traj_setpoint_msg_.position[0], traj_setpoint_msg_.position[1],
     traj_setpoint_msg_.position[2], traj_setpoint_msg_.yaw);
 
@@ -153,11 +153,11 @@ void DroneCircleNode::thrustOmegaCallback(const quadrotor_msgs::msg::ThrustAndOm
   thrust_omega_msg_.thrust_body[1] = 0.0; // thrust is zero in the y-axis
   thrust_omega_msg_.thrust_body[2] = -normalize_thrust(msg->thrust);
 
-  RCLCPP_INFO(
-    get_logger(),
-    "publishing thrust and angular rates to PX4: (%.2f, %.2f, %.2f, %.2f)",
-    thrust_omega_msg_.thrust_body[2], thrust_omega_msg_.roll,
-    thrust_omega_msg_.pitch, thrust_omega_msg_.yaw);
+  // RCLCPP_INFO(
+  //   get_logger(),
+  //   "Control: (%.2f, %.2f, %.2f, %.2f)",
+  //   thrust_omega_msg_.thrust_body[2], thrust_omega_msg_.roll,
+  //   thrust_omega_msg_.pitch, thrust_omega_msg_.yaw);
 
   thrust_omega_msg_.timestamp = get_clock()->now().nanoseconds() / 1000;
   thrust_omega_publisher_->publish(thrust_omega_msg_);
@@ -183,10 +183,10 @@ void DroneCircleNode::acknowledgeCallback(const px4_msgs::msg::VehicleCommandAck
 double DroneCircleNode::normalize_thrust(double thrust)
 {
   // TODO figure out the correct mass
-  const double mass = 2.51821 + 0.061;                     // drone + camera
-  const double Tmax = 34.192;                              // max thrust taken from https://discuss.px4.io/t/36265
-  double T_des_normalized = (thrust + mass * 9.81) / Tmax; // convert from acceleration to force, the equalibrium T_normalized is -0.74.
-  return T_des_normalized;                                 // normalize directly
+  const double mass = 2.51821 + 0.061;                      // drone + camera
+  const double T_max = 34.192;                              // max thrust taken from https://discuss.px4.io/t/36265
+  double T_des_normalized = (thrust + mass * 9.81) / T_max; // convert from acceleration to force, the equalibrium T_normalized is -0.74.
+  return T_des_normalized;                                  // normalize directly
 }
 
 int main(int argc, char** argv)

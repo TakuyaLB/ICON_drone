@@ -52,46 +52,66 @@ namespace utilities
     params.sys_params.ctrl_input_dim = config["ctrl_input_dim"].as<int>();
     params.sys_params.state_ctrl_input_dim = params.sys_params.state_dim + params.sys_params.ctrl_input_dim;
     params.sys_params.equilib_dim = config["equilib_dim"].as<int>();
-    double equilib_yaw = params.sys_params.equilib_yaw = config["equilib_yaw"].as<double>();
+    params.sys_params.equilib_yaw_interval = config["equilib_yaw_interval"].as<double>();
     double sampling_time = params.sys_params.sampling_time = config["sampling_time"].as<double>();
-    int num_intervals = params.sys_params.discretization_integration_num_intervals = config["discretization_integration_num_intervals"].as<int>();
-    params.MPC_params.N = config["N"].as<int>(); // this is loaded here as it is used in loadConstraints()
+    int num_intervals = params.sys_params.discretization_integration_num_intervals =
+      config["discretization_integration_num_intervals"].as<int>();
+    params.zero_threshold = config["zero_threshold"].as<double>();
 
-    // constuction of the continuous-time A and B system matrices
-    Eigen::MatrixXd G(3, 3); // intermediate matrix
-    double sin_equilib_yaw = std::sin(equilib_yaw);
-    double cos_equilib_yaw = std::cos(equilib_yaw);
-    // clang-format off
-    G << sin_equilib_yaw, cos_equilib_yaw, 0.0,
-        -cos_equilib_yaw, sin_equilib_yaw, 0.0,
-         0.0,             0.0,             0.0;
-    // clang-format on
-    G *= params.sys_params.g;
-    Eigen::MatrixXd A_continuous = Eigen::MatrixXd::Zero(9, 9);
+    // --- SYSTEM MATRICES ---
+
+    // things that are the same for every syste matrix
+    Eigen::Matrix3d G; // intermediate matrix
+    Eigen::MatrixXd A_continuous(9, 9);
+    A_continuous.setZero();
     A_continuous.block(0, 3, 3, 3).setIdentity();
-    A_continuous.block(3, 6, 3, 3) = G;
-    Eigen::MatrixXd B_continuous = Eigen::MatrixXd::Zero(9, 4);
+    Eigen::MatrixXd B_continuous(9, 4);
+    B_continuous.setZero();
     B_continuous.block(6, 1, 3, 3).setIdentity();
     B_continuous(5, 0) = 1.0 / params.sys_params.agent_mass;
 
-    // --- DISCRETIZATION ---
-    // zero-order hold is used (taken from the MECH 468/509 lecture notes)
+    // loop over the equilibrium yaw angles from 0 to 360 degrees
+    // TODO should use radian !!!
+    for (double equilib_yaw = 0.0; equilib_yaw < 360;
+         equilib_yaw += params.sys_params.equilib_yaw_interval)
+    {
+      // constuction of the continuous-time A and B system matrices
+      double sin_equilib_yaw = std::sin(equilib_yaw);
+      double cos_equilib_yaw = std::cos(equilib_yaw);
+      // clang-format off
+      G << sin_equilib_yaw, cos_equilib_yaw, 0.0,
+          -cos_equilib_yaw, sin_equilib_yaw, 0.0,
+           0.0,             0.0,             0.0;
+      // clang-format on
+      G *= params.sys_params.g;
+      A_continuous.block(3, 6, 3, 3) = G;
 
-    // A_discrete = exp(AT)
-    params.sys_params.A_matrix = (A_continuous * params.sys_params.sampling_time).exp();
+      // --- DISCRETIZATION ---
+      // zero-order hold is used (taken from the MECH 468/509 lecture notes)
 
-    // B_discrete = (integral_0^T exp(At) dt) * B
-    int interval_idx;
-    Eigen::MatrixXd integrated_term = Eigen::MatrixXd::Identity(9, 9); // setting it to the identity matrix takes care of left endpoint
-    for (interval_idx = 1; interval_idx < num_intervals; interval_idx++)
-      integrated_term += 2.0 * (A_continuous * (sampling_time * interval_idx / num_intervals)).exp(); // points between the left and right endpoints
-    integrated_term += 2.0 * (A_continuous * (sampling_time * interval_idx / num_intervals)).exp();   // right endpoint
-    integrated_term *= sampling_time / (2.0 * num_intervals);
-    params.sys_params.B_matrix = integrated_term * B_continuous;
+      // A_discrete = exp(AT)
+      params.sys_params.A_matrices.push_back((A_continuous * sampling_time).exp());
+
+      // B_discrete = (integral_0^T exp(At) dt) * B
+      // we do the integration using the trapezoidal rule
+      Eigen::MatrixXd integral(9, 9);
+      integral.setIdentity(); // setting it to the identity matrix takes care of left endpoint
+      for (int j = 1; j < num_intervals; j++)
+        // points between the left and right endpoints
+        integral += 2.0 * (A_continuous * (sampling_time * j / num_intervals)).exp();
+      integral += (A_continuous * sampling_time).exp(); // right endpoint
+      integral *= sampling_time / (2.0 * num_intervals);
+      params.sys_params.B_matrices.push_back(integral * B_continuous);
+    }
+
+    // so that we don't need to change code that uses A_matrix or B_matrix
+    params.sys_params.A_matrix = params.sys_params.A_matrices[0];
+    params.sys_params.B_matrix = params.sys_params.B_matrices[0];
   }
 
   void loadConstraints(AllParams& params, const YAML::Node& config)
   {
+    params.MPC_params.N = config["N"].as<int>();
     params.constraints.ctrl_input_min = config["ctrl_input_min"].as<Eigen::VectorXd>();
     params.constraints.ctrl_input_max = config["ctrl_input_max"].as<Eigen::VectorXd>();
     params.constraints.state_max = config["state_max"].as<Eigen::VectorXd>();
@@ -114,24 +134,14 @@ namespace utilities
     // shorthands
     int state_dim = params.sys_params.state_dim;
 
-    // declarations
-    int predicted_step;
-    Eigen::VectorXd state_ctrl_input_max;
-    Eigen::VectorXd state_ctrl_input_min;
-    int row_start_idx;
-    int col_start_idx;
-    int row_idx;
-    int col_idx;
-    double state_space_constr_element;
-    int state_space_constr_idx;
-
     params.MPC_params.decision_var_dim = params.MPC_params.N * params.sys_params.state_ctrl_input_dim + state_dim;
     params.MPC_params.decision_var_init = Eigen::VectorXd::Zero(params.MPC_params.decision_var_dim);
 
+    // TODO compute a P and a K for every equilibrium yaw angle
     solveLQR(params);
 
     // decision variable upper bound
-    state_ctrl_input_max.resize(params.sys_params.state_ctrl_input_dim);
+    Eigen::VectorXd state_ctrl_input_max(params.sys_params.state_ctrl_input_dim);
     state_ctrl_input_max
       << params.constraints.state_max,
       params.constraints.ctrl_input_max;
@@ -141,7 +151,7 @@ namespace utilities
       params.constraints.state_max;
 
     // decision variable lower bound
-    state_ctrl_input_min.resize(params.sys_params.state_ctrl_input_dim);
+    Eigen::VectorXd state_ctrl_input_min(params.sys_params.state_ctrl_input_dim);
     state_ctrl_input_min
       << params.constraints.state_min,
       params.constraints.ctrl_input_min;
@@ -154,9 +164,9 @@ namespace utilities
     params.MPC_params.state_space_constr = Eigen::MatrixXd::Zero( // initialize it to zero, otherwise we will be accessing rows that don't exist
       state_dim * (params.MPC_params.N + 1), params.MPC_params.decision_var_dim);
     params.MPC_params.state_space_constr.topLeftCorner(state_dim, state_dim).setIdentity(); // the first timestep is special since it is the initial condition
-    row_start_idx = state_dim;
-    col_start_idx = 0;
-    for (predicted_step = 1; predicted_step < params.MPC_params.N; predicted_step++)
+    int row_start_idx = state_dim;
+    int col_start_idx = 0;
+    for (int i = 1; i < params.MPC_params.N; i++)
     {
       params.MPC_params.state_space_constr.block(
         row_start_idx, col_start_idx,
@@ -173,17 +183,17 @@ namespace utilities
     params.MPC_params.state_space_constr_array.resize(params.MPC_params.state_space_constr.size());
     params.MPC_params.state_space_constr_row_indices.resize(params.MPC_params.state_space_constr.size());
     params.MPC_params.state_space_constr_col_indices.resize(params.MPC_params.state_space_constr.size());
-    state_space_constr_idx = 0;
-    for (row_idx = 0; row_idx < params.MPC_params.state_space_constr.rows(); row_idx++)
-      for (col_idx = 0; col_idx < params.MPC_params.state_space_constr.rows(); col_idx++)
+    int k = 0; // the current index of state_space_constr_array/row_indices/col_indices
+    for (int i = 0; i < params.MPC_params.state_space_constr.rows(); i++)
+      for (int j = 0; j < params.MPC_params.state_space_constr.rows(); j++)
       {
-        state_space_constr_element = params.MPC_params.state_space_constr(row_idx, col_idx);
+        double state_space_constr_element = params.MPC_params.state_space_constr(i, j);
         if (std::abs(state_space_constr_element) > params.zero_threshold)
         {
-          params.MPC_params.state_space_constr_array(state_space_constr_idx) = state_space_constr_element;
-          params.MPC_params.state_space_constr_row_indices(state_space_constr_idx) = row_idx;
-          params.MPC_params.state_space_constr_col_indices(state_space_constr_idx) = col_idx;
-          state_space_constr_idx++;
+          params.MPC_params.state_space_constr_array(k) = state_space_constr_element;
+          params.MPC_params.state_space_constr_row_indices(k) = i;
+          params.MPC_params.state_space_constr_col_indices(k) = j;
+          k++;
         }
       }
 
@@ -193,7 +203,7 @@ namespace utilities
 
   // solver for the discrete Riccati equation;
   // the algorithm used is from "Structure-Preserving Algorithms for Periodic Discrete-Time Algebraic Riccati Equations"
-  void solveLQR(AllParams& params, // this will be modified
+  void solveLQR(AllParams& params,
                 double tolerance,
                 int max_iter)
   {

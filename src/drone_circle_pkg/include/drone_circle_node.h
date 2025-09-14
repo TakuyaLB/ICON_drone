@@ -1,4 +1,6 @@
-#define RCLCPP_INFO_THROTTLE_THIS(args...) RCLCPP_INFO_THROTTLE(get_logger(), *get_clock(), args)
+// I had no idea __VA_ARGS__ existed until I read GCC's warning carefully
+#define RCLCPP_INFO_THROTTLE_THIS(...) \
+  RCLCPP_INFO_THROTTLE(get_logger(), *get_clock(), __VA_ARGS__)
 
 #include "px4_msgs/msg/offboard_control_mode.hpp"
 #include "px4_msgs/msg/trajectory_setpoint.hpp"
