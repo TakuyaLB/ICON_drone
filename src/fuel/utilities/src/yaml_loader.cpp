@@ -34,12 +34,23 @@ namespace utilities
     AllParams params;
     YAML::Node config = YAML::LoadFile(file_path);
 
+    loadTunningParams(params, config);
     loadSysParams(params, config);
     loadConstraints(params, config);
     loadMPCParams(params, config);
     loadGovernorParams(params, config);
+    loadPathPlannerParams(params, config);
 
     return params;
+  }
+
+  void loadTunningParams(AllParams& params, const YAML::Node& config)
+  {
+    params.tunning_params.zero_threshold = config["zero_threshold"].as<double>();
+    params.tunning_params.ctrl_freq = config["ctrl_freq"].as<double>();
+    params.tunning_params.map_update_freq = config["map_update_freq"].as<double>();
+    params.tunning_params.target_reached_tolerance = config["target_reached_tolerance"].as<double>();
+    params.tunning_params.use_FUEL_flag = config["use_FUEL_flag"].as<bool>();
   }
 
   void loadSysParams(AllParams& params, const YAML::Node& config)
@@ -52,11 +63,11 @@ namespace utilities
     params.sys_params.ctrl_input_dim = config["ctrl_input_dim"].as<int>();
     params.sys_params.state_ctrl_input_dim = params.sys_params.state_dim + params.sys_params.ctrl_input_dim;
     params.sys_params.equilib_dim = config["equilib_dim"].as<int>();
-    params.sys_params.equilib_yaw_interval = config["equilib_yaw_interval"].as<double>();
+    int equilib_yaw_intervals = config["equilib_yaw_intervals"].as<int>();
+    params.sys_params.equilib_yaw_interval = 2 * M_PI / equilib_yaw_intervals;
     double sampling_time = params.sys_params.sampling_time = config["sampling_time"].as<double>();
     int num_intervals = params.sys_params.discretization_integration_num_intervals =
       config["discretization_integration_num_intervals"].as<int>();
-    params.zero_threshold = config["zero_threshold"].as<double>();
 
     // --- SYSTEM MATRICES ---
 
@@ -71,8 +82,7 @@ namespace utilities
     B_continuous(5, 0) = 1.0 / params.sys_params.agent_mass;
 
     // loop over the equilibrium yaw angles from 0 to 360 degrees
-    // TODO should use radian !!!
-    for (double equilib_yaw = 0.0; equilib_yaw < 360;
+    for (double equilib_yaw = 0.0; equilib_yaw < 2 * M_PI;
          equilib_yaw += params.sys_params.equilib_yaw_interval)
     {
       // constuction of the continuous-time A and B system matrices
@@ -188,7 +198,7 @@ namespace utilities
       for (int j = 0; j < params.MPC_params.state_space_constr.rows(); j++)
       {
         double state_space_constr_element = params.MPC_params.state_space_constr(i, j);
-        if (std::abs(state_space_constr_element) > params.zero_threshold)
+        if (std::abs(state_space_constr_element) > params.tunning_params.zero_threshold)
         {
           params.MPC_params.state_space_constr_array(k) = state_space_constr_element;
           params.MPC_params.state_space_constr_row_indices(k) = i;
@@ -253,6 +263,16 @@ namespace utilities
     params.governor_params.max_iter_PathFG = config["max_iter_PathFG"].as<int>();
     params.governor_params.lower_dsm_bound_PathFG = config["lower_dsm_bound_PathFG"].as<double>();
     params.governor_params.upper_dsm_bound_PathFG = config["upper_dsm_bound_PathFG"].as<double>();
+  }
+
+  void loadPathPlannerParams(AllParams& params, const YAML::Node& config)
+  {
+    params.path_planner_params.pot_field_step_size = config["pot_field_step_size"].as<double>();
+    params.path_planner_params.pot_field_smoothing_radius = config["pot_field_smoothing_radius"].as<double>();
+    params.path_planner_params.pot_field_influence_margin = config["pot_field_influence_margin"].as<double>();
+    params.path_planner_params.pot_field_static_safety_margin = config["pot_field_static_safety_margin"].as<double>();
+    params.path_planner_params.pot_field_circulation_gain = config["pot_field_circulation_gain"].as<double>();
+    params.path_planner_params.pot_field_max_iter = config["pot_field_max_iter"].as<size_t>();
   }
 
 } // namespace utilities

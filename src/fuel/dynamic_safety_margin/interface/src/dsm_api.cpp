@@ -29,7 +29,7 @@ double DynamicSafetyMargin::getDSM(const Eigen::VectorXd& current_state, const E
  */
 double DynamicSafetyMargin::getLyapunovThreshold(const Eigen::VectorXd& current_state, const Eigen::VectorXd& ref_state)
 {
-  dsm_ptr_->getLyapunovThreshold(current_state, ref_state);
+  return dsm_ptr_->getLyapunovThreshold(current_state, ref_state);
 }
 
 double DynamicSafetyMargin::getLyapunovValue(const Eigen::VectorXd& current_state,

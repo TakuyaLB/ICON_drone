@@ -19,10 +19,7 @@ namespace fast_planner
 
   void Astar::init(const std::shared_ptr<rclcpp::Node>& nh, const EDTEnvironment::Ptr& env)
   {
-
-    cout << "FUEL Astar initialized " << endl;
-
-    // Declare and get parameters in ROS2
+    cout << "FUEL A* initialized" << endl;
 
     nh->get_parameter("astar/resolution_astar", resolution_);
     nh->get_parameter("astar/lambda_heu", lambda_heu_);
@@ -58,9 +55,6 @@ namespace fast_planner
 
   int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt)
   {
-
-    cout << "FUEL Astar called. Start: " << start_pt.transpose() << "\nEnd: " << end_pt.transpose() << endl;
-
     NodePtr cur_node = path_node_pool_[0];
     cur_node->parent = NULL;
     cur_node->position = start_pt;
@@ -86,7 +80,6 @@ namespace fast_planner
       if (reach_end)
       {
         backtrack(cur_node, end_pt);
-        std::cout << "FUEL Astar target reached" << std::endl;
         return REACH_END;
       }
 

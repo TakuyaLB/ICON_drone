@@ -1,10 +1,10 @@
-#include "bspline/non_uniform_bspline.h"
 #include "bspline/msg/bspline.hpp"
+#include "bspline/non_uniform_bspline.h"
 #include "quadrotor_msgs/msg/position_command.hpp"
 #include "std_msgs/msg/empty.hpp"
-#include <rclcpp/rclcpp.hpp>
-#include <poly_traj/polynomial_traj.h>
 #include <active_perception/perception_utils.h>
+#include <poly_traj/polynomial_traj.h>
+#include <rclcpp/rclcpp.hpp>
 
 #include <plan_manage/backward.hpp>
 
@@ -28,8 +28,8 @@ quadrotor_msgs::msg::PositionCommand cmd;
 
 // Info of generated traj
 vector<NonUniformBspline> traj_;
-double traj_duration_;
-rclcpp::Time start_time_;
+double traj_duration_ = 0.0;
+rclcpp::Time start_time_ = rclcpp::Clock(RCL_ROS_TIME).now();
 int traj_id_;
 int pub_traj_id_;
 
@@ -51,7 +51,7 @@ Eigen::Matrix3d R_loop;
 Eigen::Vector3d T_loop;
 bool isLoopCorrection = false;
 
-double calcPathLength(const vector<Eigen::Vector3d> &path)
+double calcPathLength(const vector<Eigen::Vector3d>& path)
 {
   if (path.empty())
     return 0;
@@ -98,7 +98,7 @@ void displayTrajWithColor(vector<Eigen::Vector3d> path, double resolution, Eigen
   rclcpp::sleep_for(std::chrono::milliseconds(1));
 }
 
-void drawFOV(const vector<Eigen::Vector3d> &list1, const vector<Eigen::Vector3d> &list2)
+void drawFOV(const vector<Eigen::Vector3d>& list1, const vector<Eigen::Vector3d>& list2)
 {
   visualization_msgs::msg::Marker mk;
   mk.header.frame_id = "world";
@@ -121,7 +121,7 @@ void drawFOV(const vector<Eigen::Vector3d> &list1, const vector<Eigen::Vector3d>
   // Clean old marker
   mk.action = visualization_msgs::msg::Marker::DELETE;
   cmd_vis_pub->publish(mk);
-  RCLCPP_INFO(rclcpp::get_logger("cmd_vis"), "Deleted old marker");
+  // RCLCPP_INFO(rclcpp::get_logger("cmd_vis"), "Deleted old marker");
   if (list1.size() == 0)
     return;
 
@@ -141,11 +141,11 @@ void drawFOV(const vector<Eigen::Vector3d> &list1, const vector<Eigen::Vector3d>
   }
   mk.action = visualization_msgs::msg::Marker::ADD;
   cmd_vis_pub->publish(mk);
-  RCLCPP_INFO(rclcpp::get_logger("cmd_vis"), "Published new marker");
+  // RCLCPP_INFO(rclcpp::get_logger("cmd_vis"), "Published new marker");
 }
 
-void drawCmd(const Eigen::Vector3d &pos, const Eigen::Vector3d &vec, const int &id,
-             const Eigen::Vector4d &color)
+void drawCmd(const Eigen::Vector3d& pos, const Eigen::Vector3d& vec, const int& id,
+             const Eigen::Vector4d& color)
 {
   visualization_msgs::msg::Marker mk_state;
   mk_state.header.frame_id = "world";
@@ -181,11 +181,13 @@ void drawCmd(const Eigen::Vector3d &pos, const Eigen::Vector3d &vec, const int &
 
 void replanCallback(const std_msgs::msg::Empty::SharedPtr msg)
 {
+  std::cout << "traj_server: Replan triggered!" << std::endl;
   // Informed of new replan, end the current traj after some time
   const double time_out = 0.3;
   rclcpp::Time time_now = rclcpp::Clock(RCL_ROS_TIME).now();
   double t_stop = (time_now - start_time_).seconds() + time_out + replan_time_;
-  traj_duration_ = min(t_stop, traj_duration_);
+  traj_duration_ = std::min(t_stop, traj_duration_);
+  std::cout << "new traj_duration_: " << traj_duration_ << std::endl;
 }
 
 void newCallback(const std_msgs::msg::Empty::SharedPtr msg)
@@ -197,11 +199,12 @@ void newCallback(const std_msgs::msg::Empty::SharedPtr msg)
 
 void odomCallbck(const nav_msgs::msg::Odometry::SharedPtr msg)
 {
+  // std::cout << "traj_server: odomCallback" << std::endl;
   if (msg->child_frame_id == "X" || msg->child_frame_id == "O")
     return;
   odom = msg;
   traj_real_.push_back(
-      Eigen::Vector3d(odom->pose.pose.position.x, odom->pose.pose.position.y, odom->pose.pose.position.z));
+    Eigen::Vector3d(odom->pose.pose.position.x, odom->pose.pose.position.y, odom->pose.pose.position.z));
 
   if (traj_real_.size() > 10000)
     traj_real_.erase(traj_real_.begin(), traj_real_.begin() + 1000);
@@ -209,9 +212,10 @@ void odomCallbck(const nav_msgs::msg::Odometry::SharedPtr msg)
 
 void pgTVioCallback(const geometry_msgs::msg::Pose::SharedPtr msg)
 {
+  std::cout << "traj_server: pgTVioCallback" << std::endl;
   // World to odom
   Eigen::Quaterniond q =
-      Eigen::Quaterniond(msg->orientation.w, msg->orientation.x, msg->orientation.y, msg->orientation.z);
+    Eigen::Quaterniond(msg->orientation.w, msg->orientation.x, msg->orientation.y, msg->orientation.z);
   R_loop = q.toRotationMatrix();
   T_loop << msg->position.x, msg->position.y, msg->position.z;
 
@@ -221,6 +225,7 @@ void pgTVioCallback(const geometry_msgs::msg::Pose::SharedPtr msg)
 
 void visCallback()
 {
+  // std::cout << "traj_server: visCallback" << std::endl;
   // Draw the executed traj (desired state)
   // displayTrajWithColor(traj_cmd_, 0.05, Eigen::Vector4d(1, 0, 0, 1), pub_traj_id_);
   // displayTrajWithColor(traj_cmd_, 0.05, Eigen::Vector4d(0, 1, 0, 1), pub_traj_id_);
@@ -238,7 +243,6 @@ void bsplineCallback(const bspline::msg::Bspline::SharedPtr msg)
   {
     return;
   }
-
   // Parse the msg
   Eigen::MatrixXd pos_pts(msg->pos_pts.size(), 3);
   Eigen::VectorXd knots(msg->knots.size());
@@ -266,25 +270,27 @@ void bsplineCallback(const bspline::msg::Bspline::SharedPtr msg)
   traj_.push_back(pos_traj);
   traj_.push_back(traj_[0].getDerivative());
   traj_.push_back(traj_[1].getDerivative());
-  std::cout << "traj_[0]:\n"
-            << traj_[0].getControlPoint() << std::endl;
-  std::cout << "traj_[1]:\n"
-            << traj_[1].getControlPoint() << std::endl;
-  std::cout << "traj_[2]:\n"
-            << traj_[2].getControlPoint() << std::endl;
   traj_.push_back(yaw_traj);
-  std::cout << "traj_[3]:\n"
-            << traj_[3].getControlPoint() << std::endl;
   traj_.push_back(yaw_traj.getDerivative());
-  std::cout << "traj_[4]:\n"
-            << traj_[4].getControlPoint() << std::endl;
   traj_.push_back(traj_[2].getDerivative());
-  std::cout << "traj_[5]:\n"
-            << traj_[5].getControlPoint() << std::endl;
   traj_duration_ = traj_[0].getTimeSum();
-  std::cout << "traj_duration: " << traj_duration_ << std::endl;
-  // std::cout << "traj_[3]:\n" << traj_[3].getControlPoint() << std::endl;
   receive_traj_ = true;
+
+  // std::cout << "traj_[0]:\n"
+  //           << traj_[0].getControlPoint() << std::endl;
+  // std::cout << "traj_[1]:\n"
+  //           << traj_[1].getControlPoint() << std::endl;
+  // std::cout << "traj_[2]:\n"
+  //           << traj_[2].getControlPoint() << std::endl;
+  // std::cout << "traj_[3]:\n"
+  //           << traj_[3].getControlPoint() << std::endl;
+  // std::cout << "traj_[4]:\n"
+  //           << traj_[4].getControlPoint() << std::endl;
+  // std::cout << "traj_[5]:\n"
+  //           << traj_[5].getControlPoint() << std::endl;
+
+  // std::cout << "traj_duration: " << traj_duration_ << std::endl;
+  // std::cout << "traj_[3]:\n" << traj_[3].getControlPoint() << std::endl;
 
   // Record the start time of flight
   if (start_time.nanoseconds() == 0)
@@ -296,6 +302,7 @@ void bsplineCallback(const bspline::msg::Bspline::SharedPtr msg)
 
 void cmdCallback()
 {
+  // std::cout << "traj_server: cmdCallback" << std::endl;
   // No publishing before receive traj data
   if (!receive_traj_)
     return;
@@ -360,6 +367,8 @@ void cmdCallback()
   cmd.acceleration.z = acc(2);
   cmd.yaw = yaw;
   cmd.yaw_dot = yawdot;
+  // std::cout << "traj_server: cmd pos: " << cmd.position.x << ", " << cmd.position.y << ", " << cmd.position.z
+  //           << std::endl;
   pos_cmd_pub->publish(cmd);
 
   // Draw cmd
@@ -395,6 +404,7 @@ void cmdCallback()
 
 void test()
 {
+  // std::cout << "traj_server: Testing traj server!" << std::endl;
   // Test B-spline
   // Generate the first B-spline's control points from a sin curve
   vector<Eigen::Vector3d> samples;
@@ -488,21 +498,21 @@ void test()
   }
 }
 
-int main(int argc, char **argv)
+int main(int argc, char** argv)
 {
   rclcpp::init(argc, argv);
   auto node = rclcpp::Node::make_shared("traj_server");
 
   auto bspline_sub = node->create_subscription<bspline::msg::Bspline>(
-      "planning/bspline", 10, bsplineCallback);
+    "planning/bspline", 10, bsplineCallback);
   auto replan_sub = node->create_subscription<std_msgs::msg::Empty>(
-      "planning/replan", 10, replanCallback);
+    "planning/replan", 10, replanCallback);
   auto new_sub = node->create_subscription<std_msgs::msg::Empty>(
-      "planning/new", 10, newCallback);
+    "planning/new", 10, newCallback);
   auto odom_sub = node->create_subscription<nav_msgs::msg::Odometry>(
-      "/odom_world", 50, odomCallbck);
+    "/odom_world", 50, odomCallbck);
   auto pg_T_vio_sub = node->create_subscription<geometry_msgs::msg::Pose>(
-      "/loop_fusion/pg_T_vio", 10, pgTVioCallback);
+    "/loop_fusion/pg_T_vio", 10, pgTVioCallback);
 
   cmd_vis_pub = node->create_publisher<visualization_msgs::msg::Marker>("planning/position_cmd_vis", 10);
   pos_cmd_pub = node->create_publisher<quadrotor_msgs::msg::PositionCommand>("/position_cmd", 50);
@@ -533,9 +543,6 @@ int main(int argc, char **argv)
   // Control parameter
   cmd.kx = {5.7, 5.7, 6.2};
   cmd.kv = {3.4, 3.4, 4.0};
-
-  std::cout << start_time.seconds() << std::endl;
-  std::cout << end_time.seconds() << std::endl;
 
   cmd.header.stamp = rclcpp::Clock(RCL_ROS_TIME).now();
   cmd.header.frame_id = "world";

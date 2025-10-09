@@ -4,20 +4,21 @@
 #include <Eigen/Eigen>
 
 // #include <ros/ros.h>
-#include <rclcpp/rclcpp.hpp>
-#include <nav_msgs/msg/path.hpp>
-#include <std_msgs/msg/empty.hpp>
-#include <nav_msgs/msg/odometry.hpp>
+#include "builtin_interfaces/msg/time.hpp"
 #include "quadrotor_msgs/msg/next_pos_and_yaw.hpp"
+#include <nav_msgs/msg/odometry.hpp>
+#include <nav_msgs/msg/path.hpp>
+#include <rclcpp/rclcpp.hpp>
+#include <std_msgs/msg/empty.hpp>
 #include <visualization_msgs/msg/marker.hpp>
 
-#include <bspline/msg/bspline.hpp>
 #include <algorithm>
+#include <bspline/msg/bspline.hpp>
 #include <iostream>
-#include <vector>
 #include <memory>
 #include <string>
 #include <thread>
+#include <vector>
 
 using Eigen::Vector3d;
 using std::shared_ptr;
@@ -98,7 +99,7 @@ namespace fast_planner
     {
     }
 
-    void init(const std::shared_ptr<rclcpp::Node> &node);
+    void init(const std::shared_ptr<rclcpp::Node>& node);
 
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   };

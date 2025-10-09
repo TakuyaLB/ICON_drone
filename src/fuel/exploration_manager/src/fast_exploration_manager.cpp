@@ -1,25 +1,25 @@
 // #include <fstream>
-#include <exploration_manager/fast_exploration_manager.h>
-#include <thread>
-#include <iostream>
-#include <fstream>
-#include <lkh_tsp_solver/lkh_interface.h>
+#include <active_perception/frontier_finder.h>
 #include <active_perception/graph_node.h>
 #include <active_perception/graph_search.h>
 #include <active_perception/perception_utils.h>
+#include <exploration_manager/fast_exploration_manager.h>
+#include <fstream>
+#include <iostream>
+#include <lkh_tsp_solver/lkh_interface.h>
+#include <plan_env/edt_environment.h>
 #include <plan_env/raycast.h>
 #include <plan_env/sdf_map.h>
-#include <plan_env/edt_environment.h>
-#include <active_perception/frontier_finder.h>
 #include <plan_manage/planner_manager.h>
+#include <thread>
 
 #include <exploration_manager/expl_data.h>
 
+#include <geometry_msgs/msg/point.hpp>
+#include <geometry_msgs/msg/point_stamped.hpp>
 #include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
 #include <visualization_msgs/msg/marker.hpp>
-#include <geometry_msgs/msg/point_stamped.hpp>
-#include <geometry_msgs/msg/point.hpp>
 
 using namespace Eigen;
 
@@ -38,7 +38,7 @@ namespace fast_planner
     ViewNode::map_.reset();
   }
 
-  void FastExplorationManager::initialize(const std::shared_ptr<rclcpp::Node> &node)
+  void FastExplorationManager::initialize(const std::shared_ptr<rclcpp::Node>& node)
   {
     planner_manager_.reset(new FastPlannerManager);
     planner_manager_->initPlanModules(node);
@@ -136,7 +136,7 @@ namespace fast_planner
   }
 
   int FastExplorationManager::planExploreMotion(
-      const Vector3d &pos, const Vector3d &vel, const Vector3d &acc, const Vector3d &yaw)
+    const Vector3d& pos, const Vector3d& vel, const Vector3d& acc, const Vector3d& yaw)
   {
     rclcpp::Time t1 = rclcpp::Clock(RCL_ROS_TIME).now();
     auto t2 = t1;
@@ -166,7 +166,7 @@ namespace fast_planner
     frontier_finder_->getTopViewpointsInfo(pos, ed_->points_, ed_->yaws_, ed_->averages_);
     for (int i = 0; i < ed_->points_.size(); ++i)
       ed_->views_.push_back(
-          ed_->points_[i] + 2.0 * Vector3d(cos(ed_->yaws_[i]), sin(ed_->yaws_[i]), 0));
+        ed_->points_[i] + 2.0 * Vector3d(cos(ed_->yaws_[i]), sin(ed_->yaws_[i]), 0));
 
     double view_time = (rclcpp::Clock(RCL_ROS_TIME).now() - t1).seconds();
     RCLCPP_WARN(rclcpp::get_logger("FastExplorationManager"), "Frontier: %d, t: %lf, viewpoint: %d, t: %lf", ed_->frontiers_.size(), frontier_time, ed_->points_.size(), view_time);
@@ -202,7 +202,7 @@ namespace fast_planner
         ed_->n_points_.clear();
         vector<vector<double>> n_yaws;
         frontier_finder_->getViewpointsInfo(
-            pos, ed_->refined_ids_, ep_->top_view_num_, ep_->max_decay_, ed_->n_points_, n_yaws);
+          pos, ed_->refined_ids_, ep_->top_view_num_, ep_->max_decay_, ed_->n_points_, n_yaws);
 
         ed_->refined_points_.clear();
         ed_->refined_views_.clear();
@@ -215,7 +215,7 @@ namespace fast_planner
         for (int i = 0; i < ed_->refined_points_.size(); ++i)
         {
           Vector3d view =
-              ed_->refined_points_[i] + 2.0 * Vector3d(cos(refined_yaws[i]), sin(refined_yaws[i]), 0);
+            ed_->refined_points_[i] + 2.0 * Vector3d(cos(refined_yaws[i]), sin(refined_yaws[i]), 0);
           ed_->refined_views_.push_back(view);
         }
         ed_->refined_views1_.clear();
@@ -254,7 +254,7 @@ namespace fast_planner
         ed_->n_points_.clear();
         vector<vector<double>> n_yaws;
         frontier_finder_->getViewpointsInfo(
-            pos, {0}, ep_->top_view_num_, ep_->max_decay_, ed_->n_points_, n_yaws);
+          pos, {0}, ep_->top_view_num_, ep_->max_decay_, ed_->n_points_, n_yaws);
 
         double min_cost = 100000;
         int min_cost_id = -1;
@@ -262,7 +262,7 @@ namespace fast_planner
         for (int i = 0; i < ed_->n_points_[0].size(); ++i)
         {
           auto tmp_cost = ViewNode::computeCost(
-              pos, ed_->n_points_[0][i], yaw[0], n_yaws[0][i], vel, yaw[1], tmp_path);
+            pos, ed_->n_points_[0][i], yaw[0], n_yaws[0][i], vel, yaw[1], tmp_path);
           if (tmp_cost < min_cost)
           {
             min_cost = tmp_cost;
@@ -342,7 +342,7 @@ namespace fast_planner
       ed_->next_goal_ = next_pos;
 
       if (!planner_manager_->kinodynamicReplan(
-              pos, vel, acc, ed_->next_goal_, Vector3d(0, 0, 0), time_lb))
+            pos, vel, acc, ed_->next_goal_, Vector3d(0, 0, 0), time_lb))
         return FAIL;
     }
     if (planner_manager_->local_data_.position_traj_.getTimeSum() < time_lb - 0.1)
@@ -364,7 +364,7 @@ namespace fast_planner
     return SUCCEED;
   }
 
-  void FastExplorationManager::shortenPath(vector<Vector3d> &path)
+  void FastExplorationManager::shortenPath(vector<Vector3d>& path)
   {
     if (path.empty())
     {
@@ -404,8 +404,8 @@ namespace fast_planner
   }
 
   void FastExplorationManager::findGlobalTour(
-      const Vector3d &cur_pos, const Vector3d &cur_vel, const Vector3d cur_yaw,
-      vector<int> &indices)
+    const Vector3d& cur_pos, const Vector3d& cur_vel, const Vector3d cur_yaw,
+    vector<int>& indices)
   {
     auto t1 = rclcpp::Clock(RCL_ROS_TIME).now();
 
@@ -521,9 +521,9 @@ namespace fast_planner
   }
 
   void FastExplorationManager::refineLocalTour(
-      const Vector3d &cur_pos, const Vector3d &cur_vel, const Vector3d &cur_yaw,
-      const vector<vector<Vector3d>> &n_points, const vector<vector<double>> &n_yaws,
-      vector<Vector3d> &refined_pts, vector<double> &refined_yaws)
+    const Vector3d& cur_pos, const Vector3d& cur_vel, const Vector3d& cur_yaw,
+    const vector<vector<Vector3d>>& n_points, const vector<vector<double>>& n_yaws,
+    vector<Vector3d>& refined_pts, vector<double>& refined_yaws)
   {
     double create_time, search_time, parse_time;
     auto t1 = rclcpp::Clock(RCL_ROS_TIME).now();
@@ -604,7 +604,6 @@ namespace fast_planner
 
   void FastExplorationManager::mapDataCallback(const std::shared_ptr<quadrotor_msgs::srv::GetMapData::Request> request, std::shared_ptr<quadrotor_msgs::srv::GetMapData::Response> response)
   {
-
     response->occupancy_buffer = edt_environment_->sdf_map_->md_->occupancy_buffer_;
     response->occupancy_buffer_inflate.assign(edt_environment_->sdf_map_->md_->occupancy_buffer_inflate_.begin(), edt_environment_->sdf_map_->md_->occupancy_buffer_inflate_.end());
     response->distance_buffer_neg = edt_environment_->sdf_map_->md_->distance_buffer_neg_;
@@ -612,8 +611,8 @@ namespace fast_planner
   }
 
   void FastExplorationManager::mapParamCallback(
-      const std::shared_ptr<quadrotor_msgs::srv::GetMapParam::Request> request,
-      std::shared_ptr<quadrotor_msgs::srv::GetMapParam::Response> response)
+    const std::shared_ptr<quadrotor_msgs::srv::GetMapParam::Request> request,
+    std::shared_ptr<quadrotor_msgs::srv::GetMapParam::Response> response)
   {
 
     // Map properties

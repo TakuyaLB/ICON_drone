@@ -144,9 +144,9 @@ namespace fast_planner
         fd_->start_yaw_(2) = info->yawdotdot_traj_.evaluateDeBoorT(t_r)[0];
       }
 
-      RCLCPP_INFO(node->get_logger(), "exploration publishing next_pos_and_yaw: (%.2f, %.2f, %.2f, %.2f)", planner_manager_->next_pos_and_yaw_.position.x,
-                  planner_manager_->next_pos_and_yaw_.position.y, planner_manager_->next_pos_and_yaw_.position.z,
-                  planner_manager_->next_pos_and_yaw_.yaw);
+      // RCLCPP_INFO(node->get_logger(), "exploration publishing next_pos_and_yaw: (%.2f, %.2f, %.2f, %.2f)", planner_manager_->next_pos_and_yaw_.position.x,
+      //             planner_manager_->next_pos_and_yaw_.position.y, planner_manager_->next_pos_and_yaw_.position.z,
+      //             planner_manager_->next_pos_and_yaw_.yaw);
 
       next_pos_and_yaw_pub_->publish(planner_manager_->next_pos_and_yaw_);
 

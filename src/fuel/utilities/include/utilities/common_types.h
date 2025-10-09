@@ -74,12 +74,32 @@ namespace utilities
     double upper_dsm_bound_PathFG;
   };
 
+  struct PathPlannerParams
+  {
+    double pot_field_step_size;
+    double pot_field_smoothing_radius;
+    double pot_field_influence_margin;
+    double pot_field_static_safety_margin;
+    double pot_field_circulation_gain;
+    size_t pot_field_max_iter;
+  };
+
+  struct TunningParams
+  {
+    double zero_threshold;           // if |num| < zero_threshold, then num is considered to be 0
+    double ctrl_freq;                // control frequency
+    double map_update_freq;          // map update frequency
+    double target_reached_tolerance; // if within the tolerance, the target is considered reached
+    bool use_FUEL_flag;              // the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
+  };
+
   struct AllParams
   {
     SysParams sys_params;
     Constraints constraints;
     MPCParams MPC_params;
     GovernorParams governor_params;
-    double zero_threshold; // if |num| < zero_threshold, then num is considered to be 0
+    PathPlannerParams path_planner_params;
+    TunningParams tunning_params;
   };
 } // namespace utilities
