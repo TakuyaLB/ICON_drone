@@ -1,4 +1,5 @@
 #include "utilities/voxel_map.h"
+#include <iostream>
 
 // TODO move functions in here used by the local planners, and the functions those functions use
 // TODO verify that getDistWithGrad is correct (take a look at the NOTEs) (update: the gradient can be computed analytically by CasADi, but requires switching from row-major to column-major)
@@ -107,7 +108,11 @@ int VoxelMap::getOccupancy(const Eigen::Vector3d& pos)
 int VoxelMap::getInflateOccupancy(const Eigen::Vector3i& idx)
 {
   if (!isInMap(idx))
+  {
+    std::cout << "Error: checking occupancy of a voxel outside the map!" << std::endl;
     return -1;
+  }
+  std::cout << "Inflated occupancy: " << int(occupancy_buffer_inflate_[toAddress(idx)]) << std::endl;
   return int(occupancy_buffer_inflate_[toAddress(idx)]);
 }
 
@@ -124,7 +129,8 @@ double VoxelMap::getDistance(const Eigen::Vector3i& id)
   std::lock_guard<std::mutex> g(mtx_);
   if (!isInMap(id))
     return -1;
-  return distance_buffer_[toAddress(id)];
+  double dist = distance_buffer_[toAddress(id)];
+  return dist;
 }
 
 // same as the above, but takes a 3D position instead
@@ -136,93 +142,73 @@ double VoxelMap::getDistance(const Eigen::Vector3d& pos)
 }
 
 // returns the signed distance field and assigns the gradient to grad using trilinear interpolation;
-// if pos is out of the map, grad is set to zero and 0 is returned
-double VoxelMap::getDistWithGrad(const Eigen::Vector3d& pos, Eigen::Vector3d& grad)
+void VoxelMap::getDistWithGrad(const Eigen::Vector3d& pos, Eigen::Vector3d& grad, double& dist_to_obs)
 {
   if (!isInMap(pos))
   {
-    grad.setZero();
-    return 0;
+    grad.setZero(); // if pos is out of the map, grad is set to zero and 0 is returned
+    dist_to_obs = 0.0;
   }
 
-  Eigen::Vector3i idx, current_idx;
-  Eigen::Vector3d idx_pos, diff, pos_m;
-  double values[2][2][2];
-
-  // WARNING: this is questionable; pos_m should probably just be pos
-  pos_m = pos - 0.5 * map_params_.resolution_ * Eigen::Vector3d::Ones();
+  // trilinear interpolation
+  Eigen::Vector3d pos_m = pos - 0.5 * map_params_.resolution_ * Eigen::Vector3d::Ones();
+  Eigen::Vector3i idx;
   posToIndex(pos_m, idx);
+  Eigen::Vector3d idx_pos, diff;
   indexToPos(idx, idx_pos);
   diff = (pos - idx_pos) * map_params_.resolution_inv_;
 
-  {
-    // expand getDisance() so that the mutex won't be locked and unlocked repeatedly
-    std::lock_guard<std::mutex> g(mtx_);
-    for (int x = 0; x < 2; x++)
-      for (int y = 0; y < 2; y++)
-        for (int z = 0; z < 2; z++)
-        {
-          current_idx = idx + Eigen::Vector3i(x, y, z);
-          if (!isInMap(current_idx))
-          {
-            values[x][y][z] = -1.0; // NOTE: change this to -resolution_ instead?
-            continue;
-          }
+  // expand getDistance() so that the mutex won't be locked and unlocked repeatedly
+  std::lock_guard<std::mutex> g(mtx_);
+  double values[2][2][2];
+  for (int x = 0; x < 2; x++)
+    for (int y = 0; y < 2; y++)
+      for (int z = 0; z < 2; z++)
+      {
+        Eigen::Vector3i current_idx = idx + Eigen::Vector3i(x, y, z);
+        if (isInMap(current_idx))
           values[x][y][z] = distance_buffer_[toAddress(current_idx)];
-        }
-  }
-
-  // --- COMPUTE THE SDF ---
+        else
+          values[x][y][z] = -1.0;
+      }
 
   // interpolate along the x-axis
   double v00 = (1 - diff[0]) * values[0][0][0] + diff[0] * values[1][0][0];
   double v01 = (1 - diff[0]) * values[0][0][1] + diff[0] * values[1][0][1];
   double v10 = (1 - diff[0]) * values[0][1][0] + diff[0] * values[1][1][0];
   double v11 = (1 - diff[0]) * values[0][1][1] + diff[0] * values[1][1][1];
-
   // interpolate along the y-axis
   double v0 = (1 - diff[1]) * v00 + diff[1] * v10;
   double v1 = (1 - diff[1]) * v01 + diff[1] * v11;
-
   // interpolate along the z-axis
-  double dist = (1 - diff[2]) * v0 + diff[2] * v1;
-
-  // --- COMPUTE THE GRADIENT ---
-  // TIP: the Wikipedia page on bilinear interpolation gives useful insights on trilinear interpolation
-  // clang-format off
+  dist_to_obs = (1 - diff[2]) * v0 + diff[2] * v1;
 
   // compute the z gradient with the values interpolated along the x- and y-axes (needs no interpolation)
-  grad[2] = (v1 - v0) *
-            map_params_.resolution_inv_;
-
+  grad[2] = (v1 - v0) * map_params_.resolution_inv_;
   // compute the y gradient with values interpolated along the x-axis using linear interpolation along the z-axis
-  grad[1] = ((1 - diff[2]) * (v10 - v00)  +
-             diff[2]       * (v11 - v01)) *
-            map_params_.resolution_inv_;
-  
+  grad[1] = ((1 - diff[2]) * (v10 - v00) + diff[2] * (v11 - v01)) * map_params_.resolution_inv_;
   // compute the x gradient with the uninterpolated values using bilinear interpolation along the y- and z-axes
-  grad[0] = ((1 - diff[2]) * (1 - diff[1]) * (values[1][0][0] - values[0][0][0])  +
-             (1 - diff[2]) * diff[1]       * (values[1][1][0] - values[0][1][0])  +
-             diff[2]       * (1 - diff[1]) * (values[1][0][1] - values[0][0][1])  +
-             diff[2]       * diff[1]       * (values[1][1][1] - values[0][1][1])) *
-            map_params_.resolution_inv_;
-
-  // clang-format on
-
-  return dist;
+  grad[0] = (1 - diff[2]) * (1 - diff[1]) * (values[1][0][0] - values[0][0][0]);
+  grad[0] += (1 - diff[2]) * diff[1] * (values[1][1][0] - values[0][1][0]);
+  grad[0] += diff[2] * (1 - diff[1]) * (values[1][0][1] - values[0][0][1]);
+  grad[0] += diff[2] * diff[1] * (values[1][1][1] - values[0][1][1]);
+  grad[0] *= map_params_.resolution_inv_;
 }
 
-void VoxelMap::setOccupancyMap(std::vector<double>& map)
+void VoxelMap::setMapData(std::vector<double>& occupancy_buffer,
+                          std::vector<int8_t>& occupancy_buffer_inflate,
+                          std::vector<double>& distance_buffer,
+                          std::vector<double>& distance_buffer_neg)
 {
-  occupancy_buffer_ = map;
-}
-
-void VoxelMap::setSDFMap(std::vector<double>& map)
-{
-  distance_buffer_ = map;
+  std::lock_guard<std::mutex> g(mtx_);
+  occupancy_buffer_ = std::move(occupancy_buffer);
+  occupancy_buffer_inflate_ = std::move(occupancy_buffer_inflate);
+  distance_buffer_ = std::move(distance_buffer);
+  distance_buffer_neg_ = std::move(distance_buffer_neg);
 }
 
 std::vector<double>& VoxelMap::getRawSDFMap()
 {
+  std::lock_guard<std::mutex> g(mtx_);
   return distance_buffer_;
 }

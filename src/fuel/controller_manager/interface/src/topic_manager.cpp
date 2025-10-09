@@ -1,6 +1,4 @@
 #include "controller_manager/topic_manager.h"
-#include <functional>
-#include <iostream>
 
 namespace ctrl_manager
 {
@@ -10,9 +8,13 @@ namespace ctrl_manager
       "/planning/next_pos_and_yaw", rclcpp::QoS(10),
       std::bind(&TopicManager::nextPosAndYawCallback, this, std::placeholders::_1));
 
-    odom_sub_ = node_->create_subscription<nav_msgs::msg::Odometry>(
+    px4_odom_sub_ = node_->create_subscription<nav_msgs::msg::Odometry>(
       "/odom", rclcpp::QoS(10),
-      std::bind(&TopicManager::odometryCallback, this, std::placeholders::_1));
+      std::bind(&TopicManager::px4OdomCallback, this, std::placeholders::_1));
+
+    gazebo_odom_sub_ = node_->create_subscription<nav_msgs::msg::Odometry>(
+      "/model/x500_depth_0/odometry", rclcpp::QoS(10),
+      std::bind(&TopicManager::gazeboOdomCallback, this, std::placeholders::_1));
 
     thrust_omega_pub_ = node_->create_publisher<quadrotor_msgs::msg::ThrustAndOmega>(
       "/thrust_omega", rclcpp::QoS(10).reliable());
@@ -26,27 +28,42 @@ namespace ctrl_manager
     new_target_flag_ = true;
     std::lock_guard<std::mutex> lock(task_mutex_);
     next_pos_and_yaw_ << msg->position.x, msg->position.y, msg->position.z, msg->yaw;
-    RCLCPP_INFO(node_->get_logger(), "nextPosAndYawCallback: New target position and yaw set to (%f, %f, %f, %f)",
-                msg->position.x, msg->position.y, msg->position.z, msg->yaw);
   }
 
-  void TopicManager::odometryCallback(const nav_msgs::msg::Odometry::SharedPtr msg)
+  void TopicManager::px4OdomCallback(const nav_msgs::msg::Odometry::SharedPtr msg)
   {
-    odom_world_.odom_pos(0) = msg->pose.pose.position.x;
-    odom_world_.odom_pos(1) = msg->pose.pose.position.y;
-    odom_world_.odom_pos(2) = msg->pose.pose.position.z;
+    px4_odom_.odom_pos(0) = msg->pose.pose.position.x;
+    px4_odom_.odom_pos(1) = msg->pose.pose.position.y;
+    px4_odom_.odom_pos(2) = msg->pose.pose.position.z;
 
-    odom_world_.odom_vel(0) = msg->twist.twist.linear.x;
-    odom_world_.odom_vel(1) = msg->twist.twist.linear.y;
-    odom_world_.odom_vel(2) = msg->twist.twist.linear.z;
+    px4_odom_.odom_vel(0) = msg->twist.twist.linear.x;
+    px4_odom_.odom_vel(1) = msg->twist.twist.linear.y;
+    px4_odom_.odom_vel(2) = msg->twist.twist.linear.z;
 
-    odom_world_.odom_orient.w() = msg->pose.pose.orientation.w;
-    odom_world_.odom_orient.x() = msg->pose.pose.orientation.x;
-    odom_world_.odom_orient.y() = msg->pose.pose.orientation.y;
-    odom_world_.odom_orient.z() = msg->pose.pose.orientation.z;
+    px4_odom_.odom_orient.w() = msg->pose.pose.orientation.w;
+    px4_odom_.odom_orient.x() = msg->pose.pose.orientation.x;
+    px4_odom_.odom_orient.y() = msg->pose.pose.orientation.y;
+    px4_odom_.odom_orient.z() = msg->pose.pose.orientation.z;
+  }
 
-    Eigen::Vector3d rot_x = odom_world_.odom_orient.toRotationMatrix().block<3, 1>(0, 0); // rot_x is the direction the drone is facing
-    odom_world_.odom_yaw = atan2(rot_x(1), rot_x(0));                                     // atan2 is basically the inverse tangent but it also accounts for which quadrant its argument is
+  void TopicManager::gazeboOdomCallback(const nav_msgs::msg::Odometry::SharedPtr msg)
+  {
+    gazebo_odom_.odom_pos(0) = msg->pose.pose.position.x;
+    gazebo_odom_.odom_pos(1) = msg->pose.pose.position.y;
+    gazebo_odom_.odom_pos(2) = msg->pose.pose.position.z;
+
+    gazebo_odom_.odom_vel(0) = msg->twist.twist.linear.x;
+    gazebo_odom_.odom_vel(1) = msg->twist.twist.linear.y;
+    gazebo_odom_.odom_vel(2) = msg->twist.twist.linear.z;
+
+    gazebo_odom_.odom_orient.w() = msg->pose.pose.orientation.w;
+    gazebo_odom_.odom_orient.x() = msg->pose.pose.orientation.x;
+    gazebo_odom_.odom_orient.y() = msg->pose.pose.orientation.y;
+    gazebo_odom_.odom_orient.z() = msg->pose.pose.orientation.z;
+
+    gazebo_odom_.odom_angular_rate(0) = msg->twist.twist.angular.x;
+    gazebo_odom_.odom_angular_rate(1) = msg->twist.twist.angular.y;
+    gazebo_odom_.odom_angular_rate(2) = msg->twist.twist.angular.z;
   }
 
   bool TopicManager::getNewTargetFlag() const
@@ -65,10 +82,14 @@ namespace ctrl_manager
     return next_pos_and_yaw_;
   }
 
-  ctrl_manager::OdomWorld TopicManager::getOdom() const
+  Eigen::VectorXd TopicManager::getOdom() const
   {
     std::lock_guard<std::mutex> lock(task_mutex_);
-    return odom_world_;
+    Eigen::VectorXd px4_odom = convertToState(px4_odom_);
+    Eigen::VectorXd gazebo_odom = convertToState(gazebo_odom_);
+    // RCLCPP_INFO_STREAM_NODE("gz odom " << gazebo_odom.format(Eigen::IOFormat(3, Eigen::DontAlignCols, ",", ",", "", "")));
+    // RCLCPP_INFO_STREAM_NODE("px4 odom " << px4_odom.format(Eigen::IOFormat(3, Eigen::DontAlignCols, ",", ",", "", "")));
+    return px4_odom;
   }
 
   void TopicManager::publishThrustAndOmega(const Eigen::Vector4d& ctrl_cmd) const
@@ -81,15 +102,69 @@ namespace ctrl_manager
     thrust_omega_pub_->publish(msg);
   }
 
-  void TopicManager::publishWaypoint(const Eigen::Vector4d& waypoint) const
+  Eigen::VectorXd TopicManager::convertToState(const ctrl_manager::OdomWorld& odom_world) const
   {
-    // RCLCPP_INFO(node_->get_logger(), "Publishing waypoint");
-    // std::lock_guard<std::mutex> lock(task_mutex_);
-    // quadrotor_msgs::msg::NextPosAndYaw msg;
-    // msg.position.x = waypoint(0);
-    // msg.position.y = waypoint(1);
-    // msg.position.z = waypoint(2);
-    // msg.yaw = waypoint(3);
-    // waypoint_pub_->publish(msg);
+    Eigen::VectorXd odom_vec(9);
+    odom_vec.head<3>() = odom_world.odom_pos;     // position
+    odom_vec.segment<3>(3) = odom_world.odom_vel; // velocity
+    Eigen::Matrix3d rot_matrix = odom_world.odom_orient.toRotationMatrix();
+    Eigen::Vector3d yaw_pitch_roll = rot_matrix.canonicalEulerAngles(2, 1, 0);
+    Eigen::Vector3d roll_pitch_yaw =
+      Eigen::Vector3d{yaw_pitch_roll(2), yaw_pitch_roll(1), yaw_pitch_roll(0)};
+    odom_vec.tail<3>() = roll_pitch_yaw;
+    return odom_vec;
   }
+
 } // namespace ctrl_manager
+
+// code borrowed from Eigen 3.4.90;
+// a tutorial on extending Eigen can be found at
+// https://libeigen.gitlab.io/eigen/docs-nightly/TopicCustomizing_Plugins.html
+namespace Eigen
+{
+  template <typename Derived>
+  EIGEN_DEVICE_FUNC inline Matrix<typename MatrixBase<Derived>::Scalar, 3, 1>
+  MatrixBase<Derived>::canonicalEulerAngles(Index a0, Index a1, Index a2) const
+  {
+    using std::atan2;
+    EIGEN_STATIC_ASSERT_MATRIX_SPECIFIC_SIZE(Derived, 3, 3)
+    Matrix<Scalar, 3, 1> res;
+
+    const Index odd = ((a0 + 1) % 3 == a1) ? 0 : 1;
+    const Index i = a0;
+    const Index j = (a0 + 1 + odd) % 3;
+    const Index k = (a0 + 2 - odd) % 3;
+
+    if (a0 == a2)
+    {
+      Scalar s2 = numext::hypot(coeff(j, i), coeff(k, i));
+      if (odd)
+      {
+        res[0] = atan2(coeff(j, i), coeff(k, i));
+        res[1] = atan2(s2, coeff(i, i));
+      }
+      else
+      {
+        res[0] = atan2(-coeff(j, i), -coeff(k, i));
+        res[1] = -atan2(s2, coeff(i, i));
+      }
+      Scalar s1 = numext::sin(res[0]);
+      Scalar c1 = numext::cos(res[0]);
+      res[2] = atan2(c1 * coeff(j, k) - s1 * coeff(k, k), c1 * coeff(j, j) - s1 * coeff(k, j));
+    }
+    else
+    {
+      res[0] = atan2(coeff(j, k), coeff(k, k));
+      Scalar c2 = numext::hypot(coeff(i, i), coeff(i, j));
+      res[1] = atan2(-coeff(i, k), c2);
+      Scalar s1 = numext::sin(res[0]);
+      Scalar c1 = numext::cos(res[0]);
+      res[2] = atan2(s1 * coeff(k, i) - c1 * coeff(j, i), c1 * coeff(j, j) - s1 * coeff(k, j));
+    }
+    if (!odd)
+      res = -res;
+
+    return res;
+  }
+
+} // namespace Eigen

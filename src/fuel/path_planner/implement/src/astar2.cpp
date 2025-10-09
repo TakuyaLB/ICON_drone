@@ -90,9 +90,6 @@ void Astar::setLambdaHeu(const double& lambda_heu)
 
 int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt)
 {
-
-  std::cout << "FUEL Astar called. Start: " << start_pt.transpose() << "\nEnd: " << end_pt.transpose() << endl;
-
   NodePtr cur_node = path_node_pool_[0];
   cur_node->parent = NULL;
   cur_node->position = start_pt;
@@ -118,12 +115,8 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
     if (reach_end)
     {
       backtrack(cur_node, end_pt);
-      // std::cout << "FUEL Astar target reached" << std::endl;
       return REACH_END;
     }
-    // std::cout << "FUEL Astar iter: " << iter_num_ << ", open set size: " << open_set_.size() << ", current node: " << cur_node->position.transpose() << endl;
-    //  Early termination if time up
-    //  if ((rclcpp::Clock(RCL_ROS_TIME).now() - t1).seconds() > max_search_time_) //might have to edit this
     if ((std::chrono::duration<double>(std::chrono::steady_clock::now() - t1).count() > max_search_time_))
     {
       // std::cout << "early";
@@ -147,20 +140,17 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
           step << dx, dy, dz;
           if (step.norm() < 1e-3)
           {
-            // std::cout << "FUEL Astar step is too small, skipping." << std::endl;
             continue;
           }
           nbr_pos = cur_pos + step;
           // Check safety
           if (!map_->isInBox(nbr_pos))
           {
-            // std::cout << "FUEL Astar unsafe neighbor isInBox error " << nbr_pos.transpose() << std::endl;
             continue;
           }
           if (map_->getInflateOccupancy(nbr_pos) == 1 ||
               map_->getOccupancy(nbr_pos) == VoxelMap::UNKNOWN)
           {
-            // std::cout << "FUEL Astar unsafe neighbor getInflateOccupancy or getOccupancy error: " << nbr_pos.transpose() << std::endl;
             continue;
           }
 
@@ -174,7 +164,6 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
             if (map_->getInflateOccupancy(ckpt) == 1 ||
                 map_->getOccupancy(ckpt) == VoxelMap::UNKNOWN)
             {
-              // std::cout << "FUEL Astar unsafe neighbor: " << nbr_pos.transpose() << std::endl;
               safe = false;
               break;
             }
@@ -191,7 +180,6 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
           if (close_set_map_.find(nbr_idx) != close_set_map_.end())
           {
             // If the neighbor is already in the close set, skip it
-            // std::cout << "FUEL Astar neighbor already in close set, skipping." << std::endl;
             continue;
           }
 
@@ -219,14 +207,12 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
           else
           {
             // If the neighbor is already in the open set with a higher g_score, skip it
-            // std::cout << "FUEL Astar neighbor already in open set with higher g_score, skipping." << std::endl;
             continue;
           }
 
           neighbor->parent = cur_node;
           neighbor->g_score = tmp_g_score;
           neighbor->f_score = tmp_g_score + lambda_heu_ * getDiagHeu(nbr_pos, end_pt);
-          // std::cout << "FUEL Astar neighbor: " << nbr_pos.transpose() << ", f_score: " << neighbor->f_score << std::endl;
           open_set_.push(neighbor);
           open_set_map_[nbr_idx] = neighbor;
         }
@@ -264,7 +250,7 @@ double Astar::pathLength(const vector<Eigen::Vector3d>& path)
   double length = 0.0;
   if (path.size() < 2)
     return length;
-  for (int i = 0; i < path.size() - 1; ++i)
+  for (size_t i = 0; i < path.size() - 1; ++i)
     length += (path[i + 1] - path[i]).norm();
   return length;
 }

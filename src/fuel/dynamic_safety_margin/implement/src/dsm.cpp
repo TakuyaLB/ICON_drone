@@ -41,8 +41,8 @@ double DSM::getDSM(const Eigen::VectorXd& current_state,
 
   double DSM_thrust = scale_factor_thrust_ * (thrustThreshold() - lyapunov_val_);
 
-  // auto DSM_obstacle = scale_factor_obstacle_ * (obstacleThreshold() - (current_state - ref_state).norm());
-  double DSM_obstacle = 1000.0; // TODO disable obstacle avoidance for now
+  auto DSM_obstacle = scale_factor_obstacle_ * (obstacleThreshold() - (current_state - ref_state).norm());
+  DSM_obstacle = 1000.0; // TODO disable obstacle avoidance for now
   double DSM_angular_rate = scale_factor_angular_rate_ * (angularRateThreshold() - lyapunov_val_);
 
   // RCLCPP_INFO(logger_, "Lyapunov value: %.3f", lyapunov_val_);
@@ -67,10 +67,11 @@ double DSM::getLyapunovThreshold(const Eigen::VectorXd& current_state,
   current_state_ = current_state;
   ref_state_ = ref_state;
   double DSM_thrust = scale_factor_thrust_ * thrustThreshold();
-  // double DSM_obstacle = scale_factor_obstacle_ * obstacleThreshold();
-  double DSM_obstacle = 1000.0; // TODO disable obstacle avoidance for now
+  double DSM_obstacle = scale_factor_obstacle_ * obstacleThreshold();
+  DSM_obstacle = 1000.0; // TODO disable obstacle avoidance for now
   double DSM_angular_rate = angularRateThreshold();
-  return std::min({DSM_thrust, DSM_obstacle, DSM_angular_rate});
+  double min_threshold = std::min({DSM_thrust, DSM_obstacle, DSM_angular_rate});
+  return min_threshold;
 }
 
 /**
@@ -104,7 +105,6 @@ double DSM::thrustThreshold() const
   double lyap_thresh_max = lyapunovThreshold(d_Tmax, c_Tmax);
 
   double thrust_lyapunov_threshold = std::min(lyap_thresh_min, lyap_thresh_max);
-
   return thrust_lyapunov_threshold;
 }
 
@@ -117,8 +117,7 @@ double DSM::obstacleThreshold() const
 {
   Eigen::Vector3d pos = ref_state_.head<3>();
   double dist_to_obs = voxel_map_ptr_->getDistance(pos);
-  // RCLCPP_INFO(logger_, "Distance to nearest obstacle: %.3f", dist_to_obs);
-  // RCLCPP_INFO(logger_, "Agent size: %.3f", agent_size_);
+  // RCLCPP_INFO(logger_, "Distance to nearest obs tacle: %.3f", dist_to_obs);
   return dist_to_obs - agent_size_;
 }
 
@@ -172,30 +171,15 @@ double DSM::angularRateThreshold() const
     double temp = K_matrix_.row(i + 1) * ref_state_;
     omega_max_thresholds[i] = lyapunovThreshold(d_max, c_max);
 
-    // RCLCPP_INFO(logger_, "i: %d", i);
-    // RCLCPP_INFO(logger_, "K_matrix_.row * ref_state_: %.3f", temp);
-    // RCLCPP_INFO(logger_, "ctrl_input_max_(%d): %.3f", i + 1, ctrl_input_max_(i + 1));
-    // RCLCPP_INFO(logger_, "K_matrix_.row(%d): %.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f", i + 1,
-    //             K_matrix_(i + 1, 0), K_matrix_(i + 1, 1), K_matrix_(i + 1, 2),
-    //             K_matrix_(i + 1, 3), K_matrix_(i + 1, 4), K_matrix_(i + 1, 5),
-    //             K_matrix_(i + 1, 6), K_matrix_(i + 1, 7), K_matrix_(i + 1, 8));
-    // RCLCPP_INFO(logger_, "d_max: %.3f", d_max);
-    // RCLCPP_INFO(logger_, "ref_state_: %.3f, %.3f, %.3f, %.3f, %0.3f, %.3f, %.3f, %0.3f, %.3f", ref_state_(0), ref_state_(1), ref_state_(2), ref_state_(3), ref_state_(4), ref_state_(5), ref_state_(6), ref_state_(7), ref_state_(8));
-
-    // RCLCPP_INFO(logger_, "omega_max_thresholds[%d]: %.3f", i, omega_max_thresholds[i]);
-
     Eigen::VectorXd c_min = K_matrix_.row(i + 1).transpose();
     double d_min = -ctrl_input_min_(i + 1) + K_matrix_.row(i + 1) * ref_state_;
     omega_min_thresholds[i] = lyapunovThreshold(d_min, c_min);
-    // RCLCPP_INFO(logger_, "omega_min_thresholds[%d]: %.3f", i, omega_min_thresholds[i]);
   }
 
   double omega_max_thresh = *std::min_element(omega_max_thresholds.begin(), omega_max_thresholds.end());
   double omega_min_thresh = *std::min_element(omega_min_thresholds.begin(), omega_min_thresholds.end());
 
   double angular_rate_lyapunov_threshold = std::min(omega_max_thresh, omega_min_thresh);
-
-  // std::cout << "angular_rate_lyapunov_threshold: " << angular_rate_lyapunov_threshold << std::endl;
 
   return angular_rate_lyapunov_threshold;
 }

@@ -18,8 +18,10 @@ MPCCasadi::MPCCasadi(const utilities::AllParams& params,
   num_constraints_(params.constraints.num_constraints),
   constraint_vec_size_(N_ + 3),
   SSC_start_idx_(N_ + 1 + state_dim_), // SSC stands for state-space constraint
-  zero_threshold_(params.zero_threshold),
+  TSC_idx_(N_),                        // TSC stands for terminal set constraint
+  zero_threshold_(params.tunning_params.zero_threshold),
   equilib_yaw_interval_(params.sys_params.equilib_yaw_interval),
+  agent_size_(params.sys_params.agent_size),
   DSM_ptr_(DSM_ptr),
   voxel_map_ptr_(voxel_map_ptr),
   logger_(logger), // std::cout and std::ofstream sometimes doesn't work
@@ -41,6 +43,8 @@ Eigen::VectorXd MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
                                          const Eigen::VectorXd& ref_state)
 {
   // --- IMPORTANT STUFF ---
+  // TODO use column-major format for distance buffers for the SDF map (I think we just have to modify
+  // the relevant code in FUEL)
   // TODO implement the state-space model constraint so that it will choose the correct system matrices
   // based on the yaw angles of the predicted states
   // TODO get the Lyapunov threshold computation to work
@@ -60,6 +64,7 @@ Eigen::VectorXd MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
 
   setObstacleAvoidanceConstr();
   setStateSpaceConstr(current_state, ref_state);
+  setTerminalConstr(current_state, ref_state, ref_state_casadi);
 
   // update the constraints and solver
   MPC_NLP_["g"] = constraints_;
@@ -138,13 +143,8 @@ void MPCCasadi::initConstr(const casadi::SX& current_state, const casadi::SX& re
   // using the parametric version casadi::interpolant makes the program run slower than a rock
   constraint_vec.push_back(casadi::SX::zeros(N_));
 
-  // terminal set constraint
-  // double lyapunov_threshold = DSM_ptr_->getLyapunovThreshold(current_state, ref_state); // TODO this is currently erroring
-  double lyapunov_threshold = 1e4;
-  casadi::SX terminal_state = predicted_states_(casadi::Slice(), N_);
-  casadi::SX terminal_state_err = terminal_state - ref_state;
-  casadi::SX lyapunov_value = casadi::SX::mtimes({terminal_state_err.T(), P_, terminal_state_err});
-  constraint_vec.push_back(lyapunov_threshold - lyapunov_value);
+  // placeholder for the terminal set constraint
+  constraint_vec.push_back(0.0);
 
   // initial condition
   casadi::SX initial_state = predicted_states_(casadi::Slice(), 0);
@@ -248,32 +248,47 @@ void MPCCasadi::setObstacleAvoidanceConstr()
 // we interpolate the yaw angles of current_state and ref_state to get an equilibrium yaw for
 // every predicted state; then we pick the best A and B matrices from A_matrices_ and B_matrices_
 // for each predicted timstep, and use that for the state-space model constraint of that timestep;
-// note that this function appears in getMPCCommand and not the constructor
+// note that this function appears in getMPCCommand and not the constructor;
+// update: we are no longer interpolating the yaw
 void MPCCasadi::setStateSpaceConstr(const Eigen::VectorXd& current_state,
                                     const Eigen::VectorXd& ref_state)
 {
-  // normalize the yaw angles to 0 to 2 * pi, which makes the below calculations easier;
-  // and yes, I like ?: syntax better than if-statments because they're fancy
-  double ref_yaw = ref_state(8) < 0 ? ref_state(8) + 2 * M_PI : ref_state(8);
-  double current_yaw = current_state(8) < 0 ? current_state(8) + 2 * M_PI : current_state(8);
-
   // this is the difference in yaw between predicted timesteps,
-  // which will get incremented to current_equilib_yaw
-  double equilib_yaw_diff = (ref_yaw - current_yaw) / (N_ - 1);
+  // which will get added to current_equilib_yaw every loop iteration
+  double equilib_yaw_diff = (ref_state(8) - current_state(8)) / (N_ - 1);
 
   // main loop
-  double current_equilib_yaw = current_yaw; // the yaw of the current predicted timestep
+  double current_equilib_yaw = current_state(8); // the yaw of the current predicted timestep
   for (int i = 0; i < N_; i++)
   {
-    assert(current_equilib_yaw >= 0); // we're casting from long int to size_t--better not go wrong
-    size_t sys_matrix_idx = std::lround(current_equilib_yaw / equilib_yaw_interval_);
-    if (sys_matrix_idx == A_.size()) sys_matrix_idx = 0; // ensures sys_matrix_idx won't cause probelms
+    size_t sys_matrix_idx = selectSystemMatrices(current_equilib_yaw);
     constraints_(casadi::Slice(SSC_start_idx_ + state_dim_ * i, SSC_start_idx_ + state_dim_ * (i + 1))) =
       predicted_states_(casadi::Slice(), i + 1) -
       casadi::SX::mtimes(A_[sys_matrix_idx], predicted_states_(casadi::Slice(), i)) -
       casadi::SX::mtimes(B_[sys_matrix_idx], predicted_ctrl_inputs_(casadi::Slice(), i));
-    current_equilib_yaw += equilib_yaw_diff;
+    // current_equilib_yaw += equilib_yaw_diff;
   }
+}
+
+void MPCCasadi::setTerminalConstr(const Eigen::VectorXd& current_state,
+                                  const Eigen::VectorXd& ref_state,
+                                  const casadi::DM& ref_state_casadi)
+{
+  double lyapunov_threshold = DSM_ptr_->getLyapunovThreshold(current_state, ref_state); // TODO this is currently erroring
+  casadi::SX terminal_state = predicted_states_(casadi::Slice(), N_);
+  casadi::SX terminal_state_err = terminal_state - casadi::SX(ref_state_casadi);
+  casadi::SX lyapunov_value = casadi::SX::mtimes({terminal_state_err.T(), P_, terminal_state_err});
+  constraints_(TSC_idx_) = lyapunov_threshold - lyapunov_value;
+}
+
+// this function outputs an index for A_ and B_ indicating which system matrices should be used;
+// the output is based on the equilibrium yaw angle given to it
+size_t MPCCasadi::selectSystemMatrices(double yaw)
+{
+  if (yaw < 0) yaw += 2 * M_PI; // normalize the yaw to the range [0, 2 * pi]
+  size_t sys_matrix_idx = std::lround(yaw / equilib_yaw_interval_);
+  if (sys_matrix_idx == A_.size()) sys_matrix_idx = 0; // ensures sys_matrix_idx won't cause probelms
+  return sys_matrix_idx;
 }
 
 // initialize the decision variable using padded one-step shift (POSS);
@@ -285,12 +300,17 @@ casadi::DM MPCCasadi::POSS(const casadi::DM& current_state, const casadi::DM& re
   // use the LQR controller to approximate a solution to the optimization problem
   casadi::DM prev_terminal_state = prev_optimal_solution_(casadi::Slice(decision_var_dim_ - state_dim_, decision_var_dim_));
   casadi::DM u_LQR = casadi::SX::mtimes(K_, ref_state - prev_terminal_state);
-  int sys_matrix_idx = std::lround(static_cast<double>(ref_state(8)) / equilib_yaw_interval_);
+
+  // choose the correct system matrices based on the reference yaw
+  // there doesn't seem to be any way to get a double by indexing a casadi::DM, so we'll use a cast
+  double ref_yaw = static_cast<double>(ref_state(8));
+  size_t sys_matrix_idx = selectSystemMatrices(ref_yaw);
   casadi::DM padded_terminal_state =
     casadi::SX::mtimes(A_[sys_matrix_idx], prev_terminal_state) +
     casadi::SX::mtimes(B_[sys_matrix_idx], u_LQR);
 
-  // discard the first control input and state in prev_optimal_solution_ and append padded_terminal_state
+  // discard the first control input and state in prev_optimal_solution_,
+  // append padded_terminal_state and u_LQR and prepend current_state
   casadi::DM decision_var_init = casadi::DM::vertcat(
     {current_state,
      prev_optimal_solution_(casadi::Slice(state_ctrl_input_dim_ + state_dim_, decision_var_dim_)),

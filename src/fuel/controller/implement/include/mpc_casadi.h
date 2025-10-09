@@ -29,6 +29,10 @@ private:
   casadi::SX getCost(const casadi::SX& ref_state);
   void setObstacleAvoidanceConstr();
   void setStateSpaceConstr(const Eigen::VectorXd& current_state, const Eigen::VectorXd& ref_state);
+  void setTerminalConstr(const Eigen::VectorXd& current_state,
+                         const Eigen::VectorXd& ref_state,
+                         const casadi::DM& ref_state_casadi);
+  size_t selectSystemMatrices(double yaw);
   casadi::DM POSS(const casadi::DM& current_state, const casadi::DM& ref_state);
 
 private:
@@ -47,8 +51,10 @@ private:
   int num_constraints_;
   int constraint_vec_size_;
   int SSC_start_idx_;
+  int TSC_idx_;
   double zero_threshold_;
   double equilib_yaw_interval_;
+  double agent_size_;
   std::shared_ptr<DynamicSafetyMargin> DSM_ptr_;
   std::shared_ptr<VoxelMap> voxel_map_ptr_;
   rclcpp::Logger logger_;

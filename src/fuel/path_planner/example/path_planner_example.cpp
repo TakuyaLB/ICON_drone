@@ -304,13 +304,14 @@ int main()
 
   utilities::AllParams params;
   rclcpp::Logger logger = rclcpp::get_logger("path_planner_example");
-  PathPlanner pathPlanner(params, std::make_shared<VoxelMap>(std::move(map)), logger);
+  auto voxel_map = std::make_shared<VoxelMap>(); // TODO the map is empty here, need to set it up
+  PathPlanner pathPlanner(params, voxel_map, logger);
   // test out the potential field planner
   std::cout
     << "Testing PotentialField..." << std::endl;
 
   // example parameters for repulsion
-  pathPlanner.setPotentialFieldParams(0.20, 0.1, 2.0, 0.8, 0.3, 0.4);
+  // pathPlanner.setPotentialFieldParams(0.20, 0.1, 2.0, 0.8, 0.3, 0.4);
 
   // Calculate the navigation field from start to end point
   Eigen::Vector3d start_pt(1, 1, 1);

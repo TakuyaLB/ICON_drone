@@ -1,7 +1,12 @@
 #pragma once
 
+#define EIGEN_MATRIXBASE_PLUGIN "controller_manager/canonical_euler_angles.h"
+
 #include <Eigen/Core>
+#include <Eigen/Geometry>
 #include <atomic>
+#include <functional>
+#include <iostream>
 #include <memory>
 #include <mutex>
 
@@ -22,24 +27,27 @@ namespace ctrl_manager
     bool getNewTargetFlag() const;
     void setNewTargetFlag(const bool& new_target_flag);
     Eigen::Vector4d getNewTarget() const;
-    ctrl_manager::OdomWorld getOdom() const;
+    Eigen::VectorXd getOdom() const;
     void publishThrustAndOmega(const Eigen::Vector4d& ctrl_cmd) const;
-    void publishWaypoint(const Eigen::Vector4d& waypoint) const;
+    Eigen::VectorXd convertToState(const ctrl_manager::OdomWorld& odom_world) const;
 
   private:
     void nextPosAndYawCallback(const quadrotor_msgs::msg::NextPosAndYaw::SharedPtr msg);
-    void odometryCallback(const nav_msgs::msg::Odometry::SharedPtr msg);
+    void px4OdomCallback(const nav_msgs::msg::Odometry::SharedPtr msg);
+    void gazeboOdomCallback(const nav_msgs::msg::Odometry::SharedPtr msg);
 
     std::shared_ptr<rclcpp::Node> node_;
     rclcpp::Subscription<quadrotor_msgs::msg::NextPosAndYaw>::SharedPtr next_pos_and_yaw_sub_;
-    rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_sub_;
+    rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr px4_odom_sub_;
+    rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr gazebo_odom_sub_;
     rclcpp::Publisher<quadrotor_msgs::msg::ThrustAndOmega>::SharedPtr thrust_omega_pub_;
     // rclcpp::Publisher<quadrotor_msgs::msg::NextPosAndYaw>::SharedPtr waypoint_pub_;
 
     std::atomic<bool> new_target_flag_{false};
     mutable std::mutex task_mutex_;
     Eigen::Vector4d next_pos_and_yaw_;
-    ctrl_manager::OdomWorld odom_world_;
+    ctrl_manager::OdomWorld px4_odom_;
+    ctrl_manager::OdomWorld gazebo_odom_;
   };
 
 } // namespace ctrl_manager

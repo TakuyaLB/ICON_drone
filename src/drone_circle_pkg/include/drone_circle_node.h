@@ -10,7 +10,9 @@
 #include "px4_msgs/msg/vehicle_rates_setpoint.hpp"
 #include "px4_ros_com/frame_transforms.h"
 #include "quadrotor_msgs/msg/next_pos_and_yaw.hpp"
+#include "quadrotor_msgs/msg/position_command.hpp"
 #include "quadrotor_msgs/msg/thrust_and_omega.hpp"
+// #include "utilities/common_types.h"
 
 #include <chrono>
 #include <cmath>
@@ -26,6 +28,7 @@ private:
   // subscriber callbacks
   void nextPosAndYawCallback(const quadrotor_msgs::msg::NextPosAndYaw::SharedPtr msg);
   void thrustOmegaCallback(const quadrotor_msgs::msg::ThrustAndOmega::SharedPtr msg);
+  void bsplineNextPosAndYawCallback(const quadrotor_msgs::msg::PositionCommand::SharedPtr msg);
   void acknowledgeCallback(const px4_msgs::msg::VehicleCommandAck::SharedPtr msg);
 
   // publishing functions
@@ -38,6 +41,7 @@ private:
 private:
   // subscriptions
   rclcpp::Subscription<quadrotor_msgs::msg::NextPosAndYaw>::SharedPtr next_pos_and_yaw_sub_;
+  rclcpp::Subscription<quadrotor_msgs::msg::PositionCommand>::SharedPtr bspline_next_pos_and_yaw_sub_;
   rclcpp::Subscription<quadrotor_msgs::msg::ThrustAndOmega>::SharedPtr thrust_omega_sub_;
   rclcpp::Subscription<px4_msgs::msg::VehicleCommandAck>::SharedPtr acknowledge_sub_;
 
@@ -61,6 +65,7 @@ private:
   // whether to use position setpoints from FUEL
   // or to use thrust and body rate commands from us
   bool use_FUEL_;
+  bool exploration_triggered_ = false;
 
   // these flags determine if PX4 has sent acknowledgement
   // messages to us to confirm they have received our commands

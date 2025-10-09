@@ -121,3 +121,16 @@ Currently I have debugged it so that the nodes are subscribed to the correct top
 # Debug
 
 - Note ROS domain
+
+- To get ground truth odom from Gazebo, add the below to the sdf file of the drone model
+
+```sh
+<plugin
+      filename="gz-sim-odometry-publisher-system"
+      name="gz::sim::systems::OdometryPublisher">
+    <dimensions>3</dimensions>
+    <odom_frame>odom</odom_frame>
+    <robot_base_frame>base_link</robot_base_frame>
+    <odom_publish_frequency>50</odom_publish_frequency>
+  </plugin>
+  ```

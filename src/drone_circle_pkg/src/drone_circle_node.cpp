@@ -6,7 +6,7 @@ DroneCircleNode::DroneCircleNode()
   arm_delay_(100),
   publish_frequency_(200),
   log_frequency_(1000),
-  use_FUEL_(true),                  // change this to switch between fuel next_viewpoint control and MPC control
+  use_FUEL_(false),                 // change this to switch between fuel next_viewpoint control and MPC control
   acknowledged_mode_switch_(false), // don't modify this
   acknowledged_arm_(false)          // don't modify this
 {
@@ -32,10 +32,14 @@ DroneCircleNode::DroneCircleNode()
   // NOTE: we have to add DroneCircleNode:: before the function name because ISO
   // C++ bans people from taking addresses of unqualified functions for some reason
   if (use_FUEL_)
-    next_pos_and_yaw_sub_ = // directly from FUEL
-      create_subscription<quadrotor_msgs::msg::NextPosAndYaw>(
-        "/planning/next_pos_and_yaw", rclcpp::QoS(10),
-        std::bind(&DroneCircleNode::nextPosAndYawCallback, this, _1));
+    // next_pos_and_yaw_sub_ = // directly from FUEL
+    //   create_subscription<quadrotor_msgs::msg::NextPosAndYaw>(
+    //     "/planning/next_pos_and_yaw", rclcpp::QoS(10),
+    //     std::bind(&DroneCircleNode::nextPosAndYawCallback, this, _1));
+    bspline_next_pos_and_yaw_sub_ = // directly from FUEL
+      create_subscription<quadrotor_msgs::msg::PositionCommand>(
+        "/position_cmd", rclcpp::QoS(10),
+        std::bind(&DroneCircleNode::bsplineNextPosAndYawCallback, this, _1));
   else
     thrust_omega_sub_ = // from our own controller
       create_subscription<quadrotor_msgs::msg::ThrustAndOmega>(
@@ -65,7 +69,7 @@ DroneCircleNode::DroneCircleNode()
 
   timer_ = create_wall_timer(publish_frequency_, timer_callback);
 
-  RCLCPP_INFO(get_logger(), "DroneCircleNode instantiated");
+  RCLCPP_INFO(get_logger(), "Drone circle node instantiated");
 }
 
 // this needs to be published every 0.5s to assure PX4 that we're still alive;
@@ -112,6 +116,25 @@ void DroneCircleNode::nextPosAndYawCallback(const quadrotor_msgs::msg::NextPosAn
   traj_setpoint_msg_.position[2] = px4_pos(2);
   traj_setpoint_msg_.yaw = M_PI / 2 - msg->yaw; // deriving this formula requires
                                                 // good mental visualization skills
+  RCLCPP_INFO_THROTTLE_THIS(
+    log_frequency_,
+    "Ref: (%.2f, %.2f, %.2f, %.2f)",
+    traj_setpoint_msg_.position[0], traj_setpoint_msg_.position[1],
+    traj_setpoint_msg_.position[2], traj_setpoint_msg_.yaw);
+
+  traj_setpoint_msg_.timestamp = get_clock()->now().nanoseconds() / 1000;
+  trajectory_setpoint_publisher_->publish(traj_setpoint_msg_);
+}
+
+void DroneCircleNode::bsplineNextPosAndYawCallback(const quadrotor_msgs::msg::PositionCommand::SharedPtr msg)
+{
+  Eigen::Vector3d px4_pos = px4_ros_com::frame_transforms::enu_to_ned_local_frame(
+    Eigen::Vector3d(msg->position.x, msg->position.y, msg->position.z));
+  traj_setpoint_msg_.position[0] = px4_pos(0);
+  traj_setpoint_msg_.position[1] = px4_pos(1);
+  traj_setpoint_msg_.position[2] = px4_pos(2);
+  traj_setpoint_msg_.yaw = M_PI / 2 - msg->yaw;
+
   RCLCPP_INFO_THROTTLE_THIS(
     log_frequency_,
     "Ref: (%.2f, %.2f, %.2f, %.2f)",

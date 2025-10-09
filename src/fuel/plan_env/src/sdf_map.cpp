@@ -1,5 +1,6 @@
 #include "plan_env/sdf_map.h"
 #include "plan_env/map_ros.h"
+#include <iostream>
 #include <plan_env/raycast.h>
 
 namespace fast_planner
@@ -14,6 +15,7 @@ namespace fast_planner
 
   void SDFMap::initMap(std::shared_ptr<rclcpp::Node> nh)
   {
+    nh_ = nh;
     mp_.reset(new MapParam);
     md_.reset(new MapData);
     mr_.reset(new MapROS);
@@ -545,6 +547,24 @@ namespace fast_planner
     double v0 = (1 - diff[1]) * v00 + diff[1] * v10;
     double v1 = (1 - diff[1]) * v01 + diff[1] * v11;
     double dist = (1 - diff[2]) * v0 + diff[2] * v1;
+
+    // RCLCPP_INFO(nh_->get_logger(), "time: %ld, sdf_map getDistWithGrad(): dist: %.3f, at: (%.3f, %.3f, %.3f)",
+    //             std::chrono::duration_cast<std::chrono::milliseconds>(
+    //               std::chrono::system_clock::now().time_since_epoch())
+    //               .count(),
+    //             dist, pos[0], pos[1], pos[2]);
+
+    Eigen::Vector3d pos_temp = Eigen::Vector3d::Ones();
+    Eigen::Vector3i idx_temp;
+    posToIndex(pos_temp, idx_temp);
+    Eigen::Vector3d idx_temp_pos;
+    indexToPos(idx_temp, idx_temp_pos);
+    double dist_temp = getDistance(idx_temp_pos);
+    // RCLCPP_INFO(nh_->get_logger(), "time: %ld, sdf_map getDistWithGrad(): dist: %.3f, at: (%.3f, %.3f, %.3f)",
+    //             std::chrono::duration_cast<std::chrono::milliseconds>(
+    //               std::chrono::system_clock::now().time_since_epoch())
+    //               .count(),
+    //             dist_temp, pos_temp[0], pos_temp[1], pos_temp[2]);
 
     grad[2] = (v1 - v0) * mp_->resolution_inv_;
     grad[1] = ((1 - diff[2]) * (v10 - v00) + diff[2] * (v11 - v01)) * mp_->resolution_inv_;

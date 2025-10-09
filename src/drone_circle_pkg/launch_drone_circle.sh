@@ -44,6 +44,9 @@ gnome-terminal -- bash -c "$MICRO_XRCE_DDS_AGENT_CMD udp4 -p 8888 && exit"
 # (this ensures there is always the option to regain manual control).
 gnome-terminal -- bash -c "$Q_GROUND_CONTROL_CMD && exit"
 
+# terminal 4: VINS-Fusion
+# gnome-terminal -- bash -c "source $SETUP_PATH && ros2 run vins vins_node /home/serena/code/Drone_Nav/ICON/src/VINS-Fusion-ROS2/config/gazebo_x500/realsense_stereo_imu_config.yaml"
+
 # terminal 4: ROS 2 parameter bridge
 # quoting from the page for integrating ROS 2 with Gazebo Harmonic:
 # The syntax is /TOPIC@ROS_MSG@GZ_MSG, such that TOPIC is the Gazebo internal topic,
@@ -51,6 +54,7 @@ gnome-terminal -- bash -c "$Q_GROUND_CONTROL_CMD && exit"
 gnome-terminal -- bash -c "source $SETUP_PATH && sleep 31s && ros2 run ros_gz_bridge parameter_bridge \
 /world/baylands/model/x500_depth_0/link/camera_link/sensor/IMX214/image@sensor_msgs/msg/Image@ignition.msgs.Image \
 /camera_info@sensor_msgs/msg/CameraInfo@ignition.msgs.CameraInfo \
+/model/x500_depth_0/odometry@nav_msgs/msg/Odometry@gz.msgs.Odometry \
 /depth_camera/points@sensor_msgs/msg/PointCloud2@gz.msgs.PointCloudPacked \
 /depth_camera@sensor_msgs/msg/Image@gz.msgs.Image \
 /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock \

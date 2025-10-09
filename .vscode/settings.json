@@ -1,5 +1,5 @@
 {
-    "cmake.sourceDirectory": "/home/serena/code/Drone_Nav/drone_gazebo_Simulation_with_Vins_FUEL/src/drone_circle_pkg",
+    "cmake.sourceDirectory": "/home/serena/code/Drone_Nav/ICON/src/drone_circle_pkg",
     "files.associations": {
         "*.etx": "latex",
         "cctype": "cpp",
@@ -68,5 +68,12 @@
         "typeindex": "cpp",
         "typeinfo": "cpp",
         "future": "cpp"
+    },
+    "editor.formatOnSave": true,
+    "[python]": {
+        "editor.defaultFormatter": "ms-python.black-formatter"
+    },
+    "[cpp]": {
+        "editor.defaultFormatter": "ms-vscode.cpptools"
     }
 }

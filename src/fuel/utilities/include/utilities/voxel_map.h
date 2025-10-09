@@ -36,48 +36,6 @@ class VoxelMap
 {
 public:
   VoxelMap() = default;
-
-  VoxelMap(VoxelMap&& other) noexcept
-  : map_params_(std::move(other.map_params_)),
-    occupancy_buffer_(std::move(other.occupancy_buffer_)),
-    occupancy_buffer_inflate_(std::move(other.occupancy_buffer_inflate_)),
-    distance_buffer_(std::move(other.distance_buffer_)),
-    distance_buffer_neg_(std::move(other.distance_buffer_neg_)),
-    tmp_buffer1_(std::move(other.tmp_buffer1_)),
-    tmp_buffer2_(std::move(other.tmp_buffer2_)),
-    local_bound_min_(std::move(other.local_bound_min_)),
-    local_bound_max_(std::move(other.local_bound_max_))
-  {
-    // Note: mtx_ is default-constructed (can't move a mutex)
-    // The moved-from object keeps its mutex in a valid state
-  }
-
-  // MOVE assignment operator (for completeness)
-  VoxelMap& operator=(VoxelMap&& other) noexcept
-  {
-    if (this != &other)
-    {
-      // Lock both objects to ensure thread safety during move
-      std::lock(mtx_, other.mtx_);
-      std::lock_guard<std::mutex> lock1(mtx_, std::adopt_lock);
-      std::lock_guard<std::mutex> lock2(other.mtx_, std::adopt_lock);
-
-      // Move all the data members
-      map_params_ = std::move(other.map_params_);
-      occupancy_buffer_ = std::move(other.occupancy_buffer_);
-      occupancy_buffer_inflate_ = std::move(other.occupancy_buffer_inflate_);
-      distance_buffer_ = std::move(other.distance_buffer_);
-      distance_buffer_neg_ = std::move(other.distance_buffer_neg_);
-      tmp_buffer1_ = std::move(other.tmp_buffer1_);
-      tmp_buffer2_ = std::move(other.tmp_buffer2_);
-      local_bound_min_ = std::move(other.local_bound_min_);
-      local_bound_max_ = std::move(other.local_bound_max_);
-    }
-
-    return *this;
-  }
-
-  // Destructor
   ~VoxelMap() = default;
 
   enum OCCUPANCY
@@ -110,10 +68,12 @@ public:
   double getDistance(const Eigen::Vector3d& pos);
   double getDistance(const Eigen::Vector3i& idx);
 
-  double getDistWithGrad(const Eigen::Vector3d& pos, Eigen::Vector3d& grad);
+  void getDistWithGrad(const Eigen::Vector3d& pos, Eigen::Vector3d& grad, double& dist_to_obs);
 
-  void setOccupancyMap(std::vector<double>& map);
-  void setSDFMap(std::vector<double>& map);
+  void setMapData(std::vector<double>& occupancy_buffer,
+                  std::vector<int8_t>& occupancy_buffer_inflate,
+                  std::vector<double>& distance_buffer,
+                  std::vector<double>& distance_buffer_neg);
 
   std::vector<double>& getRawSDFMap();
 

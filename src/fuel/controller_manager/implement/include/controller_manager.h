@@ -1,7 +1,5 @@
 #pragma once
 
-#define EIGEN_MATRIXBASE_PLUGIN "canonical_euler_angles.h"
-
 #include <Eigen/Core>
 #include <Eigen/Geometry>
 #include <atomic>
@@ -25,54 +23,62 @@ namespace ctrl_manager
   {
   public:
     ControllerManager(std::shared_ptr<rclcpp::Node> node, const utilities::AllParams& params);
-    void startControlLoop();
     void start();
     void stop();
 
   private:
+    void startControlLoop();
+    void startMapUpdateLoop();
     void handleIdleState();
     bool handleNewTargetState();
     void handleExecutingState();
     void handleSafetyHoveringState();
     void handleLandingState();
-    Eigen::VectorXd convertToState(const ctrl_manager::OdomWorld& odom_world);
-    void checkLoopTiming(const std::chrono::time_point<std::chrono::steady_clock>& loop_start);
+    void checkLoopTiming(const std::chrono::time_point<std::chrono::steady_clock>& loop_start, double control_freq);
     void printCurrentTime();
-    std::string vector3dPreview(const std::vector<Eigen::Vector3d>& v, size_t head = 5, size_t tail = 5);
-    std::vector<Eigen::VectorXd> pathTo9D(const std::vector<Eigen::Vector3d>& path,
-                                          double yaw_start,
-                                          double yaw_target);
+    std::vector<Eigen::VectorXd> pathTo9D(
+      const std::vector<Eigen::Vector3d>& path,
+      double yaw_start,
+      double yaw_target);
 
   private:
-    // Node reference
     std::shared_ptr<rclcpp::Node> node_;
 
-    // Thread control
+    // threads
     std::thread ctrl_thread_;
-    std::atomic<bool> running_flag_;
-    double ctrl_freq_ = 10.0; // TODO set with yaml loader
+    std::thread map_thread_;
 
-    // State
-    std::atomic<ctrl_manager::Status> current_status_;
-    Eigen::Vector4d next_pos_and_yaw_; // position, yaw
-    ctrl_manager::OdomWorld odom_world_;
-    Eigen::VectorXd current_state_;            // position, position_dot, roll, pitch, yaw
-    std::vector<Eigen::Vector3d> global_path_; // position and yaw
+    // current status and state
+    std::atomic<bool> running_flag_{false};
+    std::atomic<ctrl_manager::Status> current_status_{ctrl_manager::IDLE};
+    Eigen::Vector4d next_pos_and_yaw_;         // (pos, yaw)
+    Eigen::VectorXd current_state_;            // (pos, pos_dot, roll, pitch, yaw)
+    Eigen::VectorXd ref_state_;                // the equalibrium state at the reference
+    double s_;                                 // how far ref_state_ is along the path
+    double prior_s_ = 0.0;                     // s at the previous iteration
+    Eigen::Vector4d ctrl_cmd_;                 // output of the controller
+    size_t current_index_ = 0;                 // current index into square_path_
+    size_t last_used_map_version_ = 0;         // versioning for freshness checks
+    std::vector<Eigen::Vector3d> global_path_; // vector of positions
     std::vector<Eigen::Vector3d> local_path_;
-    std::vector<Eigen::Vector4d> square_path_;
-    size_t current_index_ = 0;
-    double tolerance_ = 0.30;   // waypoint switching tolerance in meters
-    double s_;                  // auxiliary target reference
-    Eigen::VectorXd ref_state_; // the equalibrium state at the reference
-    Eigen::VectorXd optimal_decision_var_;
-    Eigen::Vector4d ctrl_cmd_;
+    std::vector<Eigen::Vector3d> prior_local_path_; // local path from previous planning cycle
+    bool gazebo_ready_flag_ = false;
+    bool exploration_triggered_ = false;
+    bool new_target_received_ = false;
+    bool local_planner_flag_ = false;
 
-    // Library instances
+    // constant parameters
+    double ctrl_freq_;
+    double map_update_freq_;
+    double tolerance_;                         // waypoint switching tolerance (unit: meter)
+    Eigen::IOFormat row_format_;               // format for row vectors
+    std::vector<Eigen::Vector4d> square_path_; // vector of (pos, yaw)
+
+    // pointers to other modules/data
+    // TODO decide on whether to use shared_ptr or unique_ptr
     std::shared_ptr<TopicManager> topic_manager_ptr_;
-    // std::unique_ptr<TopicManager> topic_manager_ptr_; // TODO
     std::shared_ptr<ServiceManager> service_manager_ptr_;
     std::shared_ptr<VoxelMap> voxel_map_ptr_;
-    std::uint64_t last_used_map_version_{0}; // Versioning for freshness checks
     std::shared_ptr<PathPlanner> path_planner_ptr_;
     std::shared_ptr<Controller> controller_ptr_;
     std::shared_ptr<Governor> governor_ptr_;

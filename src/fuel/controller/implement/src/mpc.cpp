@@ -303,9 +303,10 @@ bool MPCNLP::eval_jac_g(Ipopt::Index decision_var_dim,
     // obstacle constraints gradient
     constraint_jacobian_idx = 0;
     pos_start_idx = params_.sys_params.state_ctrl_input_dim;
+    double sdf;
     for (predicted_step = 1; predicted_step < params_.MPC_params.N; predicted_step++)
     {
-      voxel_map_ptr_->getDistWithGrad(decision_var_eigen.segment(pos_start_idx, 3), SDF_gradient);
+      voxel_map_ptr_->getDistWithGrad(decision_var_eigen.segment(pos_start_idx, 3), SDF_gradient, sdf);
       SDF_gradient = -SDF_gradient;
 
       // we have to loop over the 3 dimensions in the gradient and assign it to the corresponding element in the Jacobian

@@ -1,4 +1,13 @@
 #pragma once
+
+// convenience
+#define RCLCPP_INFO_NODE(...) \
+  RCLCPP_INFO(node_->get_logger(), __VA_ARGS__)
+#define RCLCPP_INFO_STREAM_NODE(...) \
+  RCLCPP_INFO_STREAM(node_->get_logger(), __VA_ARGS__)
+#define RCLCPP_WARN_NODE(...) \
+  RCLCPP_WARN(node_->get_logger(), __VA_ARGS__)
+
 #include <Eigen/Core>
 #include <Eigen/Geometry>
 
@@ -18,7 +27,7 @@ namespace ctrl_manager
     Eigen::Vector3d odom_pos;
     Eigen::Vector3d odom_vel;
     Eigen::Quaterniond odom_orient;
-    double odom_yaw;
+    Eigen::Vector3d odom_angular_rate;
   };
 
 } // namespace ctrl_manager

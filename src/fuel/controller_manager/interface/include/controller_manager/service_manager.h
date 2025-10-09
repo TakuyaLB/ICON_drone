@@ -28,6 +28,10 @@ namespace ctrl_manager
     bool hasNewMap(std::uint64_t since_version) const;
     std::uint64_t currentVersion() const;
 
+    // row major:    first traverse the z axis, then y, then x
+    // column major: first traverse the x axis, then y, then z
+    std::vector<double> temp_rowMajorToColumnMajor(std::vector<double>& row_major_vec, std::shared_ptr<VoxelMap> voxel_map_ptr);
+
   private:
     std::shared_ptr<rclcpp::Node> node_;
     std::vector<int8_t> inflated_map_;
@@ -40,6 +44,7 @@ namespace ctrl_manager
     std::vector<int8_t> cache_inflate_;
     std::vector<double> cache_distance_;
     std::vector<double> cache_distance_neg_;
+
     bool cache_valid_ = false;
 
     void onMapDataResponse(rclcpp::Client<quadrotor_msgs::srv::GetMapData>::SharedFuture future,
