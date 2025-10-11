@@ -283,6 +283,12 @@ namespace fast_planner
     else
       RCLCPP_ERROR(rclcpp::get_logger("FastExplorationManager"), "Empty destination.");
 
+    // // !!! temp
+    // next_pos(0) = 0.0;
+    // next_pos(1) = 0.0;
+    // next_pos(2) = 0.5;
+    // next_yaw = 0.0;
+
     planner_manager_->next_pos_and_yaw_.position.x = next_pos(0);
     planner_manager_->next_pos_and_yaw_.position.y = next_pos(1);
     planner_manager_->next_pos_and_yaw_.position.z = next_pos(2);

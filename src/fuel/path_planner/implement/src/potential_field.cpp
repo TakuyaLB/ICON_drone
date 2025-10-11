@@ -47,7 +47,7 @@ bool PotentialField::calcNavField(const Eigen::Vector3d& start_pt, const Eigen::
     }
   }
 
-  RCLCPP_INFO(logger_, "getPotentialFieldPath succeeded with path size: %zu", path_.size());
+  // RCLCPP_INFO(logger_, "getPotentialFieldPath succeeded with path size: %zu", path_.size());
   path = path_;
   return true;
 }
@@ -69,7 +69,7 @@ Eigen::Vector3d PotentialField::calcRepConservative(const Eigen::Vector3d& cur_p
 
   if (dist_to_obs > influence_margin_)
   {
-    RCLCPP_INFO(logger_, "distance to obstacle larger than influence margin at: [%f, %f, %f]", cur_pt[0], cur_pt[1], cur_pt[2]);
+    // RCLCPP_INFO(logger_, "distance to obstacle larger than influence margin at: [%f, %f, %f]", cur_pt[0], cur_pt[1], cur_pt[2]);
     return Eigen::Vector3d::Zero(); // if outside the influence margin or inside the obstacle, no repulsive force
   }
   if (dist_to_obs < 0)

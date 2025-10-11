@@ -296,13 +296,13 @@ def generate_launch_description():
     return LaunchDescription(
         [
             DeclareLaunchArgument("map_size_x_", default_value="8.0"),
-            DeclareLaunchArgument("map_size_y_", default_value="24.0"),
-            DeclareLaunchArgument("map_size_z_", default_value="2.0"),
+            DeclareLaunchArgument("map_size_y_", default_value="8.0"),
+            DeclareLaunchArgument("map_size_z_", default_value="2.5"),
             DeclareLaunchArgument("box_min_x", default_value="-4.0"),
-            DeclareLaunchArgument("box_min_y", default_value="-12.0"),
-            DeclareLaunchArgument("box_min_z", default_value="0.0"),
+            DeclareLaunchArgument("box_min_y", default_value="-4.0"),
+            DeclareLaunchArgument("box_min_z", default_value="-0.5"),
             DeclareLaunchArgument("box_max_x", default_value="4.0"),
-            DeclareLaunchArgument("box_max_y", default_value="12.0"),
+            DeclareLaunchArgument("box_max_y", default_value="4.0"),
             DeclareLaunchArgument("box_max_z", default_value="2.0"),
             DeclareLaunchArgument("odometry_topic", default_value="/odom"),
             DeclareLaunchArgument("sensor_pose_topic", default_value="/odom"),

@@ -6,7 +6,7 @@ DroneCircleNode::DroneCircleNode()
   arm_delay_(100),
   publish_frequency_(200),
   log_frequency_(1000),
-  use_FUEL_(false),                 // change this to switch between fuel next_viewpoint control and MPC control
+  use_FUEL_(true),                  // change this to switch between fuel next_viewpoint control and MPC control
   acknowledged_mode_switch_(false), // don't modify this
   acknowledged_arm_(false)          // don't modify this
 {

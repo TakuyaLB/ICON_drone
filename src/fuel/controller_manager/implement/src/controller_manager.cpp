@@ -114,8 +114,8 @@ namespace ctrl_manager
       {
 
         local_planner_flag_ = path_planner_ptr_->getPotentialFieldPath(current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_);
-        RCLCPP_INFO_STREAM_NODE("The cur_pos is: " << current_state_.format(row_format_));
-        RCLCPP_INFO_STREAM_NODE("The new target is: " << next_pos_and_yaw_.format(row_format_));
+        // RCLCPP_INFO_STREAM_NODE("The cur_pos is: " << current_state_.format(row_format_));
+        // RCLCPP_INFO_STREAM_NODE("The new target is: " << next_pos_and_yaw_.format(row_format_));
         // local_planner_flag_ = path_planner_ptr_->getRRTPath(current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_);
       }
       if (local_planner_flag_)
@@ -198,7 +198,7 @@ namespace ctrl_manager
       if (service_manager_ptr_->hasNewMap(last_used_map_version_))
       {
         last_used_map_version_ = service_manager_ptr_->currentVersion();
-        RCLCPP_INFO_NODE("Map updated with version %zu", last_used_map_version_);
+        // RCLCPP_INFO_NODE("Map updated with version %zu", last_used_map_version_);
       }
       checkLoopTiming(loop_start, map_update_freq_);
       rate.sleep();
@@ -224,10 +224,11 @@ namespace ctrl_manager
   {
     if (!exploration_triggered_)
     {
-      RCLCPP_INFO_NODE("Exploration not triggered, hover at (0,0,1,0)");
-      next_pos_and_yaw_(0) = 0.0;
-      next_pos_and_yaw_(1) = 0.0;
-      next_pos_and_yaw_(2) = 0.5;
+      Eigen::Vector3d pos_temp = Eigen::Vector3d(0.0, 0.0, 0.0);
+      // RCLCPP_INFO_NODE("Exploration not triggered, hover at (%f,%f,%f,0)", pos_temp(0), pos_temp(1), pos_temp(2));
+      next_pos_and_yaw_(0) = pos_temp(0);
+      next_pos_and_yaw_(1) = pos_temp(1);
+      next_pos_and_yaw_(2) = pos_temp(2);
       next_pos_and_yaw_(3) = 0.0;
       local_path_.clear();
       local_path_.push_back(next_pos_and_yaw_.head<3>());

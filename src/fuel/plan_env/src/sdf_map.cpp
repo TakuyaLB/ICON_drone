@@ -554,12 +554,10 @@ namespace fast_planner
     //               .count(),
     //             dist, pos[0], pos[1], pos[2]);
 
-    Eigen::Vector3d pos_temp = Eigen::Vector3d::Ones();
-    Eigen::Vector3i idx_temp;
-    posToIndex(pos_temp, idx_temp);
-    Eigen::Vector3d idx_temp_pos;
-    indexToPos(idx_temp, idx_temp_pos);
-    double dist_temp = getDistance(idx_temp_pos);
+    // !!! temp
+    Eigen::Vector3d pos_temp = Eigen::Vector3d::Zero();
+    pos_temp[2] = 0.5;
+    double dist_temp = getDistance(pos_temp);
     // RCLCPP_INFO(nh_->get_logger(), "time: %ld, sdf_map getDistWithGrad(): dist: %.3f, at: (%.3f, %.3f, %.3f)",
     //             std::chrono::duration_cast<std::chrono::milliseconds>(
     //               std::chrono::system_clock::now().time_since_epoch())
