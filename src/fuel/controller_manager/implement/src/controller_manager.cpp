@@ -100,24 +100,14 @@ namespace ctrl_manager
         break;
       }
 
-      // ref_state_(0) = next_pos_and_yaw_(0);
-      // ref_state_(1) = next_pos_and_yaw_(1);
-      // ref_state_(2) = next_pos_and_yaw_(2);
-      // ref_state_(3) = next_pos_and_yaw_(3);
-      // next_pos_and_yaw_(0) = 0.0;
-      // next_pos_and_yaw_(1) = 0.0;
-      // next_pos_and_yaw_(2) = 0.5;
-      // next_pos_and_yaw_(3) = 0.0;
-
       // compute local path
       if (new_target_received_)
       {
-
         local_planner_flag_ = path_planner_ptr_->getPotentialFieldPath(current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_);
-        // RCLCPP_INFO_STREAM_NODE("The cur_pos is: " << current_state_.format(row_format_));
-        // RCLCPP_INFO_STREAM_NODE("The new target is: " << next_pos_and_yaw_.format(row_format_));
         // local_planner_flag_ = path_planner_ptr_->getRRTPath(current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_);
       }
+
+      // if local planning fails, use prior local path
       if (local_planner_flag_)
       {
         prior_local_path_ = local_path_;
@@ -131,54 +121,17 @@ namespace ctrl_manager
       }
 
       // add yaw to the path by interpolation
-      std::vector<Eigen::VectorXd> path9d = pathTo9D(local_path_, current_state_(8), next_pos_and_yaw_(3));
+      path9d_ = pathTo9D(local_path_, current_state_(8), next_pos_and_yaw_(3));
 
       // compute the next auxiliary target reference
       // TODO currently use the current state, later change to the last predicted state from MPC
-      std::tie(s_, ref_state_) = governor_ptr_->getGovernorRef(path9d, current_state_, prior_s_);
-
-      // ref_state_(0) = next_pos_and_yaw_(0);
-      // ref_state_(1) = next_pos_and_yaw_(1);
-      // ref_state_(2) = next_pos_and_yaw_(2);
-      // ref_state_(3) = next_pos_and_yaw_(3);
-
-      // normalize yaw to [-pi, pi]
-      while (ref_state_(8) < -M_PI)
-        ref_state_(8) += 2 * M_PI;
-      while (ref_state_(8) > M_PI)
-        ref_state_(8) -= 2 * M_PI;
+      std::tie(s_, ref_state_) = governor_ptr_->getGovernorRef(path9d_, current_state_, prior_s_);
 
       // MPC to get control command
-      Eigen::Vector3d pos = current_state_.head<3>();
-      Eigen::Vector3d grad = Eigen::Vector3d::Zero();
-      double sdf = voxel_map_ptr_->getDistance(pos);
-      double sdf_grad;
-      voxel_map_ptr_->getDistWithGrad(pos, grad, sdf_grad);
-      Eigen::Vector3d pos_north_1 = pos + Eigen::Vector3d(1.0, 0.0, 0.0);
-      double sdf_grad_north_1;
-      voxel_map_ptr_->getDistWithGrad(pos_north_1, grad, sdf_grad_north_1);
-      double sdf_north_1 = voxel_map_ptr_->getDistance(pos_north_1);
-      Eigen::Vector3d pos_west_1 = pos + Eigen::Vector3d(0.0, 0.5, 0.0);
-      double sdf_grad_west_1;
-      voxel_map_ptr_->getDistWithGrad(pos_west_1, grad, sdf_grad_west_1);
-      double sdf_west_1 = voxel_map_ptr_->getDistance(pos_west_1);
-      Eigen::Vector3d pos_east_1 = pos + Eigen::Vector3d(0.0, -0.5, 0.0);
-      double sdf_grad_east_1;
-      voxel_map_ptr_->getDistWithGrad(pos_east_1, grad, sdf_grad_east_1);
-      double sdf_east_1 = voxel_map_ptr_->getDistance(pos_east_1);
-      // RCLCPP_INFO(node_->get_logger(), "[FSM] time: %ld, Current SDF: %.3f, north: %.3f, west: %.3f, east: %.3f, at (%.2f, %.2f, %.2f)",
-      //             std::chrono::duration_cast<std::chrono::milliseconds>(
-      //               std::chrono::system_clock::now().time_since_epoch())
-      //               .count(),
-      //             sdf, sdf_north_1, sdf_west_1, sdf_east_1, pos(0), pos(1), pos(2));
-      // RCLCPP_INFO(node_->get_logger(), "[FSM] time: %ld, Current SDF grad: %.3f, north: %.3f, west: %.3f, east: %.3f",
-      //             std::chrono::duration_cast<std::chrono::milliseconds>(
-      //               std::chrono::system_clock::now().time_since_epoch())
-      //               .count(),
-      //             sdf_grad, sdf_grad_north_1, sdf_grad_west_1, sdf_grad_east_1);
       ctrl_cmd_ = controller_ptr_->getMPCCommand(current_state_, ref_state_);
       topic_manager_ptr_->publishThrustAndOmega(ctrl_cmd_);
 
+      plotTraj();
       checkLoopTiming(loop_start, ctrl_freq_);
       rate.sleep();
     }
@@ -232,6 +185,7 @@ namespace ctrl_manager
       next_pos_and_yaw_(3) = 0.0;
       local_path_.clear();
       local_path_.push_back(next_pos_and_yaw_.head<3>());
+      path9d_ = pathTo9D(local_path_, current_state_(8), next_pos_and_yaw_(3));
       local_planner_flag_ = true;
     }
   }
@@ -304,6 +258,23 @@ namespace ctrl_manager
     }
 
     return path9d;
+  }
+
+  void ControllerManager::plotTraj()
+  {
+    std::vector<Eigen::Vector3d> agent_vec;
+    agent_vec.push_back(current_state_.head<3>());
+    travelled_traj_.push_back(current_state_.head<3>());
+    std::vector<Eigen::Vector3d> next_pos_and_yaw_vec;
+    next_pos_and_yaw_vec.push_back(next_pos_and_yaw_.head<3>());
+    topic_manager_ptr_->displayTrajWithColor(agent_vec, 0.20, Eigen::Vector4d(1, 0, 1, 1), 4,
+                                             static_cast<int>(ctrl_manager::PUBTYPE::PUB_AGENT));
+    topic_manager_ptr_->displayTrajWithColor(local_path_, 0.05, Eigen::Vector4d(1, 0, 0, 1), 4,
+                                             static_cast<int>(ctrl_manager::PUBTYPE::PUB_TRAVELLED_TRAJ));
+    topic_manager_ptr_->displayTrajWithColor(travelled_traj_, 0.05, Eigen::Vector4d(0, 0, 1, 1), 4,
+                                             static_cast<int>(ctrl_manager::PUBTYPE::PUB_PLANNED_PATH));
+    topic_manager_ptr_->displayTrajWithColor(next_pos_and_yaw_vec, 0.20, Eigen::Vector4d(0, 1, 0, 1), 4,
+                                             static_cast<int>(ctrl_manager::PUBTYPE::PUB_NEXT_POS_AND_YAW));
   }
 
 } // namespace ctrl_manager

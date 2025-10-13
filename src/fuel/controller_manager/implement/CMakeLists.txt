@@ -18,7 +18,8 @@ ament_target_dependencies(controller_manager_implement
   utilities
   controller
   governor
-  Eigen3
+  Eigen3  
+  visualization_msgs
 )
 
 install(TARGETS controller_manager_implement

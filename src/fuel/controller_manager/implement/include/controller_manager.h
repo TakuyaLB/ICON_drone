@@ -36,6 +36,7 @@ namespace ctrl_manager
     void handleLandingState();
     void checkLoopTiming(const std::chrono::time_point<std::chrono::steady_clock>& loop_start, double control_freq);
     void printCurrentTime();
+    void plotTraj();
     std::vector<Eigen::VectorXd> pathTo9D(
       const std::vector<Eigen::Vector3d>& path,
       double yaw_start,
@@ -61,7 +62,9 @@ namespace ctrl_manager
     size_t last_used_map_version_ = 0;         // versioning for freshness checks
     std::vector<Eigen::Vector3d> global_path_; // vector of positions
     std::vector<Eigen::Vector3d> local_path_;
+    std::vector<Eigen::VectorXd> path9d_;           // local path in 9D (pos, pos_dot, attitude)
     std::vector<Eigen::Vector3d> prior_local_path_; // local path from previous planning cycle
+    std::vector<Eigen::Vector3d> travelled_traj_;   // the traj that has been executed
     bool gazebo_ready_flag_ = false;
     bool exploration_triggered_ = false;
     bool new_target_received_ = false;

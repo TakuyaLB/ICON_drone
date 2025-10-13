@@ -1,16 +1,13 @@
 Panels:
   - Class: rviz_common/Displays
-    Help Height: 85
+    Help Height: 121
     Name: Displays
     Property Tree Widget:
       Expanded:
-        - /PointCloud22
-        - /Marker1
-        - /Marker2
-        - /Marker2/Namespaces1
-        - /Marker3
+        - //planning/position_cmd_vis1/Namespaces1
+        - //ctrl_cmd/travel_traj1/Topic1
       Splitter Ratio: 0.5
-    Tree Height: 521
+    Tree Height: 350
   - Class: rviz_common/Views
     Expanded:
       - /Current View1
@@ -149,7 +146,7 @@ Visualization Manager:
       Max Intensity: 4096
       Min Color: 0; 0; 0
       Min Intensity: 0
-      Name: PointCloud2
+      Name: /sdf_map/depth_cloud
       Position Transformer: XYZ
       Selectable: true
       Size (Pixels): 3
@@ -168,7 +165,7 @@ Visualization Manager:
     - Alpha: 1
       Autocompute Intensity Bounds: true
       Autocompute Value Bounds:
-        Max Value: 4.925000190734863
+        Max Value: -0.32499998807907104
         Min Value: -0.4749999940395355
         Value: true
       Axis: Z
@@ -183,11 +180,11 @@ Visualization Manager:
       Max Intensity: 4096
       Min Color: 0; 0; 0
       Min Intensity: 0
-      Name: PointCloud2
+      Name: /sdf_map/occupancy_all
       Position Transformer: XYZ
       Selectable: true
       Size (Pixels): 3
-      Size (m): 0.05000000074505806
+      Size (m): 0.10000000149011612
       Style: Flat Squares
       Topic:
         Depth: 5
@@ -200,10 +197,10 @@ Visualization Manager:
       Use rainbow: true
       Value: true
     - Class: rviz_default_plugins/Marker
-      Enabled: true
-      Name: Marker
+      Enabled: false
+      Name: /planning_vis/frontier
       Namespaces:
-        frontier: true
+        {}
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -211,12 +208,12 @@ Visualization Manager:
         History Policy: Keep Last
         Reliability Policy: Reliable
         Value: /planning_vis/frontier
-      Value: true
+      Value: false
     - Class: rviz_default_plugins/Marker
-      Enabled: true
-      Name: Marker
+      Enabled: false
+      Name: /planning/position_cmd_vis
       Namespaces:
-        current_pose: true
+        {}
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -224,10 +221,36 @@ Visualization Manager:
         History Policy: Keep Last
         Reliability Policy: Reliable
         Value: /planning/position_cmd_vis
-      Value: true
+      Value: false
+    - Class: rviz_default_plugins/Marker
+      Enabled: false
+      Name: /planning/travel_traj
+      Namespaces:
+        {}
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /planning/travel_traj
+      Value: false
+    - Class: rviz_default_plugins/Marker
+      Enabled: false
+      Name: /planning_vis/trajectory
+      Namespaces:
+        {}
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /planning_vis/trajectory
+      Value: false
     - Class: rviz_default_plugins/Marker
       Enabled: true
-      Name: Marker
+      Name: /ctrl_cmd/travel_traj
       Namespaces:
         "": true
       Topic:
@@ -236,20 +259,46 @@ Visualization Manager:
         Filter size: 10
         History Policy: Keep Last
         Reliability Policy: Reliable
-        Value: /planning/travel_traj
+        Value: /ctrl_cmd/travel_traj
       Value: true
     - Class: rviz_default_plugins/Marker
       Enabled: true
-      Name: Marker
+      Name: /ctrl_cmd/agent
       Namespaces:
-        B-Spline: true
+        "": true
       Topic:
         Depth: 5
         Durability Policy: Volatile
         Filter size: 10
         History Policy: Keep Last
         Reliability Policy: Reliable
-        Value: /planning_vis/trajectory
+        Value: /ctrl_cmd/agent
+      Value: true
+    - Class: rviz_default_plugins/Marker
+      Enabled: true
+      Name: /ctrl_cmd/planned_path
+      Namespaces:
+        "": true
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /ctrl_cmd/planned_path
+      Value: true
+    - Class: rviz_default_plugins/Marker
+      Enabled: true
+      Name: /ctrl_cmd/next_pos_and_yaw
+      Namespaces:
+        "": true
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /ctrl_cmd/next_pos_and_yaw
       Value: true
   Enabled: true
   Global Options:
@@ -296,37 +345,37 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 16.381505966186523
+      Distance: 10.769599914550781
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
         Swap Stereo Eyes: false
         Value: false
       Focal Point:
-        X: 0
-        Y: 0
-        Z: 0
+        X: 1.5520710945129395
+        Y: -2.4289987087249756
+        Z: 0.7106940746307373
       Focal Shape Fixed Size: true
       Focal Shape Size: 0.05000000074505806
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 0.6047971248626709
+      Pitch: 0.5997976660728455
       Target Frame: world
       Value: Orbit (rviz_default_plugins)
-      Yaw: 1.0886361598968506
+      Yaw: 5.283657073974609
     Saved: ~
 Window Geometry:
   CameraImage:
     collapsed: false
   Displays:
     collapsed: false
-  Height: 1471
+  Height: 1105
   Hide Left Dock: false
   Hide Right Dock: false
-  QMainWindow State: 000000ff00000000fd00000001000000000000021000000557fc0200000003fb0000001600430061006d0065007200610049006d0061006700650100000047000000850000002f00fffffffb000000100044006900730070006c00610079007301000000d3000002a5000000f100fffffffb0000000a00560069006500770073010000037f0000021f000000c200ffffff000007e90000055700000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  QMainWindow State: 000000ff00000000fd000000010000000000000210000003e9fc0200000003fb0000001600430061006d0065007200610049006d0061006700650100000047000000580000002f00fffffffb000000100044006900730070006c00610079007301000000a60000021e000000f100fffffffb0000000a0056006900650077007301000002cb00000165000000c200ffffff00000569000003e900000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
   Views:
     collapsed: false
-  Width: 2560
-  X: 1920
-  Y: 34
+  Width: 1920
+  X: 0
+  Y: 0

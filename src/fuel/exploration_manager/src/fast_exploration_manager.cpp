@@ -283,7 +283,7 @@ namespace fast_planner
     else
       RCLCPP_ERROR(rclcpp::get_logger("FastExplorationManager"), "Empty destination.");
 
-    // // !!! temp
+    // // !!! Serena
     // next_pos(0) = 0.0;
     // next_pos(1) = 0.0;
     // next_pos(2) = 0.5;

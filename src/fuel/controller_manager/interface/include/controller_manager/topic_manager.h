@@ -16,9 +16,18 @@
 #include "quadrotor_msgs/msg/next_pos_and_yaw.hpp"
 #include "quadrotor_msgs/msg/thrust_and_omega.hpp"
 #include "rclcpp/rclcpp.hpp"
+#include "visualization_msgs/msg/marker.hpp"
 
 namespace ctrl_manager
 {
+  enum class PUBTYPE
+  {
+    PUB_AGENT = 0,
+    PUB_TRAVELLED_TRAJ = 1,
+    PUB_PLANNED_PATH = 2,
+    PUB_NEXT_POS_AND_YAW = 3
+  };
+
   class TopicManager
   {
   public:
@@ -30,6 +39,8 @@ namespace ctrl_manager
     Eigen::VectorXd getOdom() const;
     void publishThrustAndOmega(const Eigen::Vector4d& ctrl_cmd) const;
     Eigen::VectorXd convertToState(const ctrl_manager::OdomWorld& odom_world) const;
+    void displayTrajWithColor(std::vector<Eigen::Vector3d> path, double resolution, Eigen::Vector4d color,
+                              int id, int pub_type);
 
   private:
     void nextPosAndYawCallback(const quadrotor_msgs::msg::NextPosAndYaw::SharedPtr msg);
@@ -41,6 +52,7 @@ namespace ctrl_manager
     rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr px4_odom_sub_;
     rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr gazebo_odom_sub_;
     rclcpp::Publisher<quadrotor_msgs::msg::ThrustAndOmega>::SharedPtr thrust_omega_pub_;
+    std::vector<rclcpp::Publisher<visualization_msgs::msg::Marker>::SharedPtr> traj_pub_;
     // rclcpp::Publisher<quadrotor_msgs::msg::NextPosAndYaw>::SharedPtr waypoint_pub_;
 
     std::atomic<bool> new_target_flag_{false};

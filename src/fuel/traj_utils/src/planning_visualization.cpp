@@ -6,13 +6,11 @@ using std::cout;
 using std::endl;
 namespace fast_planner
 {
-  PlanningVisualization::PlanningVisualization(const std::shared_ptr<rclcpp::Node> &nh)
+  PlanningVisualization::PlanningVisualization(const std::shared_ptr<rclcpp::Node>& nh)
   {
     node_ = nh;
 
     traj_pub_ = node_->create_publisher<visualization_msgs::msg::Marker>("/planning_vis/trajectory", 100);
-    traj_pub_ = node_->create_publisher<visualization_msgs::msg::Marker>("/planning_vis/trajectory", 100);
-
     pubs_.push_back(traj_pub_);
 
     topo_pub_ = node_->create_publisher<visualization_msgs::msg::Marker>("/planning_vis/topo_path", 100);
@@ -42,9 +40,9 @@ namespace fast_planner
     last_frontier_num_ = 0;
   }
 
-  void PlanningVisualization::fillBasicInfo(visualization_msgs::msg::Marker &mk, const Eigen::Vector3d &scale,
-                                            const Eigen::Vector4d &color, const string &ns, const int &id,
-                                            const int &shape)
+  void PlanningVisualization::fillBasicInfo(visualization_msgs::msg::Marker& mk, const Eigen::Vector3d& scale,
+                                            const Eigen::Vector4d& color, const string& ns, const int& id,
+                                            const int& shape)
   {
     mk.header.frame_id = "world";
     mk.header.stamp = node_->now();
@@ -67,8 +65,8 @@ namespace fast_planner
     mk.scale.z = scale[2];
   }
 
-  void PlanningVisualization::fillGeometryInfo(visualization_msgs::msg::Marker &mk,
-                                               const vector<Eigen::Vector3d> &list)
+  void PlanningVisualization::fillGeometryInfo(visualization_msgs::msg::Marker& mk,
+                                               const vector<Eigen::Vector3d>& list)
   {
     geometry_msgs::msg::Point pt;
     for (int i = 0; i < int(list.size()); i++)
@@ -80,9 +78,9 @@ namespace fast_planner
     }
   }
 
-  void PlanningVisualization::fillGeometryInfo(visualization_msgs::msg::Marker &mk,
-                                               const vector<Eigen::Vector3d> &list1,
-                                               const vector<Eigen::Vector3d> &list2)
+  void PlanningVisualization::fillGeometryInfo(visualization_msgs::msg::Marker& mk,
+                                               const vector<Eigen::Vector3d>& list1,
+                                               const vector<Eigen::Vector3d>& list2)
   {
     geometry_msgs::msg::Point pt;
     for (int i = 0; i < int(list1.size()); ++i)
@@ -99,9 +97,9 @@ namespace fast_planner
     }
   }
 
-  void PlanningVisualization::drawBox(const Eigen::Vector3d &center, const Eigen::Vector3d &scale,
-                                      const Eigen::Vector4d &color, const string &ns, const int &id,
-                                      const int &pub_id)
+  void PlanningVisualization::drawBox(const Eigen::Vector3d& center, const Eigen::Vector3d& scale,
+                                      const Eigen::Vector4d& color, const string& ns, const int& id,
+                                      const int& pub_id)
   {
     visualization_msgs::msg::Marker mk;
     fillBasicInfo(mk, scale, color, ns, id, visualization_msgs::msg::Marker::CUBE);
@@ -117,9 +115,9 @@ namespace fast_planner
     rclcpp::sleep_for(std::chrono::milliseconds(1));
   }
 
-  void PlanningVisualization::drawSpheres(const vector<Eigen::Vector3d> &list, const double &scale,
-                                          const Eigen::Vector4d &color, const string &ns, const int &id,
-                                          const int &pub_id)
+  void PlanningVisualization::drawSpheres(const vector<Eigen::Vector3d>& list, const double& scale,
+                                          const Eigen::Vector4d& color, const string& ns, const int& id,
+                                          const int& pub_id)
   {
     visualization_msgs::msg::Marker mk;
     fillBasicInfo(mk, Eigen::Vector3d(scale, scale, scale), color, ns, id,
@@ -136,9 +134,9 @@ namespace fast_planner
     rclcpp::sleep_for(std::chrono::milliseconds(1));
   }
 
-  void PlanningVisualization::drawCubes(const vector<Eigen::Vector3d> &list, const double &scale,
-                                        const Eigen::Vector4d &color, const string &ns, const int &id,
-                                        const int &pub_id)
+  void PlanningVisualization::drawCubes(const vector<Eigen::Vector3d>& list, const double& scale,
+                                        const Eigen::Vector4d& color, const string& ns, const int& id,
+                                        const int& pub_id)
   {
     visualization_msgs::msg::Marker mk;
     fillBasicInfo(mk, Eigen::Vector3d(scale, scale, scale), color, ns, id,
@@ -154,10 +152,10 @@ namespace fast_planner
     rclcpp::sleep_for(std::chrono::milliseconds(1));
   }
 
-  void PlanningVisualization::drawLines(const vector<Eigen::Vector3d> &list1,
-                                        const vector<Eigen::Vector3d> &list2, const double &scale,
-                                        const Eigen::Vector4d &color, const string &ns, const int &id,
-                                        const int &pub_id)
+  void PlanningVisualization::drawLines(const vector<Eigen::Vector3d>& list1,
+                                        const vector<Eigen::Vector3d>& list2, const double& scale,
+                                        const Eigen::Vector4d& color, const string& ns, const int& id,
+                                        const int& pub_id)
   {
     visualization_msgs::msg::Marker mk;
     fillBasicInfo(mk, Eigen::Vector3d(scale, scale, scale), color, ns, id,
@@ -177,9 +175,9 @@ namespace fast_planner
     rclcpp::sleep_for(std::chrono::milliseconds(1));
   }
 
-  void PlanningVisualization::drawLines(const vector<Eigen::Vector3d> &list, const double &scale,
-                                        const Eigen::Vector4d &color, const string &ns, const int &id,
-                                        const int &pub_id)
+  void PlanningVisualization::drawLines(const vector<Eigen::Vector3d>& list, const double& scale,
+                                        const Eigen::Vector4d& color, const string& ns, const int& id,
+                                        const int& pub_id)
   {
     visualization_msgs::msg::Marker mk;
     fillBasicInfo(mk, Eigen::Vector3d(scale, scale, scale), color, ns, id,
@@ -207,8 +205,8 @@ namespace fast_planner
     rclcpp::sleep_for(std::chrono::milliseconds(1));
   }
 
-  void PlanningVisualization::displaySphereList(const vector<Eigen::Vector3d> &list, double resolution,
-                                                const Eigen::Vector4d &color, int id, int pub_id)
+  void PlanningVisualization::displaySphereList(const vector<Eigen::Vector3d>& list, double resolution,
+                                                const Eigen::Vector4d& color, int id, int pub_id)
   {
     visualization_msgs::msg::Marker mk;
     mk.header.frame_id = "world";
@@ -245,8 +243,8 @@ namespace fast_planner
     rclcpp::sleep_for(std::chrono::milliseconds(1));
   }
 
-  void PlanningVisualization::displayCubeList(const vector<Eigen::Vector3d> &list, double resolution,
-                                              const Eigen::Vector4d &color, int id, int pub_id)
+  void PlanningVisualization::displayCubeList(const vector<Eigen::Vector3d>& list, double resolution,
+                                              const Eigen::Vector4d& color, int id, int pub_id)
   {
     visualization_msgs::msg::Marker mk;
     mk.header.frame_id = "world";
@@ -284,9 +282,9 @@ namespace fast_planner
     rclcpp::sleep_for(std::chrono::milliseconds(1));
   }
 
-  void PlanningVisualization::displayLineList(const vector<Eigen::Vector3d> &list1,
-                                              const vector<Eigen::Vector3d> &list2, double line_width,
-                                              const Eigen::Vector4d &color, int id, int pub_id)
+  void PlanningVisualization::displayLineList(const vector<Eigen::Vector3d>& list1,
+                                              const vector<Eigen::Vector3d>& list2, double line_width,
+                                              const Eigen::Vector4d& color, int id, int pub_id)
   {
     visualization_msgs::msg::Marker mk;
     mk.header.frame_id = "world";
@@ -326,7 +324,7 @@ namespace fast_planner
     rclcpp::sleep_for(std::chrono::milliseconds(1));
   }
 
-  void PlanningVisualization::drawBsplinesPhase1(vector<NonUniformBspline> &bsplines, double size)
+  void PlanningVisualization::drawBsplinesPhase1(vector<NonUniformBspline>& bsplines, double size)
   {
     vector<Eigen::Vector3d> empty;
 
@@ -344,7 +342,7 @@ namespace fast_planner
     }
   }
 
-  void PlanningVisualization::drawBsplinesPhase2(vector<NonUniformBspline> &bsplines, double size)
+  void PlanningVisualization::drawBsplinesPhase2(vector<NonUniformBspline>& bsplines, double size)
   {
     vector<Eigen::Vector3d> empty;
 
@@ -364,9 +362,9 @@ namespace fast_planner
     }
   }
 
-  void PlanningVisualization::drawBspline(NonUniformBspline &bspline, double size,
-                                          const Eigen::Vector4d &color, bool show_ctrl_pts, double size2,
-                                          const Eigen::Vector4d &color2, int id1)
+  void PlanningVisualization::drawBspline(NonUniformBspline& bspline, double size,
+                                          const Eigen::Vector4d& color, bool show_ctrl_pts, double size2,
+                                          const Eigen::Vector4d& color2, int id1)
   {
     if (bspline.getControlPoint().size() == 0)
       return;
@@ -380,7 +378,7 @@ namespace fast_planner
       Eigen::Vector3d pt = bspline.evaluateDeBoor(t);
       traj_pts.push_back(pt);
     }
-    // displaySphereList(traj_pts, size, color, BSPLINE + id1 % 100);
+    // displaySphereList(traj_pts, size, color, BSPLINE + id1 % 100); !!!
     drawSpheres(traj_pts, size, color, "B-Spline", id1, 0);
 
     // draw the control point
@@ -398,9 +396,9 @@ namespace fast_planner
     }
   }
 
-  void PlanningVisualization::drawTopoGraph(list<GraphNode::Ptr> &graph, double point_size,
-                                            double line_width, const Eigen::Vector4d &color1,
-                                            const Eigen::Vector4d &color2, const Eigen::Vector4d &color3,
+  void PlanningVisualization::drawTopoGraph(list<GraphNode::Ptr>& graph, double point_size,
+                                            double line_width, const Eigen::Vector4d& color1,
+                                            const Eigen::Vector4d& color2, const Eigen::Vector4d& color3,
                                             int id)
   {
     // clear exsiting node_ and edge (drawn last time)
@@ -438,7 +436,7 @@ namespace fast_planner
     displayLineList(edge_pt1, edge_pt2, line_width, color3, GRAPH_EDGE, 1);
   }
 
-  void PlanningVisualization::drawTopoPathsPhase2(vector<vector<Eigen::Vector3d>> &paths,
+  void PlanningVisualization::drawTopoPathsPhase2(vector<vector<Eigen::Vector3d>>& paths,
                                                   double line_width)
   {
     // clear drawn paths
@@ -468,7 +466,7 @@ namespace fast_planner
     }
   }
 
-  void PlanningVisualization::drawTopoPathsPhase1(vector<vector<Eigen::Vector3d>> &paths, double size)
+  void PlanningVisualization::drawTopoPathsPhase1(vector<vector<Eigen::Vector3d>>& paths, double size)
   {
     // clear drawn paths
     Eigen::Vector4d color1(1, 1, 1, 1);
@@ -497,20 +495,20 @@ namespace fast_planner
   }
 
   void PlanningVisualization::drawGoal(Eigen::Vector3d goal, double resolution,
-                                       const Eigen::Vector4d &color, int id)
+                                       const Eigen::Vector4d& color, int id)
   {
     vector<Eigen::Vector3d> goal_vec = {goal};
     displaySphereList(goal_vec, resolution, color, GOAL + id % 100);
   }
 
-  void PlanningVisualization::drawGeometricPath(const vector<Eigen::Vector3d> &path, double resolution,
-                                                const Eigen::Vector4d &color, int id)
+  void PlanningVisualization::drawGeometricPath(const vector<Eigen::Vector3d>& path, double resolution,
+                                                const Eigen::Vector4d& color, int id)
   {
     displaySphereList(path, resolution, color, PATH + id % 100);
   }
 
   void PlanningVisualization::drawPolynomialTraj(PolynomialTraj poly_traj, double resolution,
-                                                 const Eigen::Vector4d &color, int id)
+                                                 const Eigen::Vector4d& color, int id)
   {
     vector<Eigen::Vector3d> poly_pts;
     poly_traj.getSamplePoints(poly_pts);
@@ -518,7 +516,7 @@ namespace fast_planner
   }
 
   void PlanningVisualization::drawPrediction(ObjPrediction pred, double resolution,
-                                             const Eigen::Vector4d &color, int id)
+                                             const Eigen::Vector4d& color, int id)
   {
     auto time_now = node_->now();
     double start_time = (time_now - ObjHistory::global_start_time_).seconds();
@@ -540,8 +538,8 @@ namespace fast_planner
     displaySphereList(traj, resolution, color, id % 100, 2);
   }
 
-  void PlanningVisualization::drawVisibConstraint(const Eigen::MatrixXd &ctrl_pts,
-                                                  const vector<Eigen::Vector3d> &block_pts)
+  void PlanningVisualization::drawVisibConstraint(const Eigen::MatrixXd& ctrl_pts,
+                                                  const vector<Eigen::Vector3d>& block_pts)
   {
     int visible_num = ctrl_pts.rows() - block_pts.size();
 
@@ -574,8 +572,8 @@ namespace fast_planner
     displayLineList(pts3, pts4, 0.015, Eigen::Vector4d(0, 1, 0, 1), 3, 3);
   }
 
-  void PlanningVisualization::drawVisibConstraint(const Eigen::MatrixXd &pts,
-                                                  const vector<VisiblePair> &pairs)
+  void PlanningVisualization::drawVisibConstraint(const Eigen::MatrixXd& pts,
+                                                  const vector<VisiblePair>& pairs)
   {
     vector<Eigen::Vector3d> pts1, pts2, pts3, pts4;
     for (auto pr : pairs)
@@ -596,7 +594,7 @@ namespace fast_planner
     displayLineList(pts3, pts4, 0.015, Eigen::Vector4d(0, 1, 0, 1), 3, 3);
   }
 
-  void PlanningVisualization::drawViewConstraint(const ViewConstraint &vc)
+  void PlanningVisualization::drawViewConstraint(const ViewConstraint& vc)
   {
     if (vc.idx_ < 0)
       return;
@@ -630,7 +628,7 @@ namespace fast_planner
     displaySphereList(pts, 0.2, Eigen::Vector4d(0, 1, 0, 1), 1, 3);
   }
 
-  void PlanningVisualization::drawFrontier(const vector<vector<Eigen::Vector3d>> &frontiers)
+  void PlanningVisualization::drawFrontier(const vector<vector<Eigen::Vector3d>>& frontiers)
   {
     for (int i = 0; i < frontiers.size(); ++i)
     {
@@ -648,8 +646,8 @@ namespace fast_planner
     last_frontier_num_ = frontiers.size();
   }
 
-  void PlanningVisualization::drawYawTraj(NonUniformBspline &pos, NonUniformBspline &yaw,
-                                          const double &dt)
+  void PlanningVisualization::drawYawTraj(NonUniformBspline& pos, NonUniformBspline& yaw,
+                                          const double& dt)
   {
     double duration = pos.getTimeSum();
     vector<Eigen::Vector3d> pts1, pts2;
@@ -667,8 +665,8 @@ namespace fast_planner
     displayLineList(pts1, pts2, 0.04, Eigen::Vector4d(1, 0.5, 0, 1), 0, 5);
   }
 
-  void PlanningVisualization::drawYawPath(NonUniformBspline &pos, const vector<double> &yaw,
-                                          const double &dt)
+  void PlanningVisualization::drawYawPath(NonUniformBspline& pos, const vector<double>& yaw,
+                                          const double& dt)
   {
     vector<Eigen::Vector3d> pts1, pts2;
 
@@ -684,7 +682,7 @@ namespace fast_planner
     displayLineList(pts1, pts2, 0.04, Eigen::Vector4d(1, 0, 1, 1), 1, 5);
   }
 
-  Eigen::Vector4d PlanningVisualization::getColor(const double &h, double alpha)
+  Eigen::Vector4d PlanningVisualization::getColor(const double& h, double alpha)
   {
     double h1 = h;
     if (h1 < 0.0 || h1 > 1.0)

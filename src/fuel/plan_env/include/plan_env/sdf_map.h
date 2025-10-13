@@ -106,9 +106,11 @@ namespace fast_planner
     Eigen::Vector3d box_mind_, box_maxd_;
     double default_dist_;
     bool optimistic_, signed_dist_;
+
     // map fusion
-    double p_hit_, p_miss_, p_min_, p_max_, p_occ_;                                           // occupancy probability
-    double prob_hit_log_, prob_miss_log_, clamp_min_log_, clamp_max_log_, min_occupancy_log_; // logit
+    double p_hit_, p_miss_, p_min_, p_max_, p_occ_; // occupancy probabilities
+    // values ending in "log_" are measured in the logit scale (logit is defined in sdf_map.cpp)
+    double prob_hit_log_, prob_miss_log_, clamp_min_log_, clamp_max_log_, min_occupancy_log_;
     double max_ray_length_;
     double local_bound_inflate_;
     int local_map_margin_;
@@ -120,8 +122,11 @@ namespace fast_planner
     // main map data, occupancy of each voxel and Euclidean distance
     std::vector<double> occupancy_buffer_;
     std::vector<char> occupancy_buffer_inflate_;
+    // a temporary buffer used to compute negative SDF distances, which is then merged with distance_buffer_
     std::vector<double> distance_buffer_neg_;
+    // contains the entire SDF; contains negative distances only if signed_dist_ is set
     std::vector<double> distance_buffer_;
+    // temporary buffers used for computing distance_buffer_ and distance_buffer_neg_
     std::vector<double> tmp_buffer1_;
     std::vector<double> tmp_buffer2_;
     // data for updating
@@ -129,6 +134,7 @@ namespace fast_planner
     vector<char> flag_rayend_, flag_visited_;
     char raycast_num_;
     queue<int> cache_voxel_;
+    // NOTE: it seems that local_bound_min_ and local_bound_max_ encompass the entire map and isn't modified anywhere
     Eigen::Vector3i local_bound_min_, local_bound_max_;
     Eigen::Vector3d update_min_, update_max_;
     bool reset_updated_box_;

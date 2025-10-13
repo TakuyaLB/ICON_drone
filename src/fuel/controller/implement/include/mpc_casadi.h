@@ -37,21 +37,13 @@ private:
 
 private:
   // parameters that remain constant after the constructor
-  casadi::DMVector A_;
-  casadi::DMVector B_;
-  casadi::DM Q_;
-  casadi::DM R_;
-  casadi::DM P_;
-  casadi::DM K_;
+  casadi::DMVector A_, B_;
+  casadi::DM Q_, R_, P_, K_;
   int N_;
-  int state_dim_;
-  int ctrl_input_dim_;
-  int state_ctrl_input_dim_;
-  int decision_var_dim_;
+  int state_dim_, ctrl_input_dim_, state_ctrl_input_dim_, decision_var_dim_;
   int num_constraints_;
   int constraint_vec_size_;
-  int SSC_start_idx_;
-  int TSC_idx_;
+  int SSC_start_idx_, TSC_idx_;
   double zero_threshold_;
   double equilib_yaw_interval_;
   double agent_size_;
@@ -62,9 +54,7 @@ private:
   casadi::Dict solver_options_;
 
   // CasADi symbolics
-  casadi::SX predicted_states_;
-  casadi::SX predicted_ctrl_inputs_;
-  casadi::SX constraints_;
+  casadi::SX predicted_states_, predicted_ctrl_inputs_, constraints_;
 
   // non-constant variables
   casadi::SXDict MPC_NLP_;

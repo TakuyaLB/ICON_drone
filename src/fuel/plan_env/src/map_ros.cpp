@@ -1,23 +1,23 @@
-#include <plan_env/sdf_map.h>
 #include <plan_env/map_ros.h>
+#include <plan_env/sdf_map.h>
 
-#include <pcl/point_cloud.h>
-#include <pcl/point_types.h>
-#include <visualization_msgs/msg/marker.hpp>
-#include <sensor_msgs/msg/point_cloud2.hpp>
-#include <rclcpp/rclcpp.hpp>
-#include <cv_bridge/cv_bridge.h>
-#include <opencv2/opencv.hpp>
 #include <chrono>
+#include <cv_bridge/cv_bridge.h>
 #include <fstream>
 #include <message_filters/sync_policies/approximate_time.h>
+#include <opencv2/opencv.hpp>
+#include <pcl/point_cloud.h>
+#include <pcl/point_types.h>
+#include <rclcpp/rclcpp.hpp>
+#include <sensor_msgs/msg/point_cloud2.hpp>
+#include <visualization_msgs/msg/marker.hpp>
 
 namespace fast_planner
 {
   using ApproxSyncPolicyImagePose = message_filters::sync_policies::ApproximateTime<
-      sensor_msgs::msg::Image, nav_msgs::msg::Odometry>;
+    sensor_msgs::msg::Image, nav_msgs::msg::Odometry>;
   using ApproxSyncPolicyCloudPose = message_filters::sync_policies::ApproximateTime<
-      sensor_msgs::msg::PointCloud2, nav_msgs::msg::Odometry>;
+    sensor_msgs::msg::PointCloud2, nav_msgs::msg::Odometry>;
 
   MapROS::MapROS()
   {
@@ -27,7 +27,7 @@ namespace fast_planner
   {
   }
 
-  void MapROS::setMap(SDFMap *map)
+  void MapROS::setMap(SDFMap* map)
   {
     this->map_ = map;
   }
@@ -113,11 +113,11 @@ namespace fast_planner
     // sync_cloud_pose_->registerCallback(std::bind(&MapROS::cloudPoseCallback, this, std::placeholders::_1, std::placeholders::_2));
 
     sync_image_pose_ = std::make_shared<message_filters::Synchronizer<ApproxSyncPolicyImagePose>>(
-        ApproxSyncPolicyImagePose(100), *depth_sub_, *pose_sub_);
+      ApproxSyncPolicyImagePose(100), *depth_sub_, *pose_sub_);
     sync_image_pose_->registerCallback(std::bind(&MapROS::depthPoseCallback, this, std::placeholders::_1, std::placeholders::_2));
 
     sync_cloud_pose_ = std::make_shared<message_filters::Synchronizer<ApproxSyncPolicyCloudPose>>(
-        ApproxSyncPolicyCloudPose(100), *cloud_sub_, *pose_sub_);
+      ApproxSyncPolicyCloudPose(100), *cloud_sub_, *pose_sub_);
     sync_cloud_pose_->registerCallback(std::bind(&MapROS::cloudPoseCallback, this, std::placeholders::_1, std::placeholders::_2));
     map_start_time_ = node_->now();
 
@@ -158,8 +158,8 @@ namespace fast_planner
                   max_esdf_time_);
   }
 
-  void MapROS::depthPoseCallback(const sensor_msgs::msg::Image::ConstSharedPtr &img,
-                                 const nav_msgs::msg::Odometry::ConstSharedPtr &pose)
+  void MapROS::depthPoseCallback(const sensor_msgs::msg::Image::ConstSharedPtr& img,
+                                 const nav_msgs::msg::Odometry::ConstSharedPtr& pose)
   {
     camera_pos_(0) = pose->pose.pose.position.x;
     camera_pos_(1) = pose->pose.pose.position.y;
@@ -198,8 +198,8 @@ namespace fast_planner
                   max_fuse_time_);
   }
 
-  void MapROS::cloudPoseCallback(const sensor_msgs::msg::PointCloud2::ConstSharedPtr &msg,
-                                 const nav_msgs::msg::Odometry::ConstSharedPtr &pose)
+  void MapROS::cloudPoseCallback(const sensor_msgs::msg::PointCloud2::ConstSharedPtr& msg,
+                                 const nav_msgs::msg::Odometry::ConstSharedPtr& pose)
   {
     std::cerr << "in cloudPoseCallback" << std::endl;
     camera_pos_(0) = pose->pose.pose.position.x;
@@ -225,7 +225,7 @@ namespace fast_planner
   {
     proj_points_cnt = 0;
 
-    uint16_t *row_ptr;
+    uint16_t* row_ptr;
     int cols = depth_image_->cols;
     int rows = depth_image_->rows;
     double depth;
@@ -255,7 +255,7 @@ namespace fast_planner
         pt_cur(1) = -(u - cx_) * depth / fx_;
         pt_cur(2) = -(v - cy_) * depth / fy_;
         pt_world = camera_r * pt_cur + camera_pos_;
-        auto &pt = point_cloud_.points[proj_points_cnt++];
+        auto& pt = point_cloud_.points[proj_points_cnt++];
         pt.x = pt_world[0];
         pt.y = pt_world[1];
         pt.z = pt_world[2];
@@ -272,8 +272,9 @@ namespace fast_planner
     for (int x = map_->mp_->box_min_(0); x < map_->mp_->box_max_(0); ++x)
       for (int y = map_->mp_->box_min_(1); y < map_->mp_->box_max_(1); ++y)
         for (int z = map_->mp_->box_min_(2); z < map_->mp_->box_max_(2); ++z)
-        {
+          // !!! to visualize occupancy_buffer_ value
           if (map_->md_->occupancy_buffer_[map_->toAddress(x, y, z)] > map_->mp_->min_occupancy_log_)
+          // if (map_->md_->distance_buffer_[map_->toAddress(x, y, z)] == 0.30)
           {
             Eigen::Vector3d pos;
             map_->indexToPos(Eigen::Vector3i(x, y, z), pos);
@@ -286,7 +287,6 @@ namespace fast_planner
             pt.z = pos(2);
             cloud1.push_back(pt);
           }
-        }
     cloud1.width = cloud1.points.size();
     cloud1.height = 1;
     cloud1.is_dense = true;

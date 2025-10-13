@@ -357,6 +357,8 @@ namespace fast_planner
       if (!dynamic_)
       {
         edt_environment_->evaluateEDTWithGrad(q[i], -1.0, dist, dist_grad);
+        // !!! for debug map
+        // RCLCPP_INFO(nh_->get_logger(), "pt %d, dist: %f, dist_grad: (%.2f, %.2f, %.2f)", i, dist, dist_grad.x(), dist_grad.y(), dist_grad.z());
         if (dist_grad.norm() > 1e-4)
           dist_grad.normalize();
       }

@@ -1,16 +1,16 @@
 #include <active_perception/heading_planner.h>
-#include <plan_env/sdf_map.h>
 #include <plan_env/raycast.h>
+#include <plan_env/sdf_map.h>
 
 #include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
 
-#include <iostream>
 #include <future>
+#include <iostream>
 
-#include <pcl_conversions/pcl_conversions.h>
-#include <pcl/filters/voxel_grid.h>
 #include <pcl/filters/extract_indices.h>
+#include <pcl/filters/voxel_grid.h>
+#include <pcl_conversions/pcl_conversions.h>
 
 #include "rclcpp/logging.hpp"
 
@@ -27,26 +27,26 @@ namespace fast_planner
   }
 
   // template <typename VERTEX>
-  void Graph::addVertex(const YawVertex::Ptr &vertex)
+  void Graph::addVertex(const YawVertex::Ptr& vertex)
   {
     vertice_.push_back(vertex);
   }
 
   // template <typename VERTEX>
-  void Graph::addEdge(const int &from, const int &to)
+  void Graph::addEdge(const int& from, const int& to)
   {
     vertice_[from]->neighbors_.push_back(vertice_[to]);
   }
 
   // template <typename VERTEX>
-  void Graph::setParams(const double &w, const double &my, const double &dt)
+  void Graph::setParams(const double& w, const double& my, const double& dt)
   {
     w_ = w;
     max_yaw_rate_ = my;
     dt_ = dt;
   }
 
-  double Graph::penal(const double &diff)
+  double Graph::penal(const double& diff)
   {
     double yr = diff / dt_;
     if (yr <= max_yaw_rate_)
@@ -60,7 +60,7 @@ namespace fast_planner
   }
 
   // template <typename VERTEX>
-  void Graph::dijkstraSearch(const int &start, const int &goal, vector<YawVertex::Ptr> &path)
+  void Graph::dijkstraSearch(const int& start, const int& goal, vector<YawVertex::Ptr>& path)
   {
     YawVertex::Ptr start_v = vertice_[start];
     YawVertex::Ptr end_v = vertice_[goal];
@@ -121,7 +121,7 @@ namespace fast_planner
     // RCLCPP_FATAL(nh_->get_logger(), "Exiting due to failure.");
   }
 
-  HeadingPlanner::HeadingPlanner(const std::shared_ptr<rclcpp::Node> &nh)
+  HeadingPlanner::HeadingPlanner(const std::shared_ptr<rclcpp::Node>& nh)
   {
     nh_ = nh;
 
@@ -197,14 +197,14 @@ namespace fast_planner
   {
   }
 
-  void HeadingPlanner::setMap(const shared_ptr<SDFMap> &map)
+  void HeadingPlanner::setMap(const shared_ptr<SDFMap>& map)
   {
     sdf_map_ = map;
   }
 
-  void HeadingPlanner::searchPathOfYaw(const vector<Eigen::Vector3d> &pts, const vector<double> &yaws,
-                                       const double &dt, const Eigen::MatrixXd &ctrl_pts,
-                                       vector<double> &path)
+  void HeadingPlanner::searchPathOfYaw(const vector<Eigen::Vector3d>& pts, const vector<double>& yaws,
+                                       const double& dt, const Eigen::MatrixXd& ctrl_pts,
+                                       vector<double>& path)
   {
     Graph yaw_graph;
     yaw_graph.setParams(w_, max_yaw_rate_, dt);
@@ -278,8 +278,8 @@ namespace fast_planner
     // std::cout << "" << std::endl;
   }
 
-  double HeadingPlanner::calcInformationGain(const Eigen::Vector3d &pt, const double &yaw,
-                                             const Eigen::MatrixXd &ctrl_pts, const int &task_id)
+  double HeadingPlanner::calcInformationGain(const Eigen::Vector3d& pt, const double& yaw,
+                                             const Eigen::MatrixXd& ctrl_pts, const int& task_id)
   {
     // compute camera transform
     auto t1 = nh_->now();
@@ -295,7 +295,7 @@ namespace fast_planner
 
     // rotate camera seperating plane normals
     vector<Eigen::Vector3d> normals = {n_top_, n_bottom_, n_left_, n_right_};
-    for (auto &n : normals)
+    for (auto& n : normals)
       n = R_wc * n;
     Eigen::Vector3i lbi, ubi;
     calcFovAABB(R_wc, t_wc, lbi, ubi);
@@ -384,7 +384,7 @@ namespace fast_planner
     return gain;
   }
 
-  double HeadingPlanner::calcInfoGain(const Eigen::Vector3d &pt, const double &yaw, const int &task_id)
+  double HeadingPlanner::calcInfoGain(const Eigen::Vector3d& pt, const double& yaw, const int& task_id)
   {
     // compute camera transform
     auto t1 = nh_->now();
@@ -400,7 +400,7 @@ namespace fast_planner
 
     // rotate camera seperating plane normals
     vector<Eigen::Vector3d> normals = {n_top_, n_bottom_, n_left_, n_right_};
-    for (auto &n : normals)
+    for (auto& n : normals)
       n = R_wc * n;
     Eigen::Vector3i lbi, ubi;
     calcFovAABB(R_wc, t_wc, lbi, ubi);
@@ -463,7 +463,7 @@ namespace fast_planner
     return gain;
   }
 
-  void HeadingPlanner::initCastFlag(const Eigen::Vector3d &pos)
+  void HeadingPlanner::initCastFlag(const Eigen::Vector3d& pos)
   {
     Eigen::Vector3d vec(far_, far_, rightbottom_[1]);
     Eigen::Vector3i lbi, ubi;
@@ -472,8 +472,8 @@ namespace fast_planner
     cast_flags_.reset(lbi, ubi);
   }
 
-  void HeadingPlanner::calcFovAABB(const Eigen::Matrix3d &R_wc, const Eigen::Vector3d &t_wc,
-                                   Eigen::Vector3i &lb, Eigen::Vector3i &ub)
+  void HeadingPlanner::calcFovAABB(const Eigen::Matrix3d& R_wc, const Eigen::Vector3d& t_wc,
+                                   Eigen::Vector3i& lb, Eigen::Vector3i& ub)
   {
     // axis-aligned bounding box(AABB) of camera FoV
     vector<Eigen::Vector3d> vertice(5);
@@ -492,7 +492,7 @@ namespace fast_planner
     sdf_map_->posToIndex(ubd, ub);
   }
 
-  void HeadingPlanner::visualizeBox(const Eigen::Vector3d &lb, const Eigen::Vector3d &ub)
+  void HeadingPlanner::visualizeBox(const Eigen::Vector3d& lb, const Eigen::Vector3d& ub)
   {
     visualization_msgs::msg::Marker mk;
     mk.header.frame_id = "world";
@@ -525,8 +525,8 @@ namespace fast_planner
     box_pub_->publish(mk);
   }
 
-  void HeadingPlanner::distToPathAndCurPos(const Eigen::Vector3d &check_pt,
-                                           const Eigen::MatrixXd &ctrl_pts, pair<double, double> &dists,
+  void HeadingPlanner::distToPathAndCurPos(const Eigen::Vector3d& check_pt,
+                                           const Eigen::MatrixXd& ctrl_pts, pair<double, double>& dists,
                                            bool debug)
   {
     double min_squ = numeric_limits<double>::max();
@@ -554,8 +554,8 @@ namespace fast_planner
     }
   }
 
-  bool HeadingPlanner::insideFoV(const Eigen::Vector3d &pw, const Eigen::Vector3d &pc,
-                                 const vector<Eigen::Vector3d> &normals)
+  bool HeadingPlanner::insideFoV(const Eigen::Vector3d& pw, const Eigen::Vector3d& pc,
+                                 const vector<Eigen::Vector3d>& normals)
   {
     Eigen::Vector3d dir = pw - pc;
     if (dir.norm() > far_)
@@ -572,14 +572,14 @@ namespace fast_planner
     return true;
   }
 
-  void HeadingPlanner::setFrontier(const vector<vector<Eigen::Vector3d>> &frontier)
+  void HeadingPlanner::setFrontier(const vector<vector<Eigen::Vector3d>>& frontier)
   {
     pcl::PointCloud<pcl::PointXYZ>::Ptr raw_input(new pcl::PointCloud<pcl::PointXYZ>);
     frontier_.reset(new pcl::PointCloud<pcl::PointXYZ>);
 
-    for (const auto &ft : frontier)
+    for (const auto& ft : frontier)
     {
-      for (const auto &p : ft)
+      for (const auto& p : ft)
         raw_input->push_back(pcl::PointXYZ(p[0], p[1], p[2]));
     }
 
@@ -601,8 +601,8 @@ namespace fast_planner
     ft_kdtree_.setInputCloud(frontier_);
   }
 
-  void HeadingPlanner::calcVisibFrontier(const Eigen::Vector3d &pt, const double &yaw,
-                                         unordered_map<int, int> &visib_idx)
+  void HeadingPlanner::calcVisibFrontier(const Eigen::Vector3d& pt, const double& yaw,
+                                         unordered_map<int, int>& visib_idx)
   {
     auto t1 = nh_->now();
 
@@ -627,7 +627,7 @@ namespace fast_planner
     // find points lying inside the sensor FoV
     // pcl::PointCloud<pcl::PointXYZ> visib_pts;
 
-    for (auto &idx : point_idx)
+    for (auto& idx : point_idx)
     {
       auto pt = frontier_->points[idx];
 
@@ -653,7 +653,7 @@ namespace fast_planner
     // std::endl; //std::cout << "visib size: " << visib_pts.points.size() << std::endl;
   }
 
-  void HeadingPlanner::showVisibFrontier(const vector<YawVertex::Ptr> &path)
+  void HeadingPlanner::showVisibFrontier(const vector<YawVertex::Ptr>& path)
   {
     // for (auto v : path) {
     //   //std::cout << v->yaw_ << std::endl;
@@ -688,8 +688,8 @@ namespace fast_planner
     frontier_pub_->publish(msg);
   }
 
-  void HeadingPlanner::axisAlignedBoundingBox(const vector<Eigen::Vector3d> &points, Eigen::Vector3d &lb,
-                                              Eigen::Vector3d &ub)
+  void HeadingPlanner::axisAlignedBoundingBox(const vector<Eigen::Vector3d>& points, Eigen::Vector3d& lb,
+                                              Eigen::Vector3d& ub)
   {
     lb = points.front();
     ub = points.front();
@@ -700,7 +700,7 @@ namespace fast_planner
     }
   }
 
-  void HeadingPlanner::setTransform(const Eigen::Matrix3d &R_wb, const Eigen::Vector3d &t_wb)
+  void HeadingPlanner::setTransform(const Eigen::Matrix3d& R_wb, const Eigen::Vector3d& t_wb)
   {
     // R_cw_ = R_wc.transpose();
     // t_cw_ = -R_cw_ * t_wc;
@@ -713,7 +713,7 @@ namespace fast_planner
     // T_cw_ = T_cb_ * T_bw;
   }
 
-  bool HeadingPlanner::insideFoV(const Eigen::Vector4d &pw)
+  bool HeadingPlanner::insideFoV(const Eigen::Vector4d& pw)
   {
     // transform to camera frame
     // Eigen::Vector4d pc = T_cw_ * pw;

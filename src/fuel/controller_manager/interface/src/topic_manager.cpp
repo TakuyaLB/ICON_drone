@@ -17,7 +17,12 @@ namespace ctrl_manager
       std::bind(&TopicManager::gazeboOdomCallback, this, std::placeholders::_1));
 
     thrust_omega_pub_ = node_->create_publisher<quadrotor_msgs::msg::ThrustAndOmega>(
-      "/thrust_omega", rclcpp::QoS(10).reliable());
+      "/ctrl_cmd/thrust_omega", rclcpp::QoS(10).reliable());
+
+    traj_pub_.push_back(node_->create_publisher<visualization_msgs::msg::Marker>("/ctrl_cmd/agent", 10));
+    traj_pub_.push_back(node_->create_publisher<visualization_msgs::msg::Marker>("/ctrl_cmd/travel_traj", 10));
+    traj_pub_.push_back(node_->create_publisher<visualization_msgs::msg::Marker>("/ctrl_cmd/planned_path", 10));
+    traj_pub_.push_back(node_->create_publisher<visualization_msgs::msg::Marker>("/ctrl_cmd/next_pos_and_yaw", 10));
 
     // waypoint_pub_ = node_->create_publisher<quadrotor_msgs::msg::NextPosAndYaw>(
     //   "/waypoint_from_controller_manager", rclcpp::QoS(10).reliable());
@@ -113,6 +118,39 @@ namespace ctrl_manager
       Eigen::Vector3d{yaw_pitch_roll(2), yaw_pitch_roll(1), yaw_pitch_roll(0)};
     odom_vec.tail<3>() = roll_pitch_yaw;
     return odom_vec;
+  }
+
+  void TopicManager::displayTrajWithColor(std::vector<Eigen::Vector3d> path, double resolution, Eigen::Vector4d color,
+                                          int id, int pub_type)
+  {
+    visualization_msgs::msg::Marker mk;
+    mk.header.frame_id = "world";
+    mk.header.stamp = rclcpp::Clock(RCL_ROS_TIME).now();
+    mk.type = visualization_msgs::msg::Marker::SPHERE_LIST;
+    mk.action = visualization_msgs::msg::Marker::DELETE;
+    mk.id = id;
+    mk.action = visualization_msgs::msg::Marker::ADD;
+    mk.pose.orientation.x = 0.0;
+    mk.pose.orientation.y = 0.0;
+    mk.pose.orientation.z = 0.0;
+    mk.pose.orientation.w = 1.0;
+    mk.color.r = color(0);
+    mk.color.g = color(1);
+    mk.color.b = color(2);
+    mk.color.a = color(3);
+    mk.scale.x = resolution;
+    mk.scale.y = resolution;
+    mk.scale.z = resolution;
+    geometry_msgs::msg::Point pt;
+    for (int i = 0; i < int(path.size()); i++)
+    {
+      pt.x = path[i](0);
+      pt.y = path[i](1);
+      pt.z = path[i](2);
+      mk.points.push_back(pt);
+    }
+    traj_pub_[pub_type]->publish(mk);
+    rclcpp::sleep_for(std::chrono::milliseconds(1));
   }
 
 } // namespace ctrl_manager
