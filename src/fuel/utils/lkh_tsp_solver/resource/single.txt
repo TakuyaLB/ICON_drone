@@ -1,17 +1,14 @@
-NAME : single.2734.tour
-COMMENT : Length = 2734
-COMMENT : Found by LKH [Keld Helsgaun] Mon Oct 13 18:39:55 2025
+NAME : single.2403.tour
+COMMENT : Length = 2403
+COMMENT : Found by LKH [Keld Helsgaun] Mon Oct 13 19:59:21 2025
 TYPE : TOUR
-DIMENSION : 9
+DIMENSION : 6
 TOUR_SECTION
 1
-2
+3
+6
 4
 5
-6
-3
-8
-9
-7
+2
 -1
 EOF

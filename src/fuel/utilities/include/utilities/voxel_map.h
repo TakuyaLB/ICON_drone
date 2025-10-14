@@ -40,9 +40,9 @@ public:
 
   enum OCCUPANCY
   {
-    UNKNOWN,
-    FREE,
-    OCCUPIED
+    UNKNOWN = 0,
+    FREE = 1,
+    OCCUPIED = 2
   };
 
   bool isInMap(const Eigen::Vector3d& pos);

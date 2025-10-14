@@ -26,9 +26,7 @@ bool PotentialField::calcNavField(const Eigen::Vector3d& start_pt, const Eigen::
   {
     Eigen::Vector3d attrction_field = calcAtt(cur_pt, end_pt);
     Eigen::Vector3d repulse_field_conservative = calcRepConservative(cur_pt);
-    // repulse_field_conservative = Eigen::Vector3d::Zero(); // Disable conservative field for testing !!!
     Eigen::Vector3d repulse_field_non_conservative = calcRepNonConservative(cur_pt);
-    // repulse_field_non_conservative = Eigen::Vector3d::Zero(); // Disable non-conservative field for testing !!!
     Eigen::Vector3d new_pt = cur_pt + pf_step_size_ * (attrction_field + repulse_field_conservative + repulse_field_non_conservative);
 
     // if (map_->getInflateOccupancy(new_pt) == 1)

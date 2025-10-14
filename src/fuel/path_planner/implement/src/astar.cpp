@@ -5,8 +5,9 @@ using namespace std;
 using namespace Eigen;
 
 Astar::Astar(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> map, const rclcpp::Logger& logger)
+: logger_(logger)
 {
-  RCLCPP_INFO(logger, "A* initialized");
+  RCLCPP_INFO(logger_, "A* initialized");
   map_ = map;
   resolution_ = params.path_planner_params.astar_resolution;
   lambda_heu_ = params.path_planner_params.astar_lambda_heu;
@@ -18,8 +19,8 @@ Astar::Astar(const utilities::AllParams& params, const std::shared_ptr<VoxelMap>
   /* ---------- map params ---------- */
   this->inv_resolution_ = 1.0 / resolution_;
   map_->getRegion(origin_, map_size_3d_);
-  // cout << "origin_: " << origin_.transpose() << endl;
-  // cout << "map size: " << map_size_3d_.transpose() << endl;
+  RCLCPP_INFO(logger_, "Astar map origin: %f, %f, %f", origin_(0), origin_(1), origin_(2));
+  RCLCPP_INFO(logger_, "Astar map size: %f, %f, %f", map_size_3d_(0), map_size_3d_(1), map_size_3d_(2));
 
   path_node_pool_.resize(allocate_num_);
   for (int i = 0; i < allocate_num_; i++)
@@ -71,14 +72,15 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
     if (reach_end)
     {
       backtrack(cur_node, end_pt);
+      RCLCPP_INFO(logger_, "Astar success, path size: %d", static_cast<int>(path_nodes_.size()));
       return REACH_END;
     }
 
     // Early termination if time up
     if ((rclcpp::Clock(RCL_ROS_TIME).now() - t1).seconds() > max_search_time_)
     {
-      // std::cout << "early";
       early_terminate_cost_ = cur_node->g_score + getDiagHeu(cur_node->position, end_pt);
+      RCLCPP_INFO(logger_, "Astar failed, time up");
       return NO_PATH;
     }
 
@@ -138,7 +140,7 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
             use_node_num_ += 1;
             if (use_node_num_ == allocate_num_)
             {
-              cout << "run out of node pool." << endl;
+              RCLCPP_INFO(logger_, "Astar failed, run out of node pool");
               return NO_PATH;
             }
             neighbor->index = nbr_idx;
@@ -161,6 +163,7 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
   // cout << "open set empty, no path!" << endl;
   // cout << "use node num: " << use_node_num_ << endl;
   // cout << "iter num: " << iter_num_ << endl;
+  RCLCPP_INFO(logger_, "Astar failed, no path found");
   return NO_PATH;
 }
 

@@ -43,7 +43,7 @@ bool PathPlanner::getPotentialFieldPath(const Eigen::Vector3d start_pt,
 
 bool PathPlanner::getAstarPath(const Eigen::Vector3d start_pt, const Eigen::Vector3d end_pt, std::vector<Eigen::Vector3d>& path)
 {
-  path.clear();
+  astar_ptr_->reset();
   if (astar_ptr_->search(start_pt, end_pt))
   {
     path = astar_ptr_->getPath();

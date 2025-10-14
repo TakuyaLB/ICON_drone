@@ -177,7 +177,7 @@ namespace fast_planner
       double dt = (node->now() - fd_->newest_traj_.start_time).seconds();
       if (dt > 0)
       {
-        cout << "before B-spline trajectory published!!!" << endl;
+        cout << "before B-spline trajectory published" << endl;
         cout << "DEBUG: B-spline trajectory data:" << endl;
         cout << "  order: " << fd_->newest_traj_.order << endl;
         cout << "  pos_pts size: " << fd_->newest_traj_.pos_pts.size() << endl;
@@ -203,7 +203,6 @@ namespace fast_planner
         }
 
         bspline_pub_->publish(fd_->newest_traj_);
-        cout << "B-spline trajectory published!!!" << endl;
         fd_->static_state_ = false;
         transitState(EXEC_TRAJ, "FSM");
         std::thread vis_thread(&FastExplorationFSM::visualize, this);
@@ -214,7 +213,6 @@ namespace fast_planner
 
     case EXEC_TRAJ:
     {
-      // cout << "IN EXEC_TRAJ!!!" << endl; // this was printing too much stuff
       LocalTrajData* info = &planner_manager_->local_data_;
       double t_cur = (node->now() - info->start_time_).seconds();
 
@@ -246,7 +244,6 @@ namespace fast_planner
 
   int FastExplorationFSM::callExplorationPlanner()
   {
-    cout << "IN callExplorationPlanner!!!" << endl;
     rclcpp::Time time_r = node->now() + rclcpp::Duration::from_seconds(fp_->replan_time_);
 
     int res = expl_manager_->planExploreMotion(fd_->start_pt_, fd_->start_vel_, fd_->start_acc_,
@@ -303,7 +300,6 @@ namespace fast_planner
       bspline.yaw_dt = info->yaw_traj_.getKnotSpan();
       fd_->newest_traj_ = bspline;
     }
-    cout << "END callExplorationPlanner!!!" << endl;
     return res;
   }
 

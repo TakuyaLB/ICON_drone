@@ -102,7 +102,7 @@ namespace ctrl_manager
 
       const auto timer_1 = std::chrono::steady_clock::now();
 
-      // compute local path
+      // compute local path (choose getAstarPath or getPotentialFieldPath)
       if (new_target_received_)
       {
         local_planner_flag_ = path_planner_ptr_->getPotentialFieldPath(current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_);

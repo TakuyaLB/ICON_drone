@@ -163,6 +163,16 @@ namespace ctrl_manager
     cache_valid_ = true;
     ++map_version_;
 
+    // !!! Serena temporary workaround for map data issue
+    // std::vector<double> occupancy_buffer_temp(occupancy_buffer.size(), 0);
+    // std::vector<int8_t> occupancy_buffer_inflate_temp(occupancy_buffer_inflate.size(), 0);
+    // std::vector<double> distance_buffer_temp(distance_buffer.size(), 0.15);
+    // std::vector<double> distance_buffer_neg_temp(distance_buffer_neg.size(), 0);
+    // voxel_map_ptr->setMapData(occupancy_buffer_temp,
+    //                           occupancy_buffer_inflate_temp,
+    //                           distance_buffer_temp,
+    //                           distance_buffer_neg_temp);
+
     voxel_map_ptr->setMapData(occupancy_buffer,
                               occupancy_buffer_inflate,
                               distance_buffer,

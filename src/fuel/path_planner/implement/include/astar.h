@@ -44,8 +44,8 @@ class Astar
 public:
   enum
   {
-    REACH_END = 1,
-    NO_PATH = 2
+    NO_PATH = 0,
+    REACH_END = 1
   };
 
   Astar(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> map, const rclcpp::Logger& logger);
@@ -85,4 +85,5 @@ private:
   double resolution_, inv_resolution_;
   Eigen::Vector3d map_size_3d_, origin_;
   std::shared_ptr<VoxelMap> map_;
+  rclcpp::Logger logger_;
 };
