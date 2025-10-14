@@ -15,16 +15,19 @@ public:
             const std::shared_ptr<VoxelMap> voxel_map_ptr,
             const std::shared_ptr<DynamicSafetyMargin> DSM_ptr,
             const rclcpp::Logger& logger);
-  Eigen::VectorXd getMPCCommand(const Eigen::VectorXd& current_state,
-                                const Eigen::VectorXd& ref_state);
+  std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector3d>, bool>
+  getMPCCommand(const Eigen::VectorXd& current_state,
+                const Eigen::VectorXd& ref_state);
 
 private:
   casadi::DM eigenToCasadi(const Eigen::MatrixXd& eigen_matrix);
-  Eigen::VectorXd casadiToEigen(casadi::DM& casadi_vector);
+  Eigen::VectorXd casadiToEigen(const casadi::DM& casadi_vector);
   void initSys(const utilities::AllParams& params);
   void initConstr(const casadi::SX& current_state, const casadi::SX& ref_state);
   void initSolverArgs(const utilities::AllParams& params);
-  void initNLPAndSolverOptions(const casadi::SX& current_state, const casadi::SX& ref_state);
+  void initNLPAndSolverOptions(const casadi::SX& current_state,
+                               const casadi::SX& ref_state,
+                               double MPC_max_time);
   casadi::SX getDecisionVar();
   casadi::SX getCost(const casadi::SX& ref_state);
   void setObstacleAvoidanceConstr();

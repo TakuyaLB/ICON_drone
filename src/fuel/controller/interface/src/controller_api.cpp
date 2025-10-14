@@ -15,8 +15,9 @@ Controller::Controller(const utilities::AllParams& params,
   // PID_ptr_ = std::make_shared<PID>(1.0, 0.1); // TODO tune the PD gains
 }
 
-Eigen::VectorXd Controller::getMPCCommand(const Eigen::VectorXd& current_state,
-                                          const Eigen::VectorXd& ref_state)
+std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector3d>, bool>
+Controller::getMPCCommand(const Eigen::VectorXd& current_state,
+                          const Eigen::VectorXd& ref_state)
 {
   // normalize yaw to [-pi, pi]
   Eigen::VectorXd ref_state_normalized = ref_state;

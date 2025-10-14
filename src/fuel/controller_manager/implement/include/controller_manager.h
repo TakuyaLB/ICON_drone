@@ -52,23 +52,26 @@ namespace ctrl_manager
     // current status and state
     std::atomic<bool> running_flag_{false};
     std::atomic<ctrl_manager::Status> current_status_{ctrl_manager::IDLE};
-    Eigen::Vector4d next_pos_and_yaw_;         // (pos, yaw)
-    Eigen::VectorXd current_state_;            // (pos, pos_dot, roll, pitch, yaw)
-    Eigen::VectorXd ref_state_;                // the equalibrium state at the reference
-    double s_;                                 // how far ref_state_ is along the path
-    double prior_s_ = 0.0;                     // s at the previous iteration
-    Eigen::Vector4d ctrl_cmd_;                 // output of the controller
-    size_t current_index_ = 0;                 // current index into square_path_
-    size_t last_used_map_version_ = 0;         // versioning for freshness checks
-    std::vector<Eigen::Vector3d> global_path_; // vector of positions
+    Eigen::Vector4d next_pos_and_yaw_;             // (pos, yaw)
+    Eigen::VectorXd current_state_;                // (pos, pos_dot, roll, pitch, yaw)
+    Eigen::VectorXd ref_state_;                    // the equalibrium state at the reference
+    double s_;                                     // how far ref_state_ is along the path
+    double prior_s_ = 0.0;                         // s at the previous iteration
+    Eigen::Vector4d ctrl_cmd_;                     // output of the controller for the first optimal control input
+    std::vector<Eigen::Vector3d> predicted_poses_; // output of the controller for the predicted states
+    size_t current_index_ = 0;                     // current index into square_path_
+    size_t last_used_map_version_ = 0;             // versioning for freshness checks
+    std::vector<Eigen::Vector3d> global_path_;     // vector of positions
     std::vector<Eigen::Vector3d> local_path_;
     std::vector<Eigen::VectorXd> path9d_;           // local path in 9D (pos, pos_dot, attitude)
     std::vector<Eigen::Vector3d> prior_local_path_; // local path from previous planning cycle
     std::vector<Eigen::Vector3d> travelled_traj_;   // the traj that has been executed
+    bool map_flag_ = false;
     bool gazebo_ready_flag_ = false;
     bool exploration_triggered_ = false;
     bool new_target_received_ = false;
     bool local_planner_flag_ = false;
+    bool MPC_flag_ = false; // whether the last MPC optimization was successful
 
     // constant parameters
     double ctrl_freq_;

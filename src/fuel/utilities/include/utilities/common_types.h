@@ -82,6 +82,10 @@ namespace utilities
     double pot_field_static_safety_margin;
     double pot_field_circulation_gain;
     size_t pot_field_max_iter;
+    double astar_resolution;
+    double astar_lambda_heu;
+    double astar_max_search_time;
+    int astar_allocate_num;
   };
 
   struct TunningParams
@@ -91,6 +95,7 @@ namespace utilities
     double map_update_freq;          // map update frequency
     double target_reached_tolerance; // if within the tolerance, the target is considered reached
     bool use_FUEL_flag;              // the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
+    double MPC_max_time;             // the max time allowed for the MPC to optimize (excluding time for construction)
   };
 
   struct AllParams

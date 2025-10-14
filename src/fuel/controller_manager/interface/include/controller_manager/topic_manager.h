@@ -25,7 +25,9 @@ namespace ctrl_manager
     PUB_AGENT = 0,
     PUB_TRAVELLED_TRAJ = 1,
     PUB_PLANNED_PATH = 2,
-    PUB_NEXT_POS_AND_YAW = 3
+    PUB_NEXT_POS_AND_YAW = 3,
+    PUB_PREDICTED_POSES = 4,
+    PUB_AUXI_REF = 5,
   };
 
   class TopicManager

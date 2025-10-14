@@ -1,5 +1,5 @@
 add_library(path_planner_algorithms SHARED
-  src/astar2.cpp
+  src/astar.cpp
   src/kinodynamic_astar.cpp
   src/potential_field.cpp
   src/topo_prm.cpp

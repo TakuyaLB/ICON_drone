@@ -100,11 +100,19 @@ namespace ctrl_manager
         break;
       }
 
+      const auto timer_1 = std::chrono::steady_clock::now();
+
       // compute local path
       if (new_target_received_)
       {
         local_planner_flag_ = path_planner_ptr_->getPotentialFieldPath(current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_);
-        // local_planner_flag_ = path_planner_ptr_->getRRTPath(current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_);
+      }
+
+      const auto timer_2 = std::chrono::steady_clock::now();
+
+      if (timer_2 - timer_1 > std::chrono::milliseconds(20))
+      {
+        RCLCPP_WARN_NODE("[FSM] path planner took too long, %.1fms", std::chrono::duration<double, std::milli>(timer_2 - timer_1).count());
       }
 
       // if local planning fails, use prior local path
@@ -127,11 +135,30 @@ namespace ctrl_manager
       // TODO currently use the current state, later change to the last predicted state from MPC
       std::tie(s_, ref_state_) = governor_ptr_->getGovernorRef(path9d_, current_state_, prior_s_);
 
+      const auto timer_3 = std::chrono::steady_clock::now();
+      if (timer_3 - timer_2 > std::chrono::milliseconds(20))
+      {
+        RCLCPP_WARN_NODE("[FSM] governor took too long, %.1fms", std::chrono::duration<double, std::milli>(timer_3 - timer_2).count());
+      }
       // MPC to get control command
-      ctrl_cmd_ = controller_ptr_->getMPCCommand(current_state_, ref_state_);
+      std::tie(ctrl_cmd_, predicted_poses_, MPC_flag_) = controller_ptr_->getMPCCommand(current_state_, ref_state_);
+      if (!MPC_flag_)
+      {
+        RCLCPP_WARN_NODE("[FSM] MPC failed, switch to safety hovering by LQR");
+        Eigen::VectorXd ref_state_hover = current_state_;
+        ref_state_hover.tail<6>() = Eigen::VectorXd::Zero(6); // zero velocity
+        ctrl_cmd_ = controller_ptr_->getLQRCommand(current_state_, ref_state_hover);
+      }
       topic_manager_ptr_->publishThrustAndOmega(ctrl_cmd_);
 
+      const auto timer_4 = std::chrono::steady_clock::now();
+      if (timer_4 - timer_3 > std::chrono::milliseconds(30))
+      {
+        RCLCPP_WARN_NODE("[FSM] MPC took too long, %.1fms", std::chrono::duration<double, std::milli>(timer_4 - timer_3).count());
+      }
+
       plotTraj();
+
       checkLoopTiming(loop_start, ctrl_freq_);
       rate.sleep();
     }
@@ -264,17 +291,28 @@ namespace ctrl_manager
   {
     std::vector<Eigen::Vector3d> agent_vec;
     agent_vec.push_back(current_state_.head<3>());
-    travelled_traj_.push_back(current_state_.head<3>());
-    std::vector<Eigen::Vector3d> next_pos_and_yaw_vec;
-    next_pos_and_yaw_vec.push_back(next_pos_and_yaw_.head<3>());
     topic_manager_ptr_->displayTrajWithColor(agent_vec, 0.20, Eigen::Vector4d(1, 0, 1, 1), 4,
                                              static_cast<int>(ctrl_manager::PUBTYPE::PUB_AGENT));
+
     topic_manager_ptr_->displayTrajWithColor(local_path_, 0.05, Eigen::Vector4d(1, 0, 0, 1), 4,
                                              static_cast<int>(ctrl_manager::PUBTYPE::PUB_TRAVELLED_TRAJ));
+
+    travelled_traj_.push_back(current_state_.head<3>());
     topic_manager_ptr_->displayTrajWithColor(travelled_traj_, 0.05, Eigen::Vector4d(0, 0, 1, 1), 4,
                                              static_cast<int>(ctrl_manager::PUBTYPE::PUB_PLANNED_PATH));
+
+    std::vector<Eigen::Vector3d> next_pos_and_yaw_vec;
+    next_pos_and_yaw_vec.push_back(next_pos_and_yaw_.head<3>());
     topic_manager_ptr_->displayTrajWithColor(next_pos_and_yaw_vec, 0.20, Eigen::Vector4d(0, 1, 0, 1), 4,
                                              static_cast<int>(ctrl_manager::PUBTYPE::PUB_NEXT_POS_AND_YAW));
+
+    topic_manager_ptr_->displayTrajWithColor(predicted_poses_, 0.05, Eigen::Vector4d(1, 1, 0, 1), 4,
+                                             static_cast<int>(ctrl_manager::PUBTYPE::PUB_PREDICTED_POSES));
+
+    std::vector<Eigen::Vector3d> auxi_ref_vec;
+    auxi_ref_vec.push_back(ref_state_.head<3>());
+    topic_manager_ptr_->displayTrajWithColor(auxi_ref_vec, 0.20, Eigen::Vector4d(0.5, 1, 1, 1), 4,
+                                             static_cast<int>(ctrl_manager::PUBTYPE::PUB_AUXI_REF));
   }
 
 } // namespace ctrl_manager

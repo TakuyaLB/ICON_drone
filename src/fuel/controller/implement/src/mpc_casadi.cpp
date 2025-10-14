@@ -36,11 +36,13 @@ MPCCasadi::MPCCasadi(const utilities::AllParams& params,
   initSys(params);
   initConstr(current_state, ref_state);
   initSolverArgs(params);
-  initNLPAndSolverOptions(current_state, ref_state);
+  initNLPAndSolverOptions(current_state, ref_state, params.tunning_params.MPC_max_time);
 }
 
-Eigen::VectorXd MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
-                                         const Eigen::VectorXd& ref_state)
+// outputs the control input, the predicted trajectory and whether or not the optimization was successful
+std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector3d>, bool>
+MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
+                         const Eigen::VectorXd& ref_state)
 {
   // --- IMPORTANT STUFF ---
   // TODO use column-major format for distance buffers for the SDF map (I think we just have to modify
@@ -51,13 +53,12 @@ Eigen::VectorXd MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
 
   // --- OPTIMIZATIONS FOR EFFICIENCY ---
   // TODO try using FATROP as the solver; you can do this by simply changing "ipopt" to "fatrop"
-  // (the constraint structure may need to be changed to meet the requirements of FATROP)
   // TODO try using casadi::MX for the symbolics instead of casadi::SX; NOTE: the decision variable
-  // cannot be a vertical concatenation (casadi::vconcat) of casadi::MX symbolic since CasADi sees
   // it as being "not purely symbolic"
   // TODO try removing the terminal state, and instead use A * xi_{N-1} + B * mu_{N-1} as a replacement
   // TODO try removing the current state from the decision variable, which would reduce 9 dimensions
   // from the optimization problem and potentially increase performance
+  // TODO replace local variables with member variables to reduce memory allocation overhead
 
   casadi::DM ref_state_casadi = eigenToCasadi(ref_state);
   casadi::DM current_state_casadi = eigenToCasadi(current_state);
@@ -78,10 +79,21 @@ Eigen::VectorXd MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
   casadi::DMDict solver_output = solver(solver_args_);
   casadi::DM optimal_solution = solver_output["x"];
   prev_optimal_solution_ = optimal_solution; // store the result for next time
+
+  // post-processing
   casadi::DM optimal_ctrl_input = optimal_solution(
     casadi::Slice(state_dim_, state_ctrl_input_dim_));
+  std::vector<Eigen::Vector3d> predicted_traj;
+  predicted_traj.reserve(N_ + 1);
+  for (int i = 0; i < decision_var_dim_; i += state_ctrl_input_dim_)
+    predicted_traj.push_back(casadiToEigen(optimal_solution(casadi::Slice(i, i + 3))));
 
-  return casadiToEigen(optimal_ctrl_input);
+  // did the MPC take too long?
+  casadi::Dict stats = solver.stats();
+  bool success = stats["success"];
+
+  return std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector3d>, bool>(
+    casadiToEigen(optimal_ctrl_input), predicted_traj, success);
 }
 
 // conversion from Eigen matrices to CasADi matices
@@ -97,12 +109,11 @@ casadi::DM MPCCasadi::eigenToCasadi(const Eigen::MatrixXd& eigen_matrix)
   return casadi_matrix;
 }
 
-// conversion from CasADi vectors to Eigen vectors;
-// cannot be const due to how Eigen::Map works
-Eigen::VectorXd MPCCasadi::casadiToEigen(casadi::DM& casadi_vector)
+// conversion from CasADi vectors to Eigen vectors
+Eigen::VectorXd MPCCasadi::casadiToEigen(const casadi::DM& casadi_vector)
 {
-  Eigen::VectorXd eigen_vector =
-    Eigen::Map<Eigen::VectorXd>(casadi_vector.nonzeros().data(), casadi_vector.rows());
+  Eigen::Map<const Eigen::VectorXd> eigen_vector(
+    casadi_vector.nonzeros().data(), casadi_vector.rows());
   return eigen_vector;
 }
 
@@ -185,13 +196,15 @@ void MPCCasadi::initSolverArgs(const utilities::AllParams& params)
 
 // initialize MPC_NLP_ and solver_options_
 void MPCCasadi::initNLPAndSolverOptions(const casadi::SX& current_state,
-                                        const casadi::SX& ref_state)
+                                        const casadi::SX& ref_state,
+                                        double MPC_max_time)
 {
   // the NLP and solver options
   MPC_NLP_["x"] = getDecisionVar();
   MPC_NLP_["f"] = getCost(ref_state);
   MPC_NLP_["p"] = casadi::SX::vertcat({current_state, ref_state});
   solver_options_["ipopt.print_level"] = 0; // IPOPT-specific option
+  solver_options_["ipopt.max_cpu_time"] = MPC_max_time;
   solver_options_["print_time"] = false;
 }
 
@@ -231,7 +244,6 @@ casadi::SX MPCCasadi::getCost(const casadi::SX& ref_state)
 }
 
 // obstacle avoidance constraints via an SDF;
-// this has to be set every time getMPCCommand is invoked because
 // casadi::interpolant takes its arguments by value and not by reference
 void MPCCasadi::setObstacleAvoidanceConstr()
 {
@@ -281,7 +293,6 @@ void MPCCasadi::setTerminalConstr(const Eigen::VectorXd& current_state,
   constraints_(TSC_idx_) = lyapunov_threshold - lyapunov_value;
 }
 
-// this function outputs an index for A_ and B_ indicating which system matrices should be used;
 // the output is based on the equilibrium yaw angle given to it
 size_t MPCCasadi::selectSystemMatrices(double yaw)
 {
@@ -302,7 +313,6 @@ casadi::DM MPCCasadi::POSS(const casadi::DM& current_state, const casadi::DM& re
   casadi::DM u_LQR = casadi::SX::mtimes(K_, ref_state - prev_terminal_state);
 
   // choose the correct system matrices based on the reference yaw
-  // there doesn't seem to be any way to get a double by indexing a casadi::DM, so we'll use a cast
   double ref_yaw = static_cast<double>(ref_state(8));
   size_t sys_matrix_idx = selectSystemMatrices(ref_yaw);
   casadi::DM padded_terminal_state =

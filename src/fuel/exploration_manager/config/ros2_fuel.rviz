@@ -7,7 +7,7 @@ Panels:
         - //planning/position_cmd_vis1/Namespaces1
         - //ctrl_cmd/travel_traj1/Topic1
       Splitter Ratio: 0.5
-    Tree Height: 350
+    Tree Height: 265
   - Class: rviz_common/Views
     Expanded:
       - /Current View1
@@ -300,6 +300,32 @@ Visualization Manager:
         Reliability Policy: Reliable
         Value: /ctrl_cmd/next_pos_and_yaw
       Value: true
+    - Class: rviz_default_plugins/Marker
+      Enabled: true
+      Name: /ctrl_cmd/predicted_poses
+      Namespaces:
+        "": true
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /ctrl_cmd/predicted_poses
+      Value: true
+    - Class: rviz_default_plugins/Marker
+      Enabled: true
+      Name: /ctrl_cmd/auxi_ref
+      Namespaces:
+        "": true
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /ctrl_cmd/auxi_ref
+      Value: true
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
@@ -360,22 +386,22 @@ Visualization Manager:
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 0.5997976660728455
+      Pitch: 0.4497976005077362
       Target Frame: world
       Value: Orbit (rviz_default_plugins)
-      Yaw: 5.283657073974609
+      Yaw: 5.27365779876709
     Saved: ~
 Window Geometry:
   CameraImage:
     collapsed: false
   Displays:
     collapsed: false
-  Height: 1105
+  Height: 951
   Hide Left Dock: false
   Hide Right Dock: false
-  QMainWindow State: 000000ff00000000fd000000010000000000000210000003e9fc0200000003fb0000001600430061006d0065007200610049006d0061006700650100000047000000580000002f00fffffffb000000100044006900730070006c00610079007301000000a60000021e000000f100fffffffb0000000a0056006900650077007301000002cb00000165000000c200ffffff00000569000003e900000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  QMainWindow State: 000000ff00000000fd0000000100000000000002100000034ffc0200000003fb0000001600430061006d0065007200610049006d00610067006501000000470000004b0000002f00fffffffb000000100044006900730070006c0061007900730100000099000001c9000000f100fffffffb0000000a0056006900650077007301000002690000012d000000c200ffffff000005690000034f00000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
   Views:
     collapsed: false
   Width: 1920
-  X: 0
-  Y: 0
+  X: 1920
+  Y: 34

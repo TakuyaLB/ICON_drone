@@ -112,7 +112,7 @@ int VoxelMap::getInflateOccupancy(const Eigen::Vector3i& idx)
     std::cout << "Error: checking occupancy of a voxel outside the map!" << std::endl;
     return -1;
   }
-  std::cout << "Inflated occupancy: " << int(occupancy_buffer_inflate_[toAddress(idx)]) << std::endl;
+  // std::cout << "Inflated occupancy: " << int(occupancy_buffer_inflate_[toAddress(idx)]) << std::endl;
   return int(occupancy_buffer_inflate_[toAddress(idx)]);
 }
 

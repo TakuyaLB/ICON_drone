@@ -23,6 +23,8 @@ namespace ctrl_manager
     traj_pub_.push_back(node_->create_publisher<visualization_msgs::msg::Marker>("/ctrl_cmd/travel_traj", 10));
     traj_pub_.push_back(node_->create_publisher<visualization_msgs::msg::Marker>("/ctrl_cmd/planned_path", 10));
     traj_pub_.push_back(node_->create_publisher<visualization_msgs::msg::Marker>("/ctrl_cmd/next_pos_and_yaw", 10));
+    traj_pub_.push_back(node_->create_publisher<visualization_msgs::msg::Marker>("/ctrl_cmd/predicted_poses", 10));
+    traj_pub_.push_back(node_->create_publisher<visualization_msgs::msg::Marker>("/ctrl_cmd/auxi_ref", 10));
 
     // waypoint_pub_ = node_->create_publisher<quadrotor_msgs::msg::NextPosAndYaw>(
     //   "/waypoint_from_controller_manager", rclcpp::QoS(10).reliable());

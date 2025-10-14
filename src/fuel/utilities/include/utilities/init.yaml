@@ -4,7 +4,8 @@ zero_threshold: 1e-6 # if |num| < zero_threshold, num is considered to be 0
 ctrl_freq: 10.0 # control frequency (Hz)
 map_update_freq: 5.0 # map update frequency (Hz)
 target_reached_tolerance: 0.3 # if within the tolerance (unit: meter), the target is considered reached
-use_FUEL_flag: true              # the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint) 
+use_FUEL_flag: true              # the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
+MPC_max_time: 0.05 # (s)
 
 # system parameters
 g: 9.81 # gravitational acceleration
@@ -51,4 +52,9 @@ pot_field_influence_margin: 2.0 # influence margin and static safety margin shou
 pot_field_static_safety_margin: 0.8 # influence margin and static safety margin should be different
 pot_field_circulation_gain: 0.4 # cannot be negative
 pot_field_max_iter: 1000
+
+astar_resolution: 0.2
+astar_lambda_heu: 10000.0
+astar_max_search_time: 0.001
+astar_allocate_num: 1000000
 

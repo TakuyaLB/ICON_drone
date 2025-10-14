@@ -51,6 +51,7 @@ namespace utilities
     params.tunning_params.map_update_freq = config["map_update_freq"].as<double>();
     params.tunning_params.target_reached_tolerance = config["target_reached_tolerance"].as<double>();
     params.tunning_params.use_FUEL_flag = config["use_FUEL_flag"].as<bool>();
+    params.tunning_params.MPC_max_time = config["MPC_max_time"].as<double>();
   }
 
   void loadSysParams(AllParams& params, const YAML::Node& config)
@@ -273,6 +274,11 @@ namespace utilities
     params.path_planner_params.pot_field_static_safety_margin = config["pot_field_static_safety_margin"].as<double>();
     params.path_planner_params.pot_field_circulation_gain = config["pot_field_circulation_gain"].as<double>();
     params.path_planner_params.pot_field_max_iter = config["pot_field_max_iter"].as<size_t>();
+
+    params.path_planner_params.astar_resolution = config["astar_resolution"].as<double>();
+    params.path_planner_params.astar_lambda_heu = config["astar_lambda_heu"].as<double>();
+    params.path_planner_params.astar_max_search_time = config["astar_max_search_time"].as<double>();
+    params.path_planner_params.astar_allocate_num = config["astar_allocate_num"].as<int>();
   }
 
 } // namespace utilities
