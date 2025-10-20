@@ -48,8 +48,8 @@ upper_dsm_bound_PathFG:    1
 # path planner parameters
 pot_field_step_size: 0.1
 pot_field_smoothing_radius: 0.5
-pot_field_influence_margin: 2.0 # influence margin and static safety margin should be different
-pot_field_static_safety_margin: 0.8 # influence margin and static safety margin should be different
+pot_field_influence_margin: 1.5 # influence margin and static safety margin should be different
+pot_field_static_safety_margin: 0.5 # influence margin and static safety margin should be different
 pot_field_circulation_gain: 0.4 # cannot be negative
 pot_field_max_iter: 1000
 

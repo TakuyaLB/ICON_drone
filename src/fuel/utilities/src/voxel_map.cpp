@@ -82,7 +82,7 @@ void VoxelMap::getRegion(Eigen::Vector3d& origin, Eigen::Vector3d& size)
   origin = map_params_.map_origin_, size = map_params_.map_size_;
 }
 
-// returns -1 if not in the map, UNKNOWN if occupancy is below clamp_min_log_, OCCUPIED if occupancy is above min_occupancy_log_, and FREE otherwise
+// returns -1 if not in the map, UNKNOWN if occupancy is below clamp_min_log_, OCCUPIED if occupancy is above min_occupancy_log_, and FREE otherwise !!!
 int VoxelMap::getOccupancy(const Eigen::Vector3i& idx)
 {
   std::lock_guard<std::mutex> g(mtx_);
@@ -91,8 +91,7 @@ int VoxelMap::getOccupancy(const Eigen::Vector3i& idx)
   double occ = occupancy_buffer_[toAddress(idx)];
   if (occ < map_params_.clamp_min_log_ - 1e-3)
     return UNKNOWN;
-  if (occ > map_params_.min_occupancy_log_)
-    return OCCUPIED;
+  ` if (occ > map_params_.min_occupancy_log_) return OCCUPIED;
   return FREE;
 }
 

@@ -152,7 +152,7 @@ namespace ctrl_manager
     std::lock_guard<std::mutex> lk(cache_mtx_);
     occupancy_buffer = resp->occupancy_buffer;
     occupancy_buffer_inflate = resp->occupancy_buffer_inflate;
-    distance_buffer = temp_rowMajorToColumnMajor(resp->distance_buffer, voxel_map_ptr);
+    distance_buffer = temp_rowMajorToColumnMajor(resp->distance_buffer, voxel_map_ptr); //!!! Serena MPC use column major, but Astar may use row major.
     // distance_buffer = resp->distance_buffer; // TODO: only updated distance_buffer
     distance_buffer_neg = resp->distance_buffer_neg;
 
@@ -273,8 +273,8 @@ namespace ctrl_manager
     for (int z = 0; z < map_dims(2); z++)
       for (int y = 0; y < map_dims(1); y++)
         for (int x = 0; x < map_dims(0); x++)
-          col_major_vec[x * map_dims(1) * map_dims(2) + y * map_dims(2) + z] =
-            row_major_vec[z * map_dims(1) * map_dims(0) + y * map_dims(0) + x];
+          col_major_vec[z * map_dims(1) * map_dims(0) + y * map_dims(0) + x] =
+            row_major_vec[x * map_dims(1) * map_dims(2) + y * map_dims(2) + z];
     return col_major_vec;
   }
 

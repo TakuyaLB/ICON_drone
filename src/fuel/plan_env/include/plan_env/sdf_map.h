@@ -227,6 +227,7 @@ namespace fast_planner
     }
   }
 
+  //!!! occupancy status
   inline int SDFMap::getOccupancy(const Eigen::Vector3i& id)
   {
     if (!isInMap(id))
