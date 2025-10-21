@@ -11,6 +11,7 @@ PUBLIC
 
 target_link_libraries(controller_manager
   controller_manager_implement
+  OpenSSL::Crypto
 )
 
 ament_target_dependencies(controller_manager

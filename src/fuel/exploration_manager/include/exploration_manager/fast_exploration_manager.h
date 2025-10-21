@@ -2,15 +2,15 @@
 #define _EXPLORATION_MANAGER_H_
 
 // #include <ros/ros.h>
-#include <rclcpp/rclcpp.hpp>
-#include <Eigen/Eigen>
-#include <memory>
-#include <vector>
-#include <geometry_msgs/msg/point.hpp>
-#include <geometry_msgs/msg/point_stamped.hpp>
 #include "quadrotor_msgs/msg/next_pos_and_yaw.hpp"
 #include "quadrotor_msgs/srv/get_map_data.hpp"
 #include "quadrotor_msgs/srv/get_map_param.hpp"
+#include <Eigen/Eigen>
+#include <geometry_msgs/msg/point.hpp>
+#include <geometry_msgs/msg/point_stamped.hpp>
+#include <memory>
+#include <rclcpp/rclcpp.hpp>
+#include <vector>
 
 using Eigen::Vector3d;
 using std::shared_ptr;
@@ -39,14 +39,14 @@ namespace fast_planner
     FastExplorationManager();
     ~FastExplorationManager();
 
-    void initialize(const std::shared_ptr<rclcpp::Node> &node);
+    void initialize(const std::shared_ptr<rclcpp::Node>& node);
 
-    int planExploreMotion(const Vector3d &pos, const Vector3d &vel, const Vector3d &acc,
-                          const Vector3d &yaw);
+    int planExploreMotion(const Vector3d& pos, const Vector3d& vel, const Vector3d& acc,
+                          const Vector3d& yaw);
 
     // Benchmark method, classic frontier and rapid frontier
-    int classicFrontier(const Vector3d &pos, const double &yaw);
-    int rapidFrontier(const Vector3d &pos, const Vector3d &vel, const double &yaw, bool &classic);
+    int classicFrontier(const Vector3d& pos, const double& yaw);
+    int rapidFrontier(const Vector3d& pos, const Vector3d& vel, const double& yaw, bool& classic);
 
     shared_ptr<ExplorationData> ed_;
     shared_ptr<ExplorationParam> ep_;
@@ -69,17 +69,18 @@ namespace fast_planner
     shared_ptr<SDFMap> sdf_map_;
 
     // Find optimal tour for coarse viewpoints of all frontiers
-    void findGlobalTour(const Vector3d &cur_pos, const Vector3d &cur_vel, const Vector3d cur_yaw,
-                        vector<int> &indices);
+    void findGlobalTour(const Vector3d& cur_pos, const Vector3d& cur_vel, const Vector3d cur_yaw,
+                        vector<int>& indices);
 
     // Refine local tour for next few frontiers, using more diverse viewpoints
-    void refineLocalTour(const Vector3d &cur_pos, const Vector3d &cur_vel, const Vector3d &cur_yaw,
-                         const vector<vector<Vector3d>> &n_points, const vector<vector<double>> &n_yaws,
-                         vector<Vector3d> &refined_pts, vector<double> &refined_yaws);
+    void refineLocalTour(const Vector3d& cur_pos, const Vector3d& cur_vel, const Vector3d& cur_yaw,
+                         const vector<vector<Vector3d>>& n_points, const vector<vector<double>>& n_yaws,
+                         vector<Vector3d>& refined_pts, vector<double>& refined_yaws);
 
-    void shortenPath(vector<Vector3d> &path);
+    void shortenPath(vector<Vector3d>& path);
 
     void mapDataCallback(const shared_ptr<quadrotor_msgs::srv::GetMapData::Request> request, shared_ptr<quadrotor_msgs::srv::GetMapData::Response> response);
+    std::string computeMD5(const std::vector<double>& data);
     void mapParamCallback(const shared_ptr<quadrotor_msgs::srv::GetMapParam::Request> request, shared_ptr<quadrotor_msgs::srv::GetMapParam::Response> response);
 
   public:

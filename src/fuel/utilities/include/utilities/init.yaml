@@ -10,7 +10,7 @@ MPC_max_time: 0.05 # (s)
 # system parameters
 g: 9.81 # gravitational acceleration
 agent_mass: 2.57921
-agent_size: 0.246
+agent_size: 0.246 # Need to update the obstacles_inflation param to reflect the agent size !!!
 state_dim: 9
 ctrl_input_dim: 4
 equilib_dim: 4

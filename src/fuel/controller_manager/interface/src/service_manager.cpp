@@ -1,8 +1,11 @@
 #include "controller_manager/service_manager.h"
 #include <chrono>
+#include <iomanip>
 #include <iostream>
 #include <memory>
 #include <mutex>
+#include <openssl/evp.h>
+#include <sstream>
 
 using namespace std::chrono_literals;
 
@@ -152,9 +155,19 @@ namespace ctrl_manager
     std::lock_guard<std::mutex> lk(cache_mtx_);
     occupancy_buffer = resp->occupancy_buffer;
     occupancy_buffer_inflate = resp->occupancy_buffer_inflate;
-    distance_buffer = temp_rowMajorToColumnMajor(resp->distance_buffer, voxel_map_ptr); //!!! Serena MPC use column major, but Astar may use row major.
-    // distance_buffer = resp->distance_buffer; // TODO: only updated distance_buffer
+    distance_buffer = resp->distance_buffer;
+    // distance_buffer = voxel_map_ptr->rowMajorToColumnMajor(resp->distance_buffer, voxel_map_ptr); //!!! Serena MPC use column major, but Astar may use row major.
     distance_buffer_neg = resp->distance_buffer_neg;
+
+    // checksum verification
+    std::string local_checksum = computeMD5(distance_buffer);
+    std::string distance_buffer_checksum_received = resp->checksum;
+    if (local_checksum != distance_buffer_checksum_received)
+    {
+      RCLCPP_ERROR(node_->get_logger(),
+                   "distance_buffer Checksum mismatch! expected=%s, received=%s",
+                   distance_buffer_checksum_received.c_str(), local_checksum.c_str());
+    }
 
     cache_raw_ = occupancy_buffer;
     cache_inflate_ = occupancy_buffer_inflate;
@@ -181,6 +194,22 @@ namespace ctrl_manager
     //                      "MapData updated: raw=%zu inflate=%zu",
     //                      cache_raw_.size(), cache_inflate_.size());
     return true;
+  }
+
+  std::string ServiceManager::computeMD5(const std::vector<double>& data)
+  {
+    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
+    EVP_DigestUpdate(ctx, data.data(), data.size() * sizeof(double));
+    unsigned char digest[EVP_MAX_MD_SIZE];
+    unsigned int digest_len = 0;
+    EVP_DigestFinal_ex(ctx, digest, &digest_len);
+    EVP_MD_CTX_free(ctx);
+
+    std::ostringstream oss;
+    for (unsigned int i = 0; i < digest_len; ++i)
+      oss << std::hex << std::setw(2) << std::setfill('0') << (int)digest[i];
+    return oss.str();
   }
 
   // TODO: Not working yet, Asynchronous version of updateMapData with timeout and caching
@@ -263,19 +292,6 @@ namespace ctrl_manager
   {
     std::lock_guard<std::mutex> lk(version_mtx_);
     return map_version_;
-  }
-
-  std::vector<double> ServiceManager::temp_rowMajorToColumnMajor(
-    std::vector<double>& row_major_vec, std::shared_ptr<VoxelMap> voxel_map_ptr)
-  {
-    std::vector<double> col_major_vec(row_major_vec.size());
-    Eigen::Vector3i map_dims = voxel_map_ptr->map_params_.map_voxel_num_;
-    for (int z = 0; z < map_dims(2); z++)
-      for (int y = 0; y < map_dims(1); y++)
-        for (int x = 0; x < map_dims(0); x++)
-          col_major_vec[z * map_dims(1) * map_dims(0) + y * map_dims(0) + x] =
-            row_major_vec[x * map_dims(1) * map_dims(2) + y * map_dims(2) + z];
-    return col_major_vec;
   }
 
 }; // namespace ctrl_manager

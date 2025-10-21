@@ -5,12 +5,15 @@
 #include <active_perception/perception_utils.h>
 #include <exploration_manager/fast_exploration_manager.h>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <lkh_tsp_solver/lkh_interface.h>
+#include <openssl/evp.h>
 #include <plan_env/edt_environment.h>
 #include <plan_env/raycast.h>
 #include <plan_env/sdf_map.h>
 #include <plan_manage/planner_manager.h>
+#include <sstream>
 #include <thread>
 
 #include <exploration_manager/expl_data.h>
@@ -614,6 +617,26 @@ namespace fast_planner
     response->occupancy_buffer_inflate.assign(edt_environment_->sdf_map_->md_->occupancy_buffer_inflate_.begin(), edt_environment_->sdf_map_->md_->occupancy_buffer_inflate_.end());
     response->distance_buffer_neg = edt_environment_->sdf_map_->md_->distance_buffer_neg_;
     response->distance_buffer = edt_environment_->sdf_map_->md_->distance_buffer_;
+
+    // checksum
+    response->checksum = computeMD5(edt_environment_->sdf_map_->md_->distance_buffer_);
+  }
+
+  std::string FastExplorationManager::computeMD5(const std::vector<double>& data)
+  {
+    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    EVP_DigestInit_ex(ctx, EVP_md5(), NULL);
+    EVP_DigestUpdate(ctx, data.data(), data.size() * sizeof(double));
+
+    unsigned char digest[EVP_MAX_MD_SIZE];
+    unsigned int digest_len = 0;
+    EVP_DigestFinal_ex(ctx, digest, &digest_len);
+    EVP_MD_CTX_free(ctx);
+
+    std::ostringstream oss;
+    for (unsigned int i = 0; i < digest_len; ++i)
+      oss << std::hex << std::setw(2) << std::setfill('0') << (int)digest[i];
+    return oss.str();
   }
 
   void FastExplorationManager::mapParamCallback(

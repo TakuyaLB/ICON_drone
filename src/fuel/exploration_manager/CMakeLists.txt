@@ -9,6 +9,7 @@ add_compile_options(-Ofast -Wall -Wextra -Wpedantic)
 find_package(ament_cmake REQUIRED)
 find_package(Eigen3 REQUIRED)
 find_package(PCL 1.7 REQUIRED)
+find_package(OpenSSL REQUIRED)
 
 # Find ROS 2 packages
 find_package(rclcpp REQUIRED)
@@ -62,7 +63,10 @@ ament_target_dependencies(exploration_node
   tf2
   tf2_ros
 )
-target_link_libraries(exploration_node ${PCL_LIBRARIES})
+target_link_libraries(exploration_node 
+  ${PCL_LIBRARIES} 
+  OpenSSL::Crypto
+)
 
 # add_executable(write_tsp test/write_tsp.cpp)
 # ament_target_dependencies(write_tsp rclcpp std_msgs)

@@ -41,8 +41,8 @@ double DSM::getDSM(const Eigen::VectorXd& current_state,
 
   double DSM_thrust = scale_factor_thrust_ * (thrustThreshold() - lyapunov_val_);
 
-  auto DSM_obstacle = scale_factor_obstacle_ * (obstacleThreshold() - (current_state - ref_state).norm());
-  DSM_obstacle = 1000.0; // TODO disable obstacle avoidance for now
+  auto DSM_obstacle = scale_factor_obstacle_ * (obstacleThreshold());
+
   double DSM_angular_rate = scale_factor_angular_rate_ * (angularRateThreshold() - lyapunov_val_);
 
   // RCLCPP_INFO(logger_, "Lyapunov value: %.3f", lyapunov_val_);
@@ -117,7 +117,6 @@ double DSM::obstacleThreshold() const
 {
   Eigen::Vector3d pos = ref_state_.head<3>();
   double dist_to_obs = voxel_map_ptr_->getDistance(pos);
-  // RCLCPP_INFO(logger_, "Distance to nearest obs tacle: %.3f", dist_to_obs);
   return dist_to_obs - agent_size_;
 }
 

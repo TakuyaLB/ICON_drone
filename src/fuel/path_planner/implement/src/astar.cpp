@@ -72,7 +72,7 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
     if (reach_end)
     {
       backtrack(cur_node, end_pt);
-      RCLCPP_INFO(logger_, "Astar success, path size: %d", static_cast<int>(path_nodes_.size()));
+      // RCLCPP_INFO(logger_, "Astar success, path size: %d", static_cast<int>(path_nodes_.size()));
       return REACH_END;
     }
 

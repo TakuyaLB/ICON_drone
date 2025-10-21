@@ -52,8 +52,8 @@ bool VoxelMap::isInBox(const Eigen::Vector3d& pos)
 // since the internal representation of the map is a 1D vector, this function converts a 3D index to a 1D index
 int VoxelMap::toAddress(const int& x, const int& y, const int& z)
 {
-  // return x * map_params_.map_voxel_num_(1) * map_params_.map_voxel_num_(2) + y * map_params_.map_voxel_num_(2) + z; // row-major
-  return z * map_params_.map_voxel_num_(1) * map_params_.map_voxel_num_(0) + y * map_params_.map_voxel_num_(0) + x; // column-major (which CasADi needs for its interpolant)
+  return x * map_params_.map_voxel_num_(1) * map_params_.map_voxel_num_(2) + y * map_params_.map_voxel_num_(2) + z; // !!! row-major
+  // return z * map_params_.map_voxel_num_(1) * map_params_.map_voxel_num_(0) + y * map_params_.map_voxel_num_(0) + x; // column-major (which CasADi needs for its interpolant)
 }
 
 // same as the above, but takes a fancy Eigen::Vector3i instead
@@ -91,7 +91,7 @@ int VoxelMap::getOccupancy(const Eigen::Vector3i& idx)
   double occ = occupancy_buffer_[toAddress(idx)];
   if (occ < map_params_.clamp_min_log_ - 1e-3)
     return UNKNOWN;
-  ` if (occ > map_params_.min_occupancy_log_) return OCCUPIED;
+  if (occ > map_params_.min_occupancy_log_) return OCCUPIED;
   return FREE;
 }
 
@@ -210,4 +210,17 @@ std::vector<double>& VoxelMap::getRawSDFMap()
 {
   std::lock_guard<std::mutex> g(mtx_);
   return distance_buffer_;
+}
+
+std::vector<double> VoxelMap::rowMajorToColumnMajor(
+  std::vector<double>& row_major_vec, std::shared_ptr<VoxelMap> voxel_map_ptr)
+{
+  std::vector<double> col_major_vec(row_major_vec.size());
+  Eigen::Vector3i map_dims = voxel_map_ptr->map_params_.map_voxel_num_;
+  for (int z = 0; z < map_dims(2); z++)
+    for (int y = 0; y < map_dims(1); y++)
+      for (int x = 0; x < map_dims(0); x++)
+        col_major_vec[z * map_dims(1) * map_dims(0) + y * map_dims(0) + x] =
+          row_major_vec[x * map_dims(1) * map_dims(2) + y * map_dims(2) + z];
+  return col_major_vec;
 }

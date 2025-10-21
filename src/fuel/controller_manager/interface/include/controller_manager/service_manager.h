@@ -23,7 +23,8 @@ namespace ctrl_manager
     ServiceManager(std::shared_ptr<rclcpp::Node> node);
 
     bool updateMapParam(std::shared_ptr<VoxelMap> voxel_map_ptr = nullptr);
-    bool syncUpdateMapData(std::shared_ptr<VoxelMap> voxel_map_ptr = nullptr);  // Synchronous version with return value
+    bool syncUpdateMapData(std::shared_ptr<VoxelMap> voxel_map_ptr = nullptr); // Synchronous version with return value
+    std::string computeMD5(const std::vector<double>& data);
     void asyncUpdateMapData(std::shared_ptr<VoxelMap> voxel_map_ptr = nullptr); // Asynchronous version with caching, no return value
     bool hasNewMap(std::uint64_t since_version) const;
     std::uint64_t currentVersion() const;

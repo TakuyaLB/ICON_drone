@@ -75,6 +75,9 @@ public:
                   std::vector<double>& distance_buffer,
                   std::vector<double>& distance_buffer_neg);
 
+  std::vector<double> rowMajorToColumnMajor(std::vector<double>& row_major_vec,
+                                            std::shared_ptr<VoxelMap> voxel_map_ptr);
+
   std::vector<double>& getRawSDFMap();
 
 public:
