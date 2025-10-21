@@ -79,7 +79,7 @@ namespace ctrl_manager
   // Synchronous version of updateMapData with timeout and caching
   bool ServiceManager::syncUpdateMapData(std::shared_ptr<VoxelMap> voxel_map_ptr)
   {
-    std::chrono::milliseconds timeout(50);
+    std::chrono::milliseconds timeout(100);
     auto req = std::make_shared<quadrotor_msgs::srv::GetMapData::Request>();
 
     std::vector<double> occupancy_buffer;
@@ -122,7 +122,7 @@ namespace ctrl_manager
     // Wait until ready or timeout
     while (rclcpp::ok() && std::chrono::steady_clock::now() < deadline)
     {
-      if (fut.wait_for(std::chrono::milliseconds(50)) == std::future_status::ready)
+      if (fut.wait_for(std::chrono::milliseconds(100)) == std::future_status::ready)
       {
         ready = true;
         break;

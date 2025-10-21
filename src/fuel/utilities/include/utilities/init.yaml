@@ -25,7 +25,7 @@ ctrl_input_min: [-25.30, -3.14, -3.14, -3.14] # [thrust, omega_x,..., omega_z] i
 ctrl_input_max: [8.892, 3.14,  3.14,  3.14]
 state_max:
 [
-  1000.0, 1000.0, 1000.0, # x, y, z in meters
+  4.0, 8.0, 3.0, # x, y, z in meters
   5.0, 5.0, 5.0,          # x_dot, y_dot, z_dot in m/s
   0.5, 0.5, 10.0          # roll, pitch, yaw in rad
 ]
