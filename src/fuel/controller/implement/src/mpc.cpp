@@ -111,8 +111,7 @@ bool MPCNLP::get_bounds_info(Ipopt::Index decision_var_dim,
   // TODO move this outside and put in the correct bounds for the equality constraints (note that the bounds for the initial condition isn't 0)
   // bounds for the constraints
   int constraint_idx;
-  for (constraint_idx = 0; constraint_idx < num_constraints; constraint_idx++)
-  {
+  for (constraint_idx = 0; constraint_idx < num_constraints; constraint_idx++) {
     constraints_lower_bound[constraint_idx] = -2e19; // this will treated as negative infinity by IPOPT
     constraints_upper_bound[constraint_idx] = 0;     // our constraints are of the form g(x) <= 0
   }
@@ -204,8 +203,7 @@ bool MPCNLP::eval_g(Ipopt::Index decision_var_dim,
   // use the signed distance field as the obstacle constraint (1st to (N-1)th constraints)
   // NOTE: this constraint is not required for the initial state
   pos_start_idx = params_.sys_params.state_ctrl_input_dim;
-  for (predicted_step = 1; predicted_step < params_.MPC_params.N; predicted_step++)
-  {
+  for (predicted_step = 1; predicted_step < params_.MPC_params.N; predicted_step++) {
     dist_from_obstacle = voxel_map_ptr_->getDistance((Eigen::Vector3d)decision_var_eigen.segment(pos_start_idx, 3)); // an explicit cast is requried to resolve an ADL ambiguity
     constraints_violation[predicted_step - 1] = dist_from_obstacle;
     pos_start_idx += params_.sys_params.state_ctrl_input_dim;
@@ -219,8 +217,7 @@ bool MPCNLP::eval_g(Ipopt::Index decision_var_dim,
   // NOTE: &constraints[N] points to the (N+1)th constraint
   // TODO turn this into a loop instead, which would probably be more efficient
   Eigen::Map<Eigen::VectorXd>(&constraints_violation[params_.MPC_params.N], params_.sys_params.state_dim) = decision_var_eigen.head(params_.sys_params.state_dim) - current_state_; // initial condition
-  for (predicted_step = 0; predicted_step < params_.MPC_params.N; predicted_step++)
-  {
+  for (predicted_step = 0; predicted_step < params_.MPC_params.N; predicted_step++) {
     Eigen::Map<Eigen::VectorXd>(&constraints_violation[params_.MPC_params.N], decision_var_dim) = params_.MPC_params.state_space_constr * decision_var_eigen;
   }
 
@@ -254,8 +251,7 @@ bool MPCNLP::eval_jac_g(Ipopt::Index decision_var_dim,
   int terminal_set_constraint_start_idx;
   int state_space_start_idx;
 
-  if (constraint_jacobian == NULL)
-  {
+  if (constraint_jacobian == NULL) {
     // TODO move this outside (the sparsity structure doesn't change)
     // TODO make sure that this function is actually computing the correct values
     // constraint_jacobian will be NULL on the first call
@@ -264,11 +260,9 @@ bool MPCNLP::eval_jac_g(Ipopt::Index decision_var_dim,
     // the derivative of the ith constraint with respecet to the jth decision variable is on row i, column j
 
     // obstacle constraints
-    for (predicted_step = 1; predicted_step < params_.MPC_params.N; predicted_step++)
-    {
+    for (predicted_step = 1; predicted_step < params_.MPC_params.N; predicted_step++) {
       pos_start_idx = params_.sys_params.state_ctrl_input_dim * predicted_step;
-      for (pos_idx = 0; pos_idx < 3; pos_idx++)
-      {
+      for (pos_idx = 0; pos_idx < 3; pos_idx++) {
         constraint_jacobian_idx = (predicted_step - 1) * 3 + pos_idx;
         row_indices[constraint_jacobian_idx] = predicted_step - 1;
         col_indices[constraint_jacobian_idx] = pos_start_idx + pos_idx;
@@ -278,8 +272,7 @@ bool MPCNLP::eval_jac_g(Ipopt::Index decision_var_dim,
     // terminal set constraint
     terminal_set_constraint_start_idx = constraint_jacobian_idx + 1;                           // the terminal set constraint immediately follows the obstacle constraints (constraint_jacobian_idx was set to (N - 2) * 3 + 2 in the last iteration)
     terminal_state_start_idx = params_.sys_params.state_ctrl_input_dim * params_.MPC_params.N; // this is the starting index of the terminal state xi_N in the decision variable
-    for (state_idx = 0; state_idx < params_.sys_params.state_dim; state_idx++)
-    {
+    for (state_idx = 0; state_idx < params_.sys_params.state_dim; state_idx++) {
       row_indices[terminal_set_constraint_start_idx + state_idx] = params_.MPC_params.N; // the terminal set constraint is the Nth constraint
       col_indices[terminal_set_constraint_start_idx + state_idx] = terminal_set_constraint_start_idx + state_idx;
     }
@@ -292,9 +285,7 @@ bool MPCNLP::eval_jac_g(Ipopt::Index decision_var_dim,
     std::copy(params_.MPC_params.state_space_constr_col_indices.begin(),
               params_.MPC_params.state_space_constr_col_indices.end(),
               &col_indices[state_space_start_idx]);
-  }
-  else
-  {
+  } else {
     // if constraint_jacobian isn't NULL, provide the Jacobian
 
     // as always, first convert to Eigen::VectorXd
@@ -304,14 +295,12 @@ bool MPCNLP::eval_jac_g(Ipopt::Index decision_var_dim,
     constraint_jacobian_idx = 0;
     pos_start_idx = params_.sys_params.state_ctrl_input_dim;
     double sdf;
-    for (predicted_step = 1; predicted_step < params_.MPC_params.N; predicted_step++)
-    {
+    for (predicted_step = 1; predicted_step < params_.MPC_params.N; predicted_step++) {
       voxel_map_ptr_->getDistWithGrad(decision_var_eigen.segment(pos_start_idx, 3), SDF_gradient, sdf);
       SDF_gradient = -SDF_gradient;
 
       // we have to loop over the 3 dimensions in the gradient and assign it to the corresponding element in the Jacobian
-      for (pos_idx = 0; pos_idx < 3; pos_idx++)
-      {
+      for (pos_idx = 0; pos_idx < 3; pos_idx++) {
         constraint_jacobian[constraint_jacobian_idx] = SDF_gradient(pos_idx);
         constraint_jacobian_idx++;
       }

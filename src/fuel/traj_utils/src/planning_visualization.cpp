@@ -69,8 +69,7 @@ namespace fast_planner
                                                const vector<Eigen::Vector3d>& list)
   {
     geometry_msgs::msg::Point pt;
-    for (int i = 0; i < int(list.size()); i++)
-    {
+    for (int i = 0; i < int(list.size()); i++) {
       pt.x = list[i](0);
       pt.y = list[i](1);
       pt.z = list[i](2);
@@ -83,8 +82,7 @@ namespace fast_planner
                                                const vector<Eigen::Vector3d>& list2)
   {
     geometry_msgs::msg::Point pt;
-    for (int i = 0; i < int(list1.size()); ++i)
-    {
+    for (int i = 0; i < int(list1.size()); ++i) {
       pt.x = list1[i](0);
       pt.y = list1[i](1);
       pt.z = list1[i](2);
@@ -192,8 +190,7 @@ namespace fast_planner
 
     // split the single list into two
     vector<Eigen::Vector3d> list1, list2;
-    for (int i = 0; i < list.size() - 1; ++i)
-    {
+    for (int i = 0; i < list.size() - 1; ++i) {
       list1.push_back(list[i]);
       list2.push_back(list[i + 1]);
     }
@@ -232,8 +229,7 @@ namespace fast_planner
     mk.scale.z = resolution;
 
     geometry_msgs::msg::Point pt;
-    for (int i = 0; i < int(list.size()); i++)
-    {
+    for (int i = 0; i < int(list.size()); i++) {
       pt.x = list[i](0);
       pt.y = list[i](1);
       pt.z = list[i](2);
@@ -270,8 +266,7 @@ namespace fast_planner
     mk.scale.z = resolution;
 
     geometry_msgs::msg::Point pt;
-    for (int i = 0; i < int(list.size()); i++)
-    {
+    for (int i = 0; i < int(list.size()); i++) {
       pt.x = list[i](0);
       pt.y = list[i](1);
       pt.z = list[i](2);
@@ -307,8 +302,7 @@ namespace fast_planner
     mk.scale.x = line_width;
 
     geometry_msgs::msg::Point pt;
-    for (int i = 0; i < int(list1.size()); ++i)
-    {
+    for (int i = 0; i < int(list1.size()); ++i) {
       pt.x = list1[i](0);
       pt.y = list1[i](1);
       pt.z = list1[i](2);
@@ -328,15 +322,13 @@ namespace fast_planner
   {
     vector<Eigen::Vector3d> empty;
 
-    for (int i = 0; i < last_bspline_phase1_num_; ++i)
-    {
+    for (int i = 0; i < last_bspline_phase1_num_; ++i) {
       displaySphereList(empty, size, Eigen::Vector4d(1, 0, 0, 1), BSPLINE + i % 100);
       displaySphereList(empty, size, Eigen::Vector4d(1, 0, 0, 1), BSPLINE_CTRL_PT + i % 100);
     }
     last_bspline_phase1_num_ = bsplines.size();
 
-    for (int i = 0; i < bsplines.size(); ++i)
-    {
+    for (int i = 0; i < bsplines.size(); ++i) {
       drawBspline(bsplines[i], size, getColor(double(i) / bsplines.size(), 0.2), false, 2 * size,
                   getColor(double(i) / bsplines.size()), i);
     }
@@ -346,8 +338,7 @@ namespace fast_planner
   {
     vector<Eigen::Vector3d> empty;
 
-    for (int i = 0; i < last_bspline_phase2_num_; ++i)
-    {
+    for (int i = 0; i < last_bspline_phase2_num_; ++i) {
       drawSpheres(empty, size, Eigen::Vector4d(1, 0, 0, 1), "B-Spline", i, 0);
       drawSpheres(empty, size, Eigen::Vector4d(1, 0, 0, 1), "B-Spline", i + 50, 0);
       // displaySphereList(empty, size, Eigen::Vector4d(1, 0, 0, 1), BSPLINE + (50 + i) % 100);
@@ -355,8 +346,7 @@ namespace fast_planner
     }
     last_bspline_phase2_num_ = bsplines.size();
 
-    for (int i = 0; i < bsplines.size(); ++i)
-    {
+    for (int i = 0; i < bsplines.size(); ++i) {
       drawBspline(bsplines[i], size, getColor(double(i) / bsplines.size(), 0.6), false, 1.5 * size,
                   getColor(double(i) / bsplines.size()), i);
     }
@@ -373,8 +363,7 @@ namespace fast_planner
     double tm, tmp;
     bspline.getTimeSpan(tm, tmp);
 
-    for (double t = tm; t <= tmp; t += 0.01)
-    {
+    for (double t = tm; t <= tmp; t += 0.01) {
       Eigen::Vector3d pt = bspline.evaluateDeBoor(t);
       traj_pts.push_back(pt);
     }
@@ -382,12 +371,10 @@ namespace fast_planner
     drawSpheres(traj_pts, size, color, "B-Spline", id1, 0);
 
     // draw the control point
-    if (show_ctrl_pts)
-    {
+    if (show_ctrl_pts) {
       Eigen::MatrixXd ctrl_pts = bspline.getControlPoint();
       vector<Eigen::Vector3d> ctp;
-      for (int i = 0; i < int(ctrl_pts.rows()); ++i)
-      {
+      for (int i = 0; i < int(ctrl_pts.rows()); ++i) {
         Eigen::Vector3d pt = ctrl_pts.row(i).transpose();
         ctp.push_back(pt);
       }
@@ -409,14 +396,10 @@ namespace fast_planner
 
     /* draw graph node_ */
     vector<Eigen::Vector3d> guards, connectors;
-    for (list<GraphNode::Ptr>::iterator iter = graph.begin(); iter != graph.end(); ++iter)
-    {
-      if ((*iter)->type_ == GraphNode::Guard)
-      {
+    for (list<GraphNode::Ptr>::iterator iter = graph.begin(); iter != graph.end(); ++iter) {
+      if ((*iter)->type_ == GraphNode::Guard) {
         guards.push_back((*iter)->pos_);
-      }
-      else if ((*iter)->type_ == GraphNode::Connector)
-      {
+      } else if ((*iter)->type_ == GraphNode::Connector) {
         connectors.push_back((*iter)->pos_);
       }
     }
@@ -425,10 +408,8 @@ namespace fast_planner
 
     /* draw graph edge */
     vector<Eigen::Vector3d> edge_pt1, edge_pt2;
-    for (list<GraphNode::Ptr>::iterator iter = graph.begin(); iter != graph.end(); ++iter)
-    {
-      for (int k = 0; k < (*iter)->neighbors_.size(); ++k)
-      {
+    for (list<GraphNode::Ptr>::iterator iter = graph.begin(); iter != graph.end(); ++iter) {
+      for (int k = 0; k < (*iter)->neighbors_.size(); ++k) {
         edge_pt1.push_back((*iter)->pos_);
         edge_pt2.push_back((*iter)->neighbors_[k]->pos_);
       }
@@ -441,8 +422,7 @@ namespace fast_planner
   {
     // clear drawn paths
     Eigen::Vector4d color1(1, 1, 1, 1);
-    for (int i = 0; i < last_topo_path1_num_; ++i)
-    {
+    for (int i = 0; i < last_topo_path1_num_; ++i) {
       vector<Eigen::Vector3d> empty;
       displayLineList(empty, empty, line_width, color1, SELECT_PATH + i % 100, 1);
       displaySphereList(empty, line_width, color1, PATH + i % 100, 1);
@@ -451,12 +431,10 @@ namespace fast_planner
     last_topo_path1_num_ = paths.size();
 
     // draw new paths
-    for (int i = 0; i < paths.size(); ++i)
-    {
+    for (int i = 0; i < paths.size(); ++i) {
       vector<Eigen::Vector3d> edge_pt1, edge_pt2;
 
-      for (int j = 0; j < paths[i].size() - 1; ++j)
-      {
+      for (int j = 0; j < paths[i].size() - 1; ++j) {
         edge_pt1.push_back(paths[i][j]);
         edge_pt2.push_back(paths[i][j + 1]);
       }
@@ -470,8 +448,7 @@ namespace fast_planner
   {
     // clear drawn paths
     Eigen::Vector4d color1(1, 1, 1, 1);
-    for (int i = 0; i < last_topo_path2_num_; ++i)
-    {
+    for (int i = 0; i < last_topo_path2_num_; ++i) {
       vector<Eigen::Vector3d> empty;
       displayLineList(empty, empty, size, color1, FILTERED_PATH + i % 100, 1);
     }
@@ -479,12 +456,10 @@ namespace fast_planner
     last_topo_path2_num_ = paths.size();
 
     // draw new paths
-    for (int i = 0; i < paths.size(); ++i)
-    {
+    for (int i = 0; i < paths.size(); ++i) {
       vector<Eigen::Vector3d> edge_pt1, edge_pt2;
 
-      for (int j = 0; j < paths[i].size() - 1; ++j)
-      {
+      for (int j = 0; j < paths[i].size() - 1; ++j) {
         edge_pt1.push_back(paths[i][j]);
         edge_pt2.push_back(paths[i][j + 1]);
       }
@@ -523,14 +498,12 @@ namespace fast_planner
     const double range = 5.6;
 
     vector<Eigen::Vector3d> traj;
-    for (int i = 0; i < pred->size(); i++)
-    {
+    for (int i = 0; i < pred->size(); i++) {
       PolynomialPrediction poly = pred->at(i);
       if (!poly.valid())
         continue;
 
-      for (double t = start_time; t <= start_time + range; t += 0.8)
-      {
+      for (double t = start_time; t <= start_time + range; t += 0.8) {
         Eigen::Vector3d pt = poly.evaluateConstVel(t);
         traj.push_back(pt);
       }
@@ -547,12 +520,10 @@ namespace fast_planner
     vector<Eigen::Vector3d> pts1, pts2, pts3, pts4;
     int n = ctrl_pts.rows() - visible_num;
 
-    for (int i = 0; i < n; ++i)
-    {
+    for (int i = 0; i < n; ++i) {
       Eigen::Vector3d qb = block_pts[i];
 
-      if (fabs(qb[2] + 10086) > 1e-3)
-      {
+      if (fabs(qb[2] + 10086) > 1e-3) {
         // compute the projection
         Eigen::Vector3d qi = ctrl_pts.row(i);
         Eigen::Vector3d qj = ctrl_pts.row(i + visible_num);
@@ -576,8 +547,7 @@ namespace fast_planner
                                                   const vector<VisiblePair>& pairs)
   {
     vector<Eigen::Vector3d> pts1, pts2, pts3, pts4;
-    for (auto pr : pairs)
-    {
+    for (auto pr : pairs) {
       Eigen::Vector3d qb = pr.qb_;
       Eigen::Vector3d qi = pts.row(pr.from_);
       Eigen::Vector3d qj = pts.row(pr.to_);
@@ -630,16 +600,14 @@ namespace fast_planner
 
   void PlanningVisualization::drawFrontier(const vector<vector<Eigen::Vector3d>>& frontiers)
   {
-    for (int i = 0; i < frontiers.size(); ++i)
-    {
+    for (int i = 0; i < frontiers.size(); ++i) {
       // displayCubeList(frontiers[i], 0.1, getColor(double(i) / frontiers.size(),
       // 0.4), i, 4);
       drawCubes(frontiers[i], 0.1, getColor(double(i) / frontiers.size(), 0.8), "frontier", i, 4);
     }
 
     vector<Eigen::Vector3d> frontier;
-    for (int i = frontiers.size(); i < last_frontier_num_; ++i)
-    {
+    for (int i = frontiers.size(); i < last_frontier_num_; ++i) {
       // displayCubeList(frontier, 0.1, getColor(1), i, 4);
       drawCubes(frontier, 0.1, getColor(1), "frontier", i, 4);
     }
@@ -652,8 +620,7 @@ namespace fast_planner
     double duration = pos.getTimeSum();
     vector<Eigen::Vector3d> pts1, pts2;
 
-    for (double tc = 0.0; tc <= duration + 1e-3; tc += dt)
-    {
+    for (double tc = 0.0; tc <= duration + 1e-3; tc += dt) {
       Eigen::Vector3d pc = pos.evaluateDeBoorT(tc);
       pc[2] += 0.15;
       double yc = yaw.evaluateDeBoorT(tc)[0];
@@ -670,8 +637,7 @@ namespace fast_planner
   {
     vector<Eigen::Vector3d> pts1, pts2;
 
-    for (int i = 0; i < yaw.size(); ++i)
-    {
+    for (int i = 0; i < yaw.size(); ++i) {
       Eigen::Vector3d pc = pos.evaluateDeBoorT(i * dt);
       pc[2] += 0.3;
       Eigen::Vector3d dir(cos(yaw[i]), sin(yaw[i]), 0);
@@ -685,46 +651,34 @@ namespace fast_planner
   Eigen::Vector4d PlanningVisualization::getColor(const double& h, double alpha)
   {
     double h1 = h;
-    if (h1 < 0.0 || h1 > 1.0)
-    {
+    if (h1 < 0.0 || h1 > 1.0) {
       std::cout << "h out of range" << std::endl;
       h1 = 0.0;
     }
 
     double lambda;
     Eigen::Vector4d color1, color2;
-    if (h1 >= -1e-4 && h1 < 1.0 / 6)
-    {
+    if (h1 >= -1e-4 && h1 < 1.0 / 6) {
       lambda = (h1 - 0.0) * 6;
       color1 = Eigen::Vector4d(1, 0, 0, 1);
       color2 = Eigen::Vector4d(1, 0, 1, 1);
-    }
-    else if (h1 >= 1.0 / 6 && h1 < 2.0 / 6)
-    {
+    } else if (h1 >= 1.0 / 6 && h1 < 2.0 / 6) {
       lambda = (h1 - 1.0 / 6) * 6;
       color1 = Eigen::Vector4d(1, 0, 1, 1);
       color2 = Eigen::Vector4d(0, 0, 1, 1);
-    }
-    else if (h1 >= 2.0 / 6 && h1 < 3.0 / 6)
-    {
+    } else if (h1 >= 2.0 / 6 && h1 < 3.0 / 6) {
       lambda = (h1 - 2.0 / 6) * 6;
       color1 = Eigen::Vector4d(0, 0, 1, 1);
       color2 = Eigen::Vector4d(0, 1, 1, 1);
-    }
-    else if (h1 >= 3.0 / 6 && h1 < 4.0 / 6)
-    {
+    } else if (h1 >= 3.0 / 6 && h1 < 4.0 / 6) {
       lambda = (h1 - 3.0 / 6) * 6;
       color1 = Eigen::Vector4d(0, 1, 1, 1);
       color2 = Eigen::Vector4d(0, 1, 0, 1);
-    }
-    else if (h1 >= 4.0 / 6 && h1 < 5.0 / 6)
-    {
+    } else if (h1 >= 4.0 / 6 && h1 < 5.0 / 6) {
       lambda = (h1 - 4.0 / 6) * 6;
       color1 = Eigen::Vector4d(0, 1, 0, 1);
       color2 = Eigen::Vector4d(1, 1, 0, 1);
-    }
-    else if (h1 >= 5.0 / 6 && h1 <= 1.0 + 1e-4)
-    {
+    } else if (h1 >= 5.0 / 6 && h1 <= 1.0 + 1e-4) {
       lambda = (h1 - 5.0 / 6) * 6;
       color1 = Eigen::Vector4d(1, 1, 0, 1);
       color2 = Eigen::Vector4d(1, 0, 0, 1);

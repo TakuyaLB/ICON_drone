@@ -15,9 +15,9 @@ namespace GeographicLib
   using namespace std;
 
   Geocentric::Geocentric(real a, real f)
-      : _a(a), _f(f), _e2(_f * (2 - _f)), _e2m(Math::sq(1 - _f)) // 1 - _e2
-        ,
-        _e2a(abs(_e2)), _e4a(Math::sq(_e2)), _maxrad(2 * _a / numeric_limits<real>::epsilon())
+  : _a(a), _f(f), _e2(_f * (2 - _f)), _e2m(Math::sq(1 - _f)) // 1 - _e2
+    ,
+    _e2a(abs(_e2)), _e4a(Math::sq(_e2)), _maxrad(2 * _a / numeric_limits<real>::epsilon())
   {
     if (!(Math::isfinite(_a) && _a > 0))
       throw GeographicErr("Equatorial radius is not positive");
@@ -25,14 +25,14 @@ namespace GeographicLib
       throw GeographicErr("Polar semi-axis is not positive");
   }
 
-  const Geocentric &Geocentric::WGS84()
+  const Geocentric& Geocentric::WGS84()
   {
     static const Geocentric wgs84(Constants::WGS84_a(), Constants::WGS84_f());
     return wgs84;
   }
 
   void Geocentric::IntForward(real lat, real lon, real h,
-                              real &X, real &Y, real &Z,
+                              real& X, real& Y, real& Z,
                               real M[dim2_]) const
   {
     real sphi, cphi, slam, clam;
@@ -48,17 +48,16 @@ namespace GeographicLib
   }
 
   void Geocentric::IntReverse(real X, real Y, real Z,
-                              real &lat, real &lon, real &h,
+                              real& lat, real& lon, real& h,
                               real M[dim2_]) const
   {
     real
-        R = Math::hypot(X, Y),
-        slam = R != 0 ? Y / R : 0,
-        clam = R != 0 ? X / R : 1;
+      R = Math::hypot(X, Y),
+      slam = R != 0 ? Y / R : 0,
+      clam = R != 0 ? X / R : 1;
     h = Math::hypot(R, Z); // Distance to center of earth
     real sphi, cphi;
-    if (h > _maxrad)
-    {
+    if (h > _maxrad) {
       // We really far away (> 12 million light years); treat the earth as a
       // point and h, above, is an acceptable approximation to the height.
       // This avoids overflow, e.g., in the computation of disc below.  It's
@@ -71,9 +70,7 @@ namespace GeographicLib
       real H = Math::hypot(Z / 2, R);
       sphi = (Z / 2) / H;
       cphi = R / H;
-    }
-    else if (_e4a == 0)
-    {
+    } else if (_e4a == 0) {
       // Treat the spherical case.  Dealing with underflow in the general case
       // with _e2 = 0 is difficult.  Origin maps to N pole same as with
       // ellipsoid.
@@ -81,29 +78,25 @@ namespace GeographicLib
       sphi = (h == 0 ? 1 : Z) / H;
       cphi = R / H;
       h -= _a;
-    }
-    else
-    {
+    } else {
       // Treat prolate spheroids by swapping R and Z here and by switching
       // the arguments to phi = atan2(...) at the end.
       real
-          p = Math::sq(R / _a),
-          q = _e2m * Math::sq(Z / _a),
-          r = (p + q - _e4a) / 6;
+        p = Math::sq(R / _a),
+        q = _e2m * Math::sq(Z / _a),
+        r = (p + q - _e4a) / 6;
       if (_f < 0)
         swap(p, q);
-      if (!(_e4a * q == 0 && r <= 0))
-      {
+      if (!(_e4a * q == 0 && r <= 0)) {
         real
-            // Avoid possible division by zero when r = 0 by multiplying
-            // equations for s and t by r^3 and r, resp.
-            S = _e4a * p * q / 4, // S = r^3 * s
-            r2 = Math::sq(r),
-            r3 = r * r2,
-            disc = S * (2 * r3 + S);
+          // Avoid possible division by zero when r = 0 by multiplying
+          // equations for s and t by r^3 and r, resp.
+          S = _e4a * p * q / 4, // S = r^3 * s
+          r2 = Math::sq(r),
+          r3 = r * r2,
+          disc = S * (2 * r3 + S);
         real u = r;
-        if (disc >= 0)
-        {
+        if (disc >= 0) {
           real T3 = S + r3;
           // Pick the sign on the sqrt to maximize abs(T3).  This minimizes
           // loss of precision due to cancellation.  The result is unchanged
@@ -113,9 +106,7 @@ namespace GeographicLib
           real T = Math::cbrt(T3); // T = r * t
           // T can be zero; but then r2 / T -> 0.
           u += T + (T != 0 ? r2 / T : 0);
-        }
-        else
-        {
+        } else {
           // T is complex, but the way u is defined the result is real.
           real ang = atan2(sqrt(-disc), -(S + r3));
           // There are three possible cube roots.  We choose the root which
@@ -123,25 +114,23 @@ namespace GeographicLib
           u += 2 * r * cos(ang / 3);
         }
         real
-            v = sqrt(Math::sq(u) + _e4a * q), // guaranteed positive
-            // Avoid loss of accuracy when u < 0.  Underflow doesn't occur in
-            // e4 * q / (v - u) because u ~ e^4 when q is small and u < 0.
-            uv = u < 0 ? _e4a * q / (v - u) : u + v, // u+v, guaranteed positive
-            // Need to guard against w going negative due to roundoff in uv - q.
-            w = max(real(0), _e2a * (uv - q) / (2 * v)),
-            // Rearrange expression for k to avoid loss of accuracy due to
-            // subtraction.  Division by 0 not possible because uv > 0, w >= 0.
-            k = uv / (sqrt(uv + Math::sq(w)) + w),
-            k1 = _f >= 0 ? k : k - _e2,
-            k2 = _f >= 0 ? k + _e2 : k,
-            d = k1 * R / k2,
-            H = Math::hypot(Z / k1, R / k2);
+          v = sqrt(Math::sq(u) + _e4a * q), // guaranteed positive
+          // Avoid loss of accuracy when u < 0.  Underflow doesn't occur in
+          // e4 * q / (v - u) because u ~ e^4 when q is small and u < 0.
+          uv = u < 0 ? _e4a * q / (v - u) : u + v, // u+v, guaranteed positive
+          // Need to guard against w going negative due to roundoff in uv - q.
+          w = max(real(0), _e2a * (uv - q) / (2 * v)),
+          // Rearrange expression for k to avoid loss of accuracy due to
+          // subtraction.  Division by 0 not possible because uv > 0, w >= 0.
+          k = uv / (sqrt(uv + Math::sq(w)) + w),
+          k1 = _f >= 0 ? k : k - _e2,
+          k2 = _f >= 0 ? k + _e2 : k,
+          d = k1 * R / k2,
+          H = Math::hypot(Z / k1, R / k2);
         sphi = (Z / k1) / H;
         cphi = (R / k2) / H;
         h = (1 - _e2m / k1) * Math::hypot(d, Z);
-      }
-      else
-      { // e4 * q == 0 && r <= 0
+      } else { // e4 * q == 0 && r <= 0
         // This leads to k = 0 (oblate, equatorial plane) and k + e^2 = 0
         // (prolate, rotation axis) and the generation of 0/0 in the general
         // formulas for phi and h.  using the general formula and division by 0
@@ -149,9 +138,9 @@ namespace GeographicLib
         // f > 0: z -> 0, k      ->   e2 * sqrt(q)/sqrt(e4 - p)
         // f < 0: R -> 0, k + e2 -> - e2 * sqrt(q)/sqrt(e4 - p)
         real
-            zz = sqrt((_f >= 0 ? _e4a - p : p) / _e2m),
-            xx = sqrt(_f < 0 ? _e4a - p : p),
-            H = Math::hypot(zz, xx);
+          zz = sqrt((_f >= 0 ? _e4a - p : p) / _e2m),
+          xx = sqrt(_f < 0 ? _e4a - p : p),
+          H = Math::hypot(zz, xx);
         sphi = zz / H;
         cphi = xx / H;
         if (Z < 0)

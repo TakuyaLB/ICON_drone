@@ -8,7 +8,7 @@ namespace fast_planner
   {
   }
 
-  VisibilityUtil::VisibilityUtil(const std::shared_ptr<rclcpp::Node> &nh)
+  VisibilityUtil::VisibilityUtil(const std::shared_ptr<rclcpp::Node>& nh)
   {
 
     // nh_ = nh;
@@ -28,7 +28,7 @@ namespace fast_planner
   {
   }
 
-  void VisibilityUtil::setEDTEnvironment(const EDTEnvironment::Ptr &edt)
+  void VisibilityUtil::setEDTEnvironment(const EDTEnvironment::Ptr& edt)
   {
     edt_env_ = edt;
     resolution_ = edt_env_->sdf_map_->getResolution();
@@ -37,8 +37,8 @@ namespace fast_planner
     offset_ = Eigen::Vector3d(0.5, 0.5, 0.5) - origin / resolution_;
   }
 
-  Eigen::Vector3d VisibilityUtil::getMinDistVoxel(const Eigen::Vector3d &q1, const Eigen::Vector3d &q2,
-                                                  const Eigen::Vector3d &offset, const double &res)
+  Eigen::Vector3d VisibilityUtil::getMinDistVoxel(const Eigen::Vector3d& q1, const Eigen::Vector3d& q2,
+                                                  const Eigen::Vector3d& offset, const double& res)
   {
     Eigen::Vector3d qk, min_pt;
     Eigen::Vector3i pt_id, min_id;
@@ -46,16 +46,14 @@ namespace fast_planner
 
     caster_->setInput(q1 / res, q2 / res);
 
-    while (caster_->step(qk))
-    {
+    while (caster_->step(qk)) {
       pt_id(0) = qk(0) + offset(0);
       pt_id(1) = qk(1) + offset(1);
       pt_id(2) = qk(2) + offset(2);
 
       dist = edt_env_->sdf_map_->getDistance(pt_id);
 
-      if (dist < min_dist)
-      {
+      if (dist < min_dist) {
         // projection should be on viewing ray
         min_dist = dist;
         min_id = pt_id;
@@ -66,10 +64,10 @@ namespace fast_planner
     return min_pt;
   }
 
-  Eigen::Vector3d VisibilityUtil::getMinDistVoxelOnLine(const Eigen::Vector3d &q1,
-                                                        const Eigen::Vector3d &q2,
-                                                        const Eigen::Vector3d &offset, const double &res,
-                                                        int &state, Eigen::Vector3d &block)
+  Eigen::Vector3d VisibilityUtil::getMinDistVoxelOnLine(const Eigen::Vector3d& q1,
+                                                        const Eigen::Vector3d& q2,
+                                                        const Eigen::Vector3d& offset, const double& res,
+                                                        int& state, Eigen::Vector3d& block)
   {
     Eigen::Vector3d tmp;
     Eigen::Vector3i pt_id;
@@ -80,32 +78,25 @@ namespace fast_planner
     state = 0;
 
     caster_->setInput(q1 / res, q2 / res);
-    while (caster_->step(tmp))
-    {
+    while (caster_->step(tmp)) {
       pt_id(0) = tmp(0) + offset(0);
       pt_id(1) = tmp(1) + offset(1);
       pt_id(2) = tmp(2) + offset(2);
       dist = edt_env_->sdf_map_->getDistance(pt_id);
 
-      if (dist < min_dist)
-      {
+      if (dist < min_dist) {
         edt_env_->sdf_map_->indexToPos(pt_id, tmp);
-        if (dist < 1e-3)
-        {
+        if (dist < 1e-3) {
           min_dist = dist;
           min_pt = tmp;
           state = -1;
-        }
-        else if (dist < 1.2)
-        {
+        } else if (dist < 1.2) {
           // projection on the line?
           edt_env_->evaluateEDTWithGrad(tmp, -1, dist, grad);
-          if (grad.norm() > 1e-3)
-          {
+          if (grad.norm() > 1e-3) {
             qb = tmp - grad.normalized() * dist;
             double proj = (qb - q1).dot(dir) / norm;
-            if (proj > 0.01 && proj < 0.99)
-            {
+            if (proj > 0.01 && proj < 0.99) {
               min_dist = dist;
               min_pt = tmp;
               state = 1;
@@ -118,23 +109,21 @@ namespace fast_planner
     return min_pt;
   }
 
-  bool VisibilityUtil::lineVisib(const Eigen::Vector3d &p1, const Eigen::Vector3d &p2,
-                                 Eigen::Vector3d &pc)
+  bool VisibilityUtil::lineVisib(const Eigen::Vector3d& p1, const Eigen::Vector3d& p2,
+                                 Eigen::Vector3d& pc)
   {
     Eigen::Vector3d ray_pt, grad, pt;
     Eigen::Vector3i pt_id;
     double dist;
 
     caster_->setInput(p1 / resolution_, p2 / resolution_);
-    while (caster_->step(ray_pt))
-    {
+    while (caster_->step(ray_pt)) {
       pt_id(0) = ray_pt(0) + offset_(0);
       pt_id(1) = ray_pt(1) + offset_(1);
       pt_id(2) = ray_pt(2) + offset_(2);
       edt_env_->sdf_map_->indexToPos(pt_id, pt);
       edt_env_->evaluateEDTWithGrad(pt, -1, dist, grad);
-      if (dist <= min_visib_)
-      {
+      if (dist <= min_visib_) {
         edt_env_->sdf_map_->indexToPos(pt_id, pc);
         return false;
       }
@@ -142,22 +131,19 @@ namespace fast_planner
     return true;
   }
 
-  void VisibilityUtil::findVisibPairs(const vector<Eigen::Vector3d> &pts, vector<VisiblePair> &pairs)
+  void VisibilityUtil::findVisibPairs(const vector<Eigen::Vector3d>& pts, vector<VisiblePair>& pairs)
   {
     int know_num = 0;
     pairs.clear();
     int cur_j, prev_j = -1;
-    for (int i = 0; i < pts.size() - visible_num_; ++i)
-    {
+    for (int i = 0; i < pts.size() - visible_num_; ++i) {
       Eigen::Vector3d qi = pts[i];
       Eigen::Vector3d qj, qb;
       // find the first qj not seen by qi
       cur_j = -1;
-      for (int j = i + visible_num_; j < pts.size(); ++j)
-      {
+      for (int j = i + visible_num_; j < pts.size(); ++j) {
         qj = pts[j];
-        if (!lineVisib(qi, qj, qb))
-        {
+        if (!lineVisib(qi, qj, qb)) {
           cur_j = j;
           break;
         }
@@ -171,8 +157,7 @@ namespace fast_planner
       Eigen::Vector3d grad;
       double dist;
       edt_env_->evaluateEDTWithGrad(qb, -1, dist, grad);
-      if (grad.norm() > 1e-3)
-      {
+      if (grad.norm() > 1e-3) {
         grad.normalize();
         Eigen::Vector3d dir = (qj - qi).normalized();
         Eigen::Vector3d push = grad - grad.dot(dir) * dir;
@@ -187,20 +172,17 @@ namespace fast_planner
     }
   }
 
-  bool VisibilityUtil::findUnknownPoint(NonUniformBspline &traj, Eigen::Vector3d &point, double &time)
+  bool VisibilityUtil::findUnknownPoint(NonUniformBspline& traj, Eigen::Vector3d& point, double& time)
   {
     Eigen::Vector3d pt = traj.evaluateDeBoorT(0.0);
-    if (edt_env_->sdf_map_->getOccupancy(pt) == SDFMap::UNKNOWN)
-    { // no initialization of map
+    if (edt_env_->sdf_map_->getOccupancy(pt) == SDFMap::UNKNOWN) { // no initialization of map
       return false;
     }
     double duration = traj.getTimeSum();
     bool found = false;
-    for (double t = 0.05; t <= duration + 1e-3; t += 0.05)
-    {
+    for (double t = 0.05; t <= duration + 1e-3; t += 0.05) {
       pt = traj.evaluateDeBoorT(t);
-      if (edt_env_->sdf_map_->getOccupancy(pt) == SDFMap::UNKNOWN)
-      {
+      if (edt_env_->sdf_map_->getOccupancy(pt) == SDFMap::UNKNOWN) {
         found = true;
         point = pt;
         time = t;
@@ -213,12 +195,10 @@ namespace fast_planner
     // go a little bit forward
     double forward = 0.0;
     Eigen::Vector3d prev = point;
-    for (double t = time + 0.05; t <= duration + 1e-3; t += 0.05)
-    {
+    for (double t = time + 0.05; t <= duration + 1e-3; t += 0.05) {
       Eigen::Vector3d cur = traj.evaluateDeBoorT(t);
       forward += (cur - prev).norm();
-      if (forward > forward_)
-      {
+      if (forward > forward_) {
         point = cur;
         time = t;
         break;
@@ -229,33 +209,28 @@ namespace fast_planner
     return true;
   }
 
-  bool VisibilityUtil::findCriticalPoint(NonUniformBspline &traj, const Eigen::Vector3d &unknown_pt,
-                                         const double &unknown_t, Eigen::Vector3d &pc, double &tc)
+  bool VisibilityUtil::findCriticalPoint(NonUniformBspline& traj, const Eigen::Vector3d& unknown_pt,
+                                         const double& unknown_t, Eigen::Vector3d& pc, double& tc)
   {
     Eigen::Vector3d pt, pb;
     double tb = -10.0;
     // coarse finding backward
-    for (double t = unknown_t - 0.2; t >= 1e-3; t -= 0.2)
-    {
+    for (double t = unknown_t - 0.2; t >= 1e-3; t -= 0.2) {
       Eigen::Vector3d pt = traj.evaluateDeBoorT(t);
-      if (!lineVisib(unknown_pt, pt, pb))
-      {
+      if (!lineVisib(unknown_pt, pt, pb)) {
         tb = t;
         break;
       }
     }
-    if (tb < -5)
-    {
+    if (tb < -5) {
       // std::cout << "all pt visible" << std::endl;
       return false;
     }
 
     // fine finding forward
-    for (double t = tb + 0.01; t <= unknown_t + 1e-3; t += 0.01)
-    {
+    for (double t = tb + 0.01; t <= unknown_t + 1e-3; t += 0.01) {
       pt = traj.evaluateDeBoorT(t);
-      if (lineVisib(unknown_pt, pt, pb))
-      {
+      if (lineVisib(unknown_pt, pt, pb)) {
         break;
       }
       tc = t;
@@ -264,17 +239,16 @@ namespace fast_planner
     return true;
   }
 
-  bool VisibilityUtil::findDirAndIdx(NonUniformBspline &traj, const double &unknown_t,
-                                     const double &crit_t, Eigen::Vector3d &dir, int &idx,
-                                     Eigen::Vector3d &min_pt)
+  bool VisibilityUtil::findDirAndIdx(NonUniformBspline& traj, const double& unknown_t,
+                                     const double& crit_t, Eigen::Vector3d& dir, int& idx,
+                                     Eigen::Vector3d& min_pt)
   {
     // max speed to unknown pt
     // double mean_v = 0.0;
     // int num_v = 0;
     double max_v;
     auto vel = traj.getDerivative();
-    for (double t = 0; t <= unknown_t; t += 0.1)
-    {
+    for (double t = 0; t <= unknown_t; t += 0.1) {
       double vt = vel.evaluateDeBoorT(t).norm();
       max_v = max(max_v, vt);
       // mean_v += vt;
@@ -291,11 +265,9 @@ namespace fast_planner
     Eigen::Vector3d unknown = traj.evaluateDeBoorT(unknown_t);
     Eigen::Vector3d critic = traj.evaluateDeBoorT(crit_t);
     Eigen::Vector3d v = (critic - unknown).normalized();
-    for (double n = 0.0; n <= dist1 + 1e-3; n += 0.1)
-    {
+    for (double n = 0.0; n <= dist1 + 1e-3; n += 0.1) {
       Eigen::Vector3d pv = unknown + v * n;
-      if (edt_env_->sdf_map_->getDistance(pv) <= resolution_)
-      {
+      if (edt_env_->sdf_map_->getDistance(pv) <= resolution_) {
         dist1 = n - safe_margin_;
         break;
       }
@@ -311,32 +283,28 @@ namespace fast_planner
     int idb = crit_t / dt + 1;
     Eigen::MatrixXd pts = traj.getControlPoint();
 
-    for (int i = idu; i >= 3; --i)
-    {
+    for (int i = idu; i >= 3; --i) {
       Eigen::Vector3d pt = pts.row(i);
       Eigen::Vector3d dl = ((pt - unknown).dot(v)) * v;
       Eigen::Vector3d dn = (pt - unknown) - dl;
       double cost = dn.squaredNorm();
-      if (dl.norm() < dist1)
-      {
+      if (dl.norm() < dist1) {
         cost += wnl_ * pow(dl.norm() - dist1, 2);
       }
-      if (cost < min_cost)
-      {
+      if (cost < min_cost) {
         min_cost = cost;
         idx = i;
         min_pt = pt;
       }
     }
-    if (idx > idb)
-    {
+    if (idx > idb) {
       // std::cout << "min pt in front of critic" << std::endl;
       return false;
     }
     // std::cout << "idx: " << idx << std::endl;
   }
 
-  void VisibilityUtil::calcViewConstraint(NonUniformBspline &traj, ViewConstraint &cons)
+  void VisibilityUtil::calcViewConstraint(NonUniformBspline& traj, ViewConstraint& cons)
   {
     // ROS_WARN("find visib constraint");
     cons.idx_ = -1;
@@ -364,7 +332,7 @@ namespace fast_planner
 
   /* precompute the blocking points of the trajectory which will be used for
    * evaluating the visibility cost */
-  vector<Eigen::Vector3d> VisibilityUtil::precomputeForVisibility(const vector<Eigen::Vector3d> &ctrl_pts,
+  vector<Eigen::Vector3d> VisibilityUtil::precomputeForVisibility(const vector<Eigen::Vector3d>& ctrl_pts,
                                                                   bool debug)
   {
     int n = ctrl_pts.size() - visible_num_;
@@ -376,21 +344,16 @@ namespace fast_planner
 
     Eigen::Vector3d offset = Eigen::Vector3d(0.5, 0.5, 0.5) - origin / res;
 
-    for (int j = ctrl_pts.size() - 1; j >= visible_num_; --j)
-    {
+    for (int j = ctrl_pts.size() - 1; j >= visible_num_; --j) {
       // if in known space for some times, skip
       // TODO: better condition of unknown space?
       Eigen::Vector3d qj = ctrl_pts[j];
       int i = j - visible_num_;
       double d = edt_env_->sdf_map_->getDistance(qj);
-      if (d < 9999)
-      {
-        if (unknwon_num < 5)
-        {
+      if (d < 9999) {
+        if (unknwon_num < 5) {
           ++unknwon_num;
-        }
-        else
-        {
+        } else {
           block_pts[i](2) = -10086;
           continue;
         }
@@ -399,20 +362,13 @@ namespace fast_planner
       Eigen::Vector3d qi = ctrl_pts[i], block;
       int state;
       Eigen::Vector3d min_pt = getMinDistVoxelOnLine(qi, qj, offset, res, state, block);
-      if (state == 1)
-      {
+      if (state == 1) {
         block_pts[i] = block;
-      }
-      else if (state == -1)
-      {
+      } else if (state == -1) {
         block_pts[i] = getVirtualBlockPt(ctrl_pts, i, j, min_pt);
-      }
-      else if (state == 0)
-      {
+      } else if (state == 0) {
         block_pts[i](2) = -10086;
-      }
-      else
-      {
+      } else {
         // ROS_ERROR("WHAT?");
         RCLCPP_ERROR(nh_->get_logger(), "Failed to open file");
       }
@@ -454,19 +410,17 @@ namespace fast_planner
     return block_pts;
   }
 
-  Eigen::Vector3d VisibilityUtil::getVirtualBlockPt(const vector<Eigen::Vector3d> &q, int i, int j,
-                                                    const Eigen::Vector3d &min_pt)
+  Eigen::Vector3d VisibilityUtil::getVirtualBlockPt(const vector<Eigen::Vector3d>& q, int i, int j,
+                                                    const Eigen::Vector3d& min_pt)
   {
     Eigen::Vector3d qij = q[j] - q[i];
     Eigen::Vector3d qkm, qk;
     double min_dot = 1000;
 
-    for (int k = i; k <= j; ++k)
-    {
+    for (int k = i; k <= j; ++k) {
       qkm = q[k] - min_pt;
       double dot = fabs(qkm.dot(qij));
-      if (dot < min_dot)
-      {
+      if (dot < min_dot) {
         min_dot = dot;
         qk = q[k];
       }

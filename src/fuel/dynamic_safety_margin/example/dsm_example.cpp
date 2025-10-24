@@ -3,6 +3,6 @@
 
 int main()
 {
-    std::cout << "dsm example is running" << std::endl;
-    return 0;
+  std::cout << "dsm example is running" << std::endl;
+  return 0;
 }

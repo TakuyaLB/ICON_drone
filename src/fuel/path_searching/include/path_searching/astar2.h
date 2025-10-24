@@ -29,7 +29,7 @@ namespace fast_planner
     {
       parent = NULL;
     }
-    ~Node() {};
+    ~Node(){};
   };
   typedef Node* NodePtr;
 
@@ -47,8 +47,7 @@ namespace fast_planner
   public:
     Astar();
     ~Astar();
-    enum
-    {
+    enum {
       REACH_END = 1,
       NO_PATH = 2
     };

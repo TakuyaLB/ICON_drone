@@ -30,10 +30,8 @@ namespace ctrl_manager
     VoxelMapParam map_param;
     auto request = std::make_shared<quadrotor_msgs::srv::GetMapParam::Request>();
 
-    while (!map_param_client_->wait_for_service(1s))
-    {
-      if (!rclcpp::ok())
-      {
+    while (!map_param_client_->wait_for_service(1s)) {
+      if (!rclcpp::ok()) {
         RCLCPP_ERROR(node_->get_logger(), "Interrupted while waiting for the service. Exiting.");
         return false;
       }
@@ -41,8 +39,7 @@ namespace ctrl_manager
     }
 
     auto result = map_param_client_->async_send_request(request);
-    if (rclcpp::spin_until_future_complete(node_, result) == rclcpp::FutureReturnCode::SUCCESS)
-    {
+    if (rclcpp::spin_until_future_complete(node_, result) == rclcpp::FutureReturnCode::SUCCESS) {
       auto response = result.get();
 
       // Convert response to MapParam struct and store it
@@ -69,9 +66,7 @@ namespace ctrl_manager
 
       RCLCPP_INFO(node_->get_logger(), "Map param updated successfully with map_size: [%.2f, %.2f, %.2f]",
                   map_param.map_size_.x(), map_param.map_size_.y(), map_param.map_size_.z());
-    }
-    else
-    {
+    } else {
       RCLCPP_ERROR(node_->get_logger(), "Map param service call failed");
       return false;
     }
@@ -90,11 +85,9 @@ namespace ctrl_manager
     std::vector<double> distance_buffer_neg;
 
     // If service is not available, try using cached data
-    if (!map_data_client_->wait_for_service(std::chrono::milliseconds(100)))
-    {
+    if (!map_data_client_->wait_for_service(std::chrono::milliseconds(100))) {
       std::lock_guard<std::mutex> lk(cache_mtx_);
-      if (!cache_valid_)
-      {
+      if (!cache_valid_) {
         RCLCPP_ERROR(node_->get_logger(), "MapData service unavailable and no cache yet");
         return false;
       }
@@ -122,10 +115,8 @@ namespace ctrl_manager
     bool ready = false;
 
     // Wait until ready or timeout
-    while (rclcpp::ok() && std::chrono::steady_clock::now() < deadline)
-    {
-      if (fut.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::ready)
-      {
+    while (rclcpp::ok() && std::chrono::steady_clock::now() < deadline) {
+      if (fut.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::ready) {
         ready = true;
         break;
       }
@@ -133,11 +124,9 @@ namespace ctrl_manager
     }
 
     // Timeout: use cached map
-    if (!ready)
-    {
+    if (!ready) {
       std::lock_guard<std::mutex> lk(cache_mtx_);
-      if (!cache_valid_)
-      {
+      if (!cache_valid_) {
         RCLCPP_WARN(node_->get_logger(), "MapData request timeout and no cache yet");
         return false;
       }
@@ -164,8 +153,7 @@ namespace ctrl_manager
     // checksum verification
     std::string local_checksum = computeMD5(distance_buffer);
     std::string distance_buffer_checksum_received = resp->checksum;
-    if (local_checksum != distance_buffer_checksum_received)
-    {
+    if (local_checksum != distance_buffer_checksum_received) {
       RCLCPP_ERROR(node_->get_logger(),
                    "distance_buffer Checksum mismatch! expected=%s, received=%s",
                    distance_buffer_checksum_received.c_str(), local_checksum.c_str());
@@ -205,16 +193,14 @@ namespace ctrl_manager
   // TODO: Not working yet, Asynchronous version of updateMapData with timeout and caching
   void ServiceManager::asyncUpdateMapData(std::shared_ptr<VoxelMap> voxel_map_ptr)
   {
-    if (!map_data_client_->service_is_ready())
-    {
+    if (!map_data_client_->service_is_ready()) {
       RCLCPP_WARN(node_->get_logger(), "get_map_Data not ready; skipping request");
       return;
     }
 
     // A request is already in flight; do not queue another.
     bool expected = false;
-    if (!request_in_flight_.compare_exchange_strong(expected, true))
-    {
+    if (!request_in_flight_.compare_exchange_strong(expected, true)) {
       return;
     }
 
@@ -223,8 +209,7 @@ namespace ctrl_manager
     map_data_client_->async_send_request(
       request,
       [this, voxel_map_ptr](
-        rclcpp::Client<quadrotor_msgs::srv::GetMapData>::SharedFuture future)
-      {
+        rclcpp::Client<quadrotor_msgs::srv::GetMapData>::SharedFuture future) {
         this->onMapDataResponse(std::move(future), voxel_map_ptr);
       });
   }
@@ -236,8 +221,7 @@ namespace ctrl_manager
   {
     request_in_flight_.store(false);
 
-    try
-    {
+    try {
       quadrotor_msgs::srv::GetMapData::Response::SharedPtr resp_ptr = future.get();
 
       std::size_t occ_sz = resp_ptr->occupancy_buffer.size();
@@ -265,9 +249,7 @@ namespace ctrl_manager
                   inf_sz,
                   dis_sz,
                   disneg_sz);
-    }
-    catch (const std::exception& e)
-    {
+    } catch (const std::exception& e) {
       RCLCPP_ERROR(node_->get_logger(), "Async MapData failed: %s", e.what());
     }
   }

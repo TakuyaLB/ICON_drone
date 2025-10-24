@@ -76,11 +76,9 @@ namespace fast_planner
     edt_env_->sdf_map_->getUpdatedBox(update_min, update_max, true);
 
     // Removed changed frontiers in updated map
-    auto resetFlag = [&](list<Frontier>::iterator& iter, list<Frontier>& frontiers)
-    {
+    auto resetFlag = [&](list<Frontier>::iterator& iter, list<Frontier>& frontiers) {
       Eigen::Vector3i idx;
-      for (auto cell : iter->cells_)
-      {
+      for (auto cell : iter->cells_) {
         edt_env_->sdf_map_->posToIndex(cell, idx);
         frontier_flag_[toadr(idx)] = 0;
       }
@@ -91,23 +89,18 @@ namespace fast_planner
 
     removed_ids_.clear();
     int rmv_idx = 0;
-    for (auto iter = frontiers_.begin(); iter != frontiers_.end();)
-    {
+    for (auto iter = frontiers_.begin(); iter != frontiers_.end();) {
       if (haveOverlap(iter->box_min_, iter->box_max_, update_min, update_max) &&
-          isFrontierChanged(*iter))
-      {
+          isFrontierChanged(*iter)) {
         resetFlag(iter, frontiers_);
         removed_ids_.push_back(rmv_idx);
-      }
-      else
-      {
+      } else {
         ++rmv_idx;
         ++iter;
       }
     }
     // std::cout << "After remove: " << frontiers_.size() << std::endl;
-    for (auto iter = dormant_frontiers_.begin(); iter != dormant_frontiers_.end();)
-    {
+    for (auto iter = dormant_frontiers_.begin(); iter != dormant_frontiers_.end();) {
       if (haveOverlap(iter->box_min_, iter->box_max_, update_min, update_max) &&
           isFrontierChanged(*iter))
         resetFlag(iter, dormant_frontiers_);
@@ -120,8 +113,7 @@ namespace fast_planner
     Vector3d search_max = update_max + Vector3d(1, 1, 0.5);
     Vector3d box_min, box_max;
     edt_env_->sdf_map_->getBox(box_min, box_max);
-    for (int k = 0; k < 3; ++k)
-    {
+    for (int k = 0; k < 3; ++k) {
       search_min[k] = max(search_min[k], box_min[k]);
       search_max[k] = min(search_max[k], box_max[k]);
     }
@@ -131,12 +123,10 @@ namespace fast_planner
 
     for (int x = min_id(0); x <= max_id(0); ++x)
       for (int y = min_id(1); y <= max_id(1); ++y)
-        for (int z = min_id(2); z <= max_id(2); ++z)
-        {
+        for (int z = min_id(2); z <= max_id(2); ++z) {
           // Scanning the updated region to find seeds of frontiers
           Eigen::Vector3i cur(x, y, z);
-          if (frontier_flag_[toadr(cur)] == 0 && knownfree(cur) && isNeighborUnknown(cur))
-          {
+          if (frontier_flag_[toadr(cur)] == 0 && knownfree(cur) && isNeighborUnknown(cur)) {
             // Expand from the seed cell to find a complete frontier cluster
             expandFrontier(cur);
           }
@@ -163,13 +153,11 @@ namespace fast_planner
     frontier_flag_[toadr(first)] = 1;
 
     // Search frontier cluster based on region growing (distance clustering)
-    while (!cell_queue.empty())
-    {
+    while (!cell_queue.empty()) {
       auto cur = cell_queue.front();
       cell_queue.pop();
       auto nbrs = allNeighbors(cur);
-      for (auto nbr : nbrs)
-      {
+      for (auto nbr : nbrs) {
         // Qualified cell should be inside bounding box and frontier cell not clustered
         int adr = toadr(nbr);
         if (frontier_flag_[adr] == 1 || !edt_env_->sdf_map_->isInBox(nbr) ||
@@ -184,8 +172,7 @@ namespace fast_planner
         frontier_flag_[adr] = 1;
       }
     }
-    if (expanded.size() > cluster_min_)
-    {
+    if (expanded.size() > cluster_min_) {
       // Compute detailed info
       Frontier frontier;
       frontier.cells_ = expanded;
@@ -197,15 +184,12 @@ namespace fast_planner
   void FrontierFinder::splitLargeFrontiers(list<Frontier>& frontiers)
   {
     list<Frontier> splits, tmps;
-    for (auto it = frontiers.begin(); it != frontiers.end(); ++it)
-    {
+    for (auto it = frontiers.begin(); it != frontiers.end(); ++it) {
       // Check if each frontier needs to be split horizontally
-      if (splitHorizontally(*it, splits))
-      {
+      if (splitHorizontally(*it, splits)) {
         tmps.insert(tmps.end(), splits.begin(), splits.end());
         splits.clear();
-      }
-      else
+      } else
         tmps.push_back(*it);
     }
     frontiers = tmps;
@@ -216,10 +200,8 @@ namespace fast_planner
     // Split a frontier into small piece if it is too large
     auto mean = frontier.average_.head<2>();
     bool need_split = false;
-    for (auto cell : frontier.filtered_cells_)
-    {
-      if ((cell.head<2>() - mean).norm() > cluster_size_xy_)
-      {
+    for (auto cell : frontier.filtered_cells_) {
+      if ((cell.head<2>() - mean).norm() > cluster_size_xy_) {
         need_split = true;
         break;
       }
@@ -231,8 +213,7 @@ namespace fast_planner
     // Covariance matrix of cells
     Eigen::Matrix2d cov;
     cov.setZero();
-    for (auto cell : frontier.filtered_cells_)
-    {
+    for (auto cell : frontier.filtered_cells_) {
       Eigen::Vector2d diff = cell.head<2>() - mean;
       cov += diff * diff.transpose();
     }
@@ -244,10 +225,8 @@ namespace fast_planner
     auto vectors = es.eigenvectors().real();
     int max_idx;
     double max_eigenvalue = -1000000;
-    for (int i = 0; i < values.rows(); ++i)
-    {
-      if (values[i] > max_eigenvalue)
-      {
+    for (int i = 0; i < values.rows(); ++i) {
+      if (values[i] > max_eigenvalue) {
         max_idx = i;
         max_eigenvalue = values[i];
       }
@@ -258,8 +237,7 @@ namespace fast_planner
 
     // Split the frontier into two groups along the first PC
     Frontier ftr1, ftr2;
-    for (auto cell : frontier.cells_)
-    {
+    for (auto cell : frontier.cells_) {
       if ((cell.head<2>() - mean).dot(first_pc) >= 0)
         ftr1.cells_.push_back(cell);
       else
@@ -270,12 +248,10 @@ namespace fast_planner
 
     // Recursive call to split frontier that is still too large
     list<Frontier> splits2;
-    if (splitHorizontally(ftr1, splits2))
-    {
+    if (splitHorizontally(ftr1, splits2)) {
       splits.insert(splits.end(), splits2.begin(), splits2.end());
       splits2.clear();
-    }
-    else
+    } else
       splits.push_back(ftr1);
 
     if (splitHorizontally(ftr2, splits2))
@@ -291,12 +267,10 @@ namespace fast_planner
   {
     Vector3d pt;
     edt_env_->sdf_map_->indexToPos(idx, pt);
-    for (auto box : boxes)
-    {
+    for (auto box : boxes) {
       // Check if contained by a box
       bool inbox = true;
-      for (int i = 0; i < 3; ++i)
-      {
+      for (int i = 0; i < 3; ++i) {
         inbox = inbox && pt[i] > box.first[i] && pt[i] < box.second[i];
         if (!inbox)
           break;
@@ -315,19 +289,15 @@ namespace fast_planner
       // std::cout << "" << std::endl;
 
       // std::cout << "cost mat size remove: " << std::endl;
-      if (!removed_ids_.empty())
-      {
+      if (!removed_ids_.empty()) {
         // Delete path and cost for removed clusters
-        for (auto it = frontiers_.begin(); it != first_new_ftr_; ++it)
-        {
+        for (auto it = frontiers_.begin(); it != first_new_ftr_; ++it) {
           auto cost_iter = it->costs_.begin();
           auto path_iter = it->paths_.begin();
           int iter_idx = 0;
-          for (int i = 0; i < removed_ids_.size(); ++i)
-          {
+          for (int i = 0; i < removed_ids_.size(); ++i) {
             // Step iterator to the item to be removed
-            while (iter_idx < removed_ids_[i])
-            {
+            while (iter_idx < removed_ids_[i]) {
               ++cost_iter;
               ++path_iter;
               ++iter_idx;
@@ -341,8 +311,7 @@ namespace fast_planner
       }
     // std::cout << "" << std::endl;
 
-    auto updateCost = [](const list<Frontier>::iterator& it1, const list<Frontier>::iterator& it2)
-    {
+    auto updateCost = [](const list<Frontier>::iterator& it1, const list<Frontier>::iterator& it2) {
       // std::cout << "(" << it1->id_ << "," << it2->id_ << "), ";
       //  Search path from old cluster's top viewpoint to new cluster'
       Viewpoint& vui = it1->viewpoints_.front();
@@ -366,21 +335,17 @@ namespace fast_planner
 
     // Compute path and cost between new clusters
     for (auto it1 = first_new_ftr_; it1 != frontiers_.end(); ++it1)
-      for (auto it2 = it1; it2 != frontiers_.end(); ++it2)
-      {
-        if (it1 == it2)
-        {
+      for (auto it2 = it1; it2 != frontiers_.end(); ++it2) {
+        if (it1 == it2) {
           // std::cout << "(" << it1->id_ << "," << it2->id_ << "), ";
           it1->costs_.push_back(0);
           it1->paths_.push_back({});
-        }
-        else
+        } else
           updateCost(it1, it2);
       }
     // std::cout << "" << std::endl;
     // std::cout << "cost mat size final: " << std::endl;
-    for (auto ftr : frontiers_)
-    {
+    for (auto ftr : frontiers_) {
       // std::cout << "(" << ftr.costs_.size() << "," << ftr.paths_.size() << "), ";
       // std::cout << "" << std::endl;
     }
@@ -402,14 +367,12 @@ namespace fast_planner
       (ftr1.average_ * double(ftr1.cells_.size()) + ftr2.average_ * double(ftr2.cells_.size())) /
       (double(ftr1.cells_.size() + ftr2.cells_.size()));
     // Check if it can merge two frontier without exceeding size limit
-    for (auto c1 : ftr1.cells_)
-    {
+    for (auto c1 : ftr1.cells_) {
       auto diff = c1 - merged_avg;
       if (diff.head<2>().norm() > cluster_size_xy_ || diff[2] > cluster_size_z_)
         return false;
     }
-    for (auto c2 : ftr2.cells_)
-    {
+    for (auto c2 : ftr2.cells_) {
       auto diff = c2 - merged_avg;
       if (diff.head<2>().norm() > cluster_size_xy_ || diff[2] > cluster_size_z_)
         return false;
@@ -422,8 +385,7 @@ namespace fast_planner
   {
     // Check if two box have overlap part
     Vector3d bmin, bmax;
-    for (int i = 0; i < 3; ++i)
-    {
+    for (int i = 0; i < 3; ++i) {
       bmin[i] = max(min1[i], min2[i]);
       bmax[i] = min(max1[i], max2[i]);
       if (bmin[i] > bmax[i] + 1e-3)
@@ -434,8 +396,7 @@ namespace fast_planner
 
   bool FrontierFinder::isFrontierChanged(const Frontier& ft)
   {
-    for (auto cell : ft.cells_)
-    {
+    for (auto cell : ft.cells_) {
       Eigen::Vector3i idx;
       edt_env_->sdf_map_->posToIndex(cell, idx);
       if (!(knownfree(idx) && isNeighborUnknown(idx)))
@@ -450,11 +411,9 @@ namespace fast_planner
     ftr.average_.setZero();
     ftr.box_max_ = ftr.cells_.front();
     ftr.box_min_ = ftr.cells_.front();
-    for (auto cell : ftr.cells_)
-    {
+    for (auto cell : ftr.cells_) {
       ftr.average_ += cell;
-      for (int i = 0; i < 3; ++i)
-      {
+      for (int i = 0; i < 3; ++i) {
         ftr.box_min_[i] = min(ftr.box_min_[i], cell[i]);
         ftr.box_max_[i] = max(ftr.box_max_[i], cell[i]);
       }
@@ -471,24 +430,19 @@ namespace fast_planner
     int new_num = 0;
     int new_dormant_num = 0;
     // Try find viewpoints for each cluster and categorize them according to viewpoint number
-    for (auto& tmp_ftr : tmp_frontiers_)
-    {
+    for (auto& tmp_ftr : tmp_frontiers_) {
       // Search viewpoints around frontier
       sampleViewpoints(tmp_ftr);
-      if (!tmp_ftr.viewpoints_.empty())
-      {
+      if (!tmp_ftr.viewpoints_.empty()) {
         ++new_num;
         list<Frontier>::iterator inserted = frontiers_.insert(frontiers_.end(), tmp_ftr);
         // Sort the viewpoints by coverage fraction, best view in front
         sort(
           inserted->viewpoints_.begin(), inserted->viewpoints_.end(),
-          [](const Viewpoint& v1, const Viewpoint& v2)
-          { return v1.visib_num_ > v2.visib_num_; });
+          [](const Viewpoint& v1, const Viewpoint& v2) { return v1.visib_num_ > v2.visib_num_; });
         if (first_new_ftr_ == frontiers_.end())
           first_new_ftr_ = inserted;
-      }
-      else
-      {
+      } else {
         // Find no viewpoint, move cluster to dormant list
         dormant_frontiers_.push_back(tmp_ftr);
         ++new_dormant_num;
@@ -496,8 +450,7 @@ namespace fast_planner
     }
     // Reset indices of frontiers
     int idx = 0;
-    for (auto& ft : frontiers_)
-    {
+    for (auto& ft : frontiers_) {
       ft.id_ = idx++;
       // std::cout << ft.id_ << ", ";
     }
@@ -513,11 +466,9 @@ namespace fast_planner
     points.clear();
     yaws.clear();
     averages.clear();
-    for (auto frontier : frontiers_)
-    {
+    for (auto frontier : frontiers_) {
       bool no_view = true;
-      for (auto view : frontier.viewpoints_)
-      {
+      for (auto view : frontier.viewpoints_) {
         // Retrieve the first viewpoint that is far enough and has highest coverage
         if ((view.pos_ - cur_pos).norm() < min_candidate_dist_)
           continue;
@@ -527,8 +478,7 @@ namespace fast_planner
         no_view = false;
         break;
       }
-      if (no_view)
-      {
+      if (no_view) {
         // All viewpoints are very close, just use the first one (with highest coverage).
         auto view = frontier.viewpoints_.front();
         points.push_back(view.pos_);
@@ -544,19 +494,15 @@ namespace fast_planner
   {
     points.clear();
     yaws.clear();
-    for (auto id : ids)
-    {
+    for (auto id : ids) {
       // Scan all frontiers to find one with the same id
-      for (auto frontier : frontiers_)
-      {
-        if (frontier.id_ == id)
-        {
+      for (auto frontier : frontiers_) {
+        if (frontier.id_ == id) {
           // Get several top viewpoints that are far enough
           vector<Eigen::Vector3d> pts;
           vector<double> ys;
           int visib_thresh = frontier.viewpoints_.front().visib_num_ * max_decay;
-          for (auto view : frontier.viewpoints_)
-          {
+          for (auto view : frontier.viewpoints_) {
             if (pts.size() >= view_num || view.visib_num_ <= visib_thresh)
               break;
             if ((view.pos_ - cur_pos).norm() < min_candidate_dist_)
@@ -564,11 +510,9 @@ namespace fast_planner
             pts.push_back(view.pos_);
             ys.push_back(view.yaw_);
           }
-          if (pts.empty())
-          {
+          if (pts.empty()) {
             // All viewpoints are very close, ignore the distance limit
-            for (auto view : frontier.viewpoints_)
-            {
+            for (auto view : frontier.viewpoints_) {
               if (pts.size() >= view_num || view.visib_num_ <= visib_thresh)
                 break;
               pts.push_back(view.pos_);
@@ -600,8 +544,7 @@ namespace fast_planner
   void FrontierFinder::getFrontierBoxes(vector<pair<Eigen::Vector3d, Eigen::Vector3d>>& boxes)
   {
     boxes.clear();
-    for (auto frontier : frontiers_)
-    {
+    for (auto frontier : frontiers_) {
       Vector3d center = (frontier.box_max_ + frontier.box_min_) * 0.5;
       Vector3d scale = frontier.box_max_ - frontier.box_min_;
       boxes.push_back(make_pair(center, scale));
@@ -622,8 +565,7 @@ namespace fast_planner
     path.insert(path.end(), segment.begin(), segment.end());
 
     // Get paths of tour passing all clusters
-    for (int i = 0; i < frontier_ids.size() - 1; ++i)
-    {
+    for (int i = 0; i < frontier_ids.size() - 1; ++i) {
       // Move to path to next cluster
       auto path_iter = frontier_indexer[frontier_ids[i]]->paths_.begin();
       int next_idx = frontier_ids[i + 1];
@@ -637,15 +579,13 @@ namespace fast_planner
     const Vector3d& cur_pos, const Vector3d& cur_vel, const Vector3d cur_yaw,
     Eigen::MatrixXd& mat)
   {
-    if (false)
-    {
+    if (false) {
       // Use symmetric TSP formulation
       int dim = frontiers_.size() + 2;
       mat.resize(dim, dim); // current pose (0), sites, and virtual depot finally
 
       int i = 1, j = 1;
-      for (auto ftr : frontiers_)
-      {
+      for (auto ftr : frontiers_) {
         for (auto cs : ftr.costs_)
           mat(i, j++) = cs;
         ++i;
@@ -653,8 +593,7 @@ namespace fast_planner
       }
 
       // Costs from current pose to sites
-      for (auto ftr : frontiers_)
-      {
+      for (auto ftr : frontiers_) {
         Viewpoint vj = ftr.viewpoints_.front();
         vector<Vector3d> path;
         mat(0, j) = mat(j, 0) =
@@ -662,25 +601,20 @@ namespace fast_planner
         ++j;
       }
       // Costs from depot to sites, the same large vaule
-      for (j = 1; j < dim - 1; ++j)
-      {
+      for (j = 1; j < dim - 1; ++j) {
         mat(dim - 1, j) = mat(j, dim - 1) = 100;
       }
       // Zero cost to depot to ensure connection
       mat(0, dim - 1) = mat(dim - 1, 0) = -10000;
-    }
-    else
-    {
+    } else {
       // Use Asymmetric TSP
       int dimen = frontiers_.size();
       mat.resize(dimen + 1, dimen + 1);
       // //std::cout << "mat size: " << mat.rows() << ", " << mat.cols() << std::endl;
       // Fill block for clusters
       int i = 1, j = 1;
-      for (auto ftr : frontiers_)
-      {
-        for (auto cs : ftr.costs_)
-        {
+      for (auto ftr : frontiers_) {
+        for (auto cs : ftr.costs_) {
           // //std::cout << "(" << i << ", " << j << ")"
           // << ", ";
           mat(i, j++) = cs;
@@ -692,8 +626,7 @@ namespace fast_planner
 
       // Fill block from current state to clusters
       mat.leftCols<1>().setZero();
-      for (auto ftr : frontiers_)
-      {
+      for (auto ftr : frontiers_) {
         // //std::cout << "(0, " << j << ")"
         // << ", ";
         Viewpoint vj = ftr.viewpoints_.front();
@@ -720,12 +653,10 @@ namespace fast_planner
 
     vector<int> slice_gains;
     // Evaluate info gain of different slices
-    for (double phi_h = -M_PI_2; phi_h <= M_PI_2 + 1e-3; phi_h += M_PI / 18)
-    {
+    for (double phi_h = -M_PI_2; phi_h <= M_PI_2 + 1e-3; phi_h += M_PI / 18) {
       // Compute gain of one slice
       int gain = 0;
-      for (double phi_v = -vertical_angle_; phi_v <= vertical_angle_; phi_v += vertical_angle_ / 3)
-      {
+      for (double phi_v = -vertical_angle_; phi_v <= vertical_angle_; phi_v += vertical_angle_ / 3) {
         // Find endpoint of a ray
         Vector3d end;
         end[0] = sample[0] + ray_length_ * cos(phi_v) * cos(hc + phi_h);
@@ -735,8 +666,7 @@ namespace fast_planner
         // Do raycasting to check info gain
         Vector3i idx;
         raycaster_->input(sample, end);
-        while (raycaster_->nextId(idx))
-        {
+        while (raycaster_->nextId(idx)) {
           // Hit obstacle, stop the ray
           if (edt_env_->sdf_map_->getInflateOccupancy(idx) == 1 || !edt_env_->sdf_map_->isInBox(idx))
             break;
@@ -763,12 +693,10 @@ namespace fast_planner
     vps.clear();
     sort(
       yaw_gains.begin(), yaw_gains.end(),
-      [](const pair<double, int>& p1, const pair<double, int>& p2)
-      {
+      [](const pair<double, int>& p1, const pair<double, int>& p2) {
         return p1.second > p2.second;
       });
-    for (int i = 0; i < 3; ++i)
-    {
+    for (int i = 0; i < 3; ++i) {
       if (yaw_gains[i].second < min_visib_num_)
         break;
       Viewpoint vp = {sample, yaw_gains[i].first, yaw_gains[i].second};
@@ -786,8 +714,7 @@ namespace fast_planner
     // Evaluate sample viewpoints on circles, find ones that cover most cells
     for (double rc = candidate_rmin_, dr = (candidate_rmax_ - candidate_rmin_) / candidate_rnum_;
          rc <= candidate_rmax_ + 1e-3; rc += dr)
-      for (double phi = -M_PI; phi < M_PI; phi += candidate_dphi_)
-      {
+      for (double phi = -M_PI; phi < M_PI; phi += candidate_dphi_) {
         const Vector3d sample_pos = frontier.average_ + rc * Vector3d(cos(phi), sin(phi), 0);
 
         // Qualified viewpoint is in bounding box and in safe region
@@ -799,8 +726,7 @@ namespace fast_planner
         auto& cells = frontier.filtered_cells_;
         Eigen::Vector3d ref_dir = (cells.front() - sample_pos).normalized();
         double avg_yaw = 0.0;
-        for (int i = 1; i < cells.size(); ++i)
-        {
+        for (int i = 1; i < cells.size(); ++i) {
           Eigen::Vector3d dir = (cells[i] - sample_pos).normalized();
           double yaw = acos(dir.dot(ref_dir));
           if (ref_dir.cross(dir)[2] < 0)
@@ -811,8 +737,7 @@ namespace fast_planner
         wrapYaw(avg_yaw);
         // Compute the fraction of covered and visible cells
         int visib_num = countVisibleCells(sample_pos, avg_yaw, cells);
-        if (visib_num > min_visib_num_)
-        {
+        if (visib_num > min_visib_num_) {
           Viewpoint vp = {sample_pos, avg_yaw, visib_num};
           frontier.viewpoints_.push_back(vp);
           // int gain = findMaxGainYaw(sample_pos, frontier, sample_yaw);
@@ -826,16 +751,13 @@ namespace fast_planner
     Vector3d update_min, update_max;
     edt_env_->sdf_map_->getUpdatedBox(update_min, update_max);
 
-    auto checkChanges = [&](const list<Frontier>& frontiers)
-    {
-      for (auto ftr : frontiers)
-      {
+    auto checkChanges = [&](const list<Frontier>& frontiers) {
+      for (auto ftr : frontiers) {
         if (!haveOverlap(ftr.box_min_, ftr.box_max_, update_min, update_max))
           continue;
         const int change_thresh = min_view_finish_fraction_ * ftr.cells_.size();
         int change_num = 0;
-        for (auto cell : ftr.cells_)
-        {
+        for (auto cell : ftr.cells_) {
           Eigen::Vector3i idx;
           edt_env_->sdf_map_->posToIndex(cell, idx);
           if (!(knownfree(idx) && isNeighborUnknown(idx)) && ++change_num >= change_thresh)
@@ -856,8 +778,7 @@ namespace fast_planner
     const int vox_num = floor(min_candidate_clearance_ / resolution_);
     for (int x = -vox_num; x <= vox_num; ++x)
       for (int y = -vox_num; y <= vox_num; ++y)
-        for (int z = -1; z <= 1; ++z)
-        {
+        for (int z = -1; z <= 1; ++z) {
           Eigen::Vector3d vox;
           vox << pos[0] + x * resolution_, pos[1] + y * resolution_, pos[2] + z * resolution_;
           if (edt_env_->sdf_map_->getOccupancy(vox) == SDFMap::UNKNOWN)
@@ -872,8 +793,7 @@ namespace fast_planner
     percep_utils_->setPose(pos, yaw);
     int visib_num = 0;
     Eigen::Vector3i idx;
-    for (auto cell : cluster)
-    {
+    for (auto cell : cluster) {
       // Check if frontier cell is inside FOV
       if (!percep_utils_->insideFOV(cell))
         continue;
@@ -881,11 +801,9 @@ namespace fast_planner
       // Check if frontier cell is visible (not occulded by obstacles)
       raycaster_->input(cell, pos);
       bool visib = true;
-      while (raycaster_->nextId(idx))
-      {
+      while (raycaster_->nextId(idx)) {
         if (edt_env_->sdf_map_->getInflateOccupancy(idx) == 1 ||
-            edt_env_->sdf_map_->getOccupancy(idx) == SDFMap::UNKNOWN)
-        {
+            edt_env_->sdf_map_->getOccupancy(idx) == SDFMap::UNKNOWN) {
           visib = false;
           break;
         }
@@ -932,19 +850,16 @@ namespace fast_planner
     init_que.push(pt);
     // visited_flag_[toadr(pt)] = 1;
 
-    while (!init_que.empty())
-    {
+    while (!init_que.empty()) {
       cur = init_que.front();
       init_que.pop();
-      if (knownfree(cur))
-      {
+      if (knownfree(cur)) {
         start_idx = cur;
         break;
       }
 
       nbrs = sixNeighbors(cur);
-      for (auto nbr : nbrs)
-      {
+      for (auto nbr : nbrs) {
         int adr = toadr(nbr);
         // if (visited_flag_[adr] == 0)
         // {
@@ -983,10 +898,8 @@ namespace fast_planner
     Eigen::Vector3i tmp;
     int count = 0;
 
-    for (int x = -1; x <= 1; ++x)
-    {
-      for (int y = -1; y <= 1; ++y)
-      {
+    for (int x = -1; x <= 1; ++x) {
+      for (int y = -1; y <= 1; ++y) {
         if (x == 0 && y == 0)
           continue;
         tmp = voxel + Eigen::Vector3i(x, y, 0);
@@ -1005,8 +918,7 @@ namespace fast_planner
     int count = 0;
     for (int x = -1; x <= 1; ++x)
       for (int y = -1; y <= 1; ++y)
-        for (int z = -1; z <= 1; ++z)
-        {
+        for (int z = -1; z <= 1; ++z) {
           if (x == 0 && y == 0 && z == 0)
             continue;
           tmp = voxel + Eigen::Vector3i(x, y, z);
@@ -1019,8 +931,7 @@ namespace fast_planner
   {
     // At least one neighbor is unknown
     auto nbrs = sixNeighbors(voxel);
-    for (auto nbr : nbrs)
-    {
+    for (auto nbr : nbrs) {
       if (edt_env_->sdf_map_->getOccupancy(nbr) == SDFMap::UNKNOWN)
         return true;
     }

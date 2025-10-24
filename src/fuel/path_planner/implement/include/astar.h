@@ -26,7 +26,7 @@ public:
   {
     parent = NULL;
   }
-  ~Node() {};
+  ~Node(){};
 };
 typedef Node* NodePtr;
 
@@ -42,8 +42,7 @@ public:
 class Astar
 {
 public:
-  enum
-  {
+  enum {
     NO_PATH = 0,
     REACH_END = 1
   };

@@ -9,8 +9,7 @@
 #include <queue>
 #include <tuple>
 
-struct VoxelMapParam
-{
+struct VoxelMapParam {
   Eigen::Vector3d map_origin_, map_size_;               // map_orgin_ is theoretically the same asmap_min_boundary_, and map_size_ is basically useless
   Eigen::Vector3d map_min_boundary_, map_max_boundary_; // the coordinates of the two corners of the map
   Eigen::Vector3i map_voxel_num_;                       // number of voxels in each dimension
@@ -39,8 +38,7 @@ public:
   VoxelMap(const rclcpp::Logger& logger);
   ~VoxelMap() = default;
 
-  enum OCCUPANCY
-  {
+  enum OCCUPANCY {
     UNKNOWN = 0,
     FREE = 1,
     OCCUPIED = 2

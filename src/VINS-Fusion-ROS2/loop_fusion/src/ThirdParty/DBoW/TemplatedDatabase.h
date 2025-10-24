@@ -10,18 +10,18 @@
 #ifndef __D_T_TEMPLATED_DATABASE__
 #define __D_T_TEMPLATED_DATABASE__
 
-#include <vector>
-#include <numeric>
 #include <fstream>
-#include <string>
 #include <list>
+#include <numeric>
 #include <set>
+#include <string>
+#include <vector>
 
-#include "TemplatedVocabulary.h"
-#include "QueryResults.h"
-#include "ScoringObject.h"
 #include "BowVector.h"
 #include "FeatureVector.h"
+#include "QueryResults.h"
+#include "ScoringObject.h"
+#include "TemplatedVocabulary.h"
 
 #include "../DUtils/DUtils.h"
 
@@ -55,26 +55,26 @@ namespace DBoW2
      *   node id to store in the direct index when adding images
      */
     template <class T>
-    explicit TemplatedDatabase(const T &voc, bool use_di = true,
+    explicit TemplatedDatabase(const T& voc, bool use_di = true,
                                int di_levels = 0);
 
     /**
      * Copy constructor. Copies the vocabulary too
      * @param db object to copy
      */
-    TemplatedDatabase(const TemplatedDatabase<TDescriptor, F> &db);
+    TemplatedDatabase(const TemplatedDatabase<TDescriptor, F>& db);
 
     /**
      * Creates the database from a file
      * @param filename
      */
-    TemplatedDatabase(const std::string &filename);
+    TemplatedDatabase(const std::string& filename);
 
     /**
      * Creates the database from a file
      * @param filename
      */
-    TemplatedDatabase(const char *filename);
+    TemplatedDatabase(const char* filename);
 
     /**
      * Destructor
@@ -85,8 +85,8 @@ namespace DBoW2
      * Copies the given database and its vocabulary
      * @param db database to copy
      */
-    TemplatedDatabase<TDescriptor, F> &operator=(
-        const TemplatedDatabase<TDescriptor, F> &db);
+    TemplatedDatabase<TDescriptor, F>& operator=(
+      const TemplatedDatabase<TDescriptor, F>& db);
 
     /**
      * Sets the vocabulary to use and clears the content of the database.
@@ -94,7 +94,7 @@ namespace DBoW2
      * @param voc vocabulary to copy
      */
     template <class T>
-    inline void setVocabulary(const T &voc);
+    inline void setVocabulary(const T& voc);
 
     /**
      * Sets the vocabulary to use and the direct index parameters, and clears
@@ -106,13 +106,13 @@ namespace DBoW2
      *   node id to store in the direct index when adding images
      */
     template <class T>
-    void setVocabulary(const T &voc, bool use_di, int di_levels = 0);
+    void setVocabulary(const T& voc, bool use_di, int di_levels = 0);
 
     /**
      * Returns a pointer to the vocabulary used
      * @return vocabulary
      */
-    inline const TemplatedVocabulary<TDescriptor, F> *getVocabulary() const;
+    inline const TemplatedVocabulary<TDescriptor, F>* getVocabulary() const;
 
     /**
      * Allocates some memory for the direct and inverted indexes
@@ -129,8 +129,8 @@ namespace DBoW2
      * @param fvec if given, the vector of nodes and feature indexes is returned
      * @return id of new entry
      */
-    EntryId add(const std::vector<TDescriptor> &features,
-                BowVector *bowvec = NULL, FeatureVector *fvec = NULL);
+    EntryId add(const std::vector<TDescriptor>& features,
+                BowVector* bowvec = NULL, FeatureVector* fvec = NULL);
 
     /**
      * Adss an entry to the database and returns its index
@@ -139,8 +139,8 @@ namespace DBoW2
      *   direct index
      * @return id of new entry
      */
-    EntryId add(const BowVector &vec,
-                const FeatureVector &fec = FeatureVector());
+    EntryId add(const BowVector& vec,
+                const FeatureVector& fec = FeatureVector());
 
     void delete_entry(const EntryId entry_id);
 
@@ -175,7 +175,7 @@ namespace DBoW2
      * @param max_id only entries with id <= max_id are returned in ret.
      *   < 0 means all
      */
-    void query(const std::vector<TDescriptor> &features, QueryResults &ret,
+    void query(const std::vector<TDescriptor>& features, QueryResults& ret,
                int max_results = 1, int max_id = -1) const;
 
     /**
@@ -186,7 +186,7 @@ namespace DBoW2
      * @param max_id only entries with id <= max_id are returned in ret.
      *   < 0 means all
      */
-    void query(const BowVector &vec, QueryResults &ret,
+    void query(const BowVector& vec, QueryResults& ret,
                int max_results = 1, int max_id = -1) const;
 
     /**
@@ -195,67 +195,66 @@ namespace DBoW2
      * @return const reference to map of nodes and their associated features in
      *   the given entry
      */
-    const FeatureVector &retrieveFeatures(EntryId id) const;
+    const FeatureVector& retrieveFeatures(EntryId id) const;
 
     /**
      * Stores the database in a file
      * @param filename
      */
-    void save(const std::string &filename) const;
+    void save(const std::string& filename) const;
 
     /**
      * Loads the database from a file
      * @param filename
      */
-    void load(const std::string &filename);
+    void load(const std::string& filename);
 
     /**
      * Stores the database in the given file storage structure
      * @param fs
      * @param name node name
      */
-    virtual void save(cv::FileStorage &fs,
-                      const std::string &name = "database") const;
+    virtual void save(cv::FileStorage& fs,
+                      const std::string& name = "database") const;
 
     /**
      * Loads the database from the given file storage structure
      * @param fs
      * @param name node name
      */
-    virtual void load(const cv::FileStorage &fs,
-                      const std::string &name = "database");
+    virtual void load(const cv::FileStorage& fs,
+                      const std::string& name = "database");
 
   protected:
     /// Query with L1 scoring
-    void queryL1(const BowVector &vec, QueryResults &ret,
+    void queryL1(const BowVector& vec, QueryResults& ret,
                  int max_results, int max_id) const;
 
     /// Query with L2 scoring
-    void queryL2(const BowVector &vec, QueryResults &ret,
+    void queryL2(const BowVector& vec, QueryResults& ret,
                  int max_results, int max_id) const;
 
     /// Query with Chi square scoring
-    void queryChiSquare(const BowVector &vec, QueryResults &ret,
+    void queryChiSquare(const BowVector& vec, QueryResults& ret,
                         int max_results, int max_id) const;
 
     /// Query with Bhattacharyya scoring
-    void queryBhattacharyya(const BowVector &vec, QueryResults &ret,
+    void queryBhattacharyya(const BowVector& vec, QueryResults& ret,
                             int max_results, int max_id) const;
 
     /// Query with KL divergence scoring
-    void queryKL(const BowVector &vec, QueryResults &ret,
+    void queryKL(const BowVector& vec, QueryResults& ret,
                  int max_results, int max_id) const;
 
     /// Query with dot product scoring
-    void queryDotProduct(const BowVector &vec, QueryResults &ret,
+    void queryDotProduct(const BowVector& vec, QueryResults& ret,
                          int max_results, int max_id) const;
 
   protected:
     /* Inverted file declaration */
 
     /// Item of IFRow
-    struct IFPair
-    {
+    struct IFPair {
       /// Entry id
       EntryId entry_id;
 
@@ -298,7 +297,7 @@ namespace DBoW2
 
   protected:
     /// Associated vocabulary
-    TemplatedVocabulary<TDescriptor, F> *m_voc;
+    TemplatedVocabulary<TDescriptor, F>* m_voc;
 
     /// Flag to use direct index
     bool m_use_di;
@@ -323,7 +322,7 @@ namespace DBoW2
 
   template <class TDescriptor, class F>
   TemplatedDatabase<TDescriptor, F>::TemplatedDatabase(bool use_di, int di_levels)
-      : m_voc(NULL), m_use_di(use_di), m_dilevels(di_levels), m_nentries(0)
+  : m_voc(NULL), m_use_di(use_di), m_dilevels(di_levels), m_nentries(0)
   {
   }
 
@@ -331,8 +330,8 @@ namespace DBoW2
 
   template <class TDescriptor, class F>
   template <class T>
-  TemplatedDatabase<TDescriptor, F>::TemplatedDatabase(const T &voc, bool use_di, int di_levels)
-      : m_voc(NULL), m_use_di(use_di), m_dilevels(di_levels)
+  TemplatedDatabase<TDescriptor, F>::TemplatedDatabase(const T& voc, bool use_di, int di_levels)
+  : m_voc(NULL), m_use_di(use_di), m_dilevels(di_levels)
   {
     setVocabulary(voc);
     clear();
@@ -341,8 +340,8 @@ namespace DBoW2
   // --------------------------------------------------------------------------
 
   template <class TDescriptor, class F>
-  TemplatedDatabase<TDescriptor, F>::TemplatedDatabase(const TemplatedDatabase<TDescriptor, F> &db)
-      : m_voc(NULL)
+  TemplatedDatabase<TDescriptor, F>::TemplatedDatabase(const TemplatedDatabase<TDescriptor, F>& db)
+  : m_voc(NULL)
   {
     *this = db;
   }
@@ -350,8 +349,8 @@ namespace DBoW2
   // --------------------------------------------------------------------------
 
   template <class TDescriptor, class F>
-  TemplatedDatabase<TDescriptor, F>::TemplatedDatabase(const std::string &filename)
-      : m_voc(NULL)
+  TemplatedDatabase<TDescriptor, F>::TemplatedDatabase(const std::string& filename)
+  : m_voc(NULL)
   {
     load(filename);
   }
@@ -359,8 +358,8 @@ namespace DBoW2
   // --------------------------------------------------------------------------
 
   template <class TDescriptor, class F>
-  TemplatedDatabase<TDescriptor, F>::TemplatedDatabase(const char *filename)
-      : m_voc(NULL)
+  TemplatedDatabase<TDescriptor, F>::TemplatedDatabase(const char* filename)
+  : m_voc(NULL)
   {
     load(filename);
   }
@@ -377,10 +376,9 @@ namespace DBoW2
   // --------------------------------------------------------------------------
 
   template <class TDescriptor, class F>
-  TemplatedDatabase<TDescriptor, F> &TemplatedDatabase<TDescriptor, F>::operator=(const TemplatedDatabase<TDescriptor, F> &db)
+  TemplatedDatabase<TDescriptor, F>& TemplatedDatabase<TDescriptor, F>::operator=(const TemplatedDatabase<TDescriptor, F>& db)
   {
-    if (this != &db)
-    {
+    if (this != &db) {
       m_dfile = db.m_dfile;
       m_dBowfile = db.m_dBowfile;
       m_dilevels = db.m_dilevels;
@@ -396,30 +394,23 @@ namespace DBoW2
 
   template <class TDescriptor, class F>
   EntryId TemplatedDatabase<TDescriptor, F>::add(
-      const std::vector<TDescriptor> &features,
-      BowVector *bowvec, FeatureVector *fvec)
+    const std::vector<TDescriptor>& features,
+    BowVector* bowvec, FeatureVector* fvec)
   {
     BowVector aux;
-    BowVector &v = (bowvec ? *bowvec : aux);
+    BowVector& v = (bowvec ? *bowvec : aux);
 
-    if (m_use_di && fvec != NULL)
-    {
+    if (m_use_di && fvec != NULL) {
       m_voc->transform(features, v, *fvec, m_dilevels); // with features
       return add(v, *fvec);
-    }
-    else if (m_use_di)
-    {
+    } else if (m_use_di) {
       FeatureVector fv;
       m_voc->transform(features, v, fv, m_dilevels); // with features
       return add(v, fv);
-    }
-    else if (fvec != NULL)
-    {
+    } else if (fvec != NULL) {
       m_voc->transform(features, v, *fvec, m_dilevels); // with features
       return add(v);
-    }
-    else
-    {
+    } else {
       m_voc->transform(features, v); // with features
       return add(v);
     }
@@ -428,36 +419,31 @@ namespace DBoW2
   // ---------------------------------------------------------------------------
 
   template <class TDescriptor, class F>
-  EntryId TemplatedDatabase<TDescriptor, F>::add(const BowVector &v,
-                                                 const FeatureVector &fv)
+  EntryId TemplatedDatabase<TDescriptor, F>::add(const BowVector& v,
+                                                 const FeatureVector& fv)
   {
     EntryId entry_id = m_nentries++;
 
     BowVector::const_iterator vit;
     std::vector<unsigned int>::const_iterator iit;
 
-    if (m_use_di)
-    {
+    if (m_use_di) {
       // update direct file
-      if (entry_id == m_dfile.size())
-      {
+      if (entry_id == m_dfile.size()) {
         m_dfile.push_back(fv);
         m_dBowfile.push_back(v);
-      }
-      else
-      {
+      } else {
         m_dfile[entry_id] = fv;
         m_dBowfile[entry_id] = v;
       }
     }
 
     // update inverted file
-    for (vit = v.begin(); vit != v.end(); ++vit)
-    {
-      const WordId &word_id = vit->first;
-      const WordValue &word_weight = vit->second;
+    for (vit = v.begin(); vit != v.end(); ++vit) {
+      const WordId& word_id = vit->first;
+      const WordValue& word_weight = vit->second;
 
-      IFRow &ifrow = m_ifile[word_id];
+      IFRow& ifrow = m_ifile[word_id];
       ifrow.push_back(IFPair(entry_id, word_weight));
     }
 
@@ -473,15 +459,12 @@ namespace DBoW2
 
     BowVector::const_iterator vit;
 
-    for (vit = v.begin(); vit != v.end(); ++vit)
-    {
-      const WordId &word_id = vit->first;
-      IFRow &ifrow = m_ifile[word_id];
+    for (vit = v.begin(); vit != v.end(); ++vit) {
+      const WordId& word_id = vit->first;
+      IFRow& ifrow = m_ifile[word_id];
       typename IFRow::iterator rit;
-      for (rit = ifrow.begin(); rit != ifrow.end(); ++rit)
-      {
-        if (rit->entry_id == entry_id)
-        {
+      for (rit = ifrow.begin(); rit != ifrow.end(); ++rit) {
+        if (rit->entry_id == entry_id) {
           ifrow.erase(rit);
           break;
         }
@@ -495,7 +478,7 @@ namespace DBoW2
 
   template <class TDescriptor, class F>
   template <class T>
-  inline void TemplatedDatabase<TDescriptor, F>::setVocabulary(const T &voc)
+  inline void TemplatedDatabase<TDescriptor, F>::setVocabulary(const T& voc)
   {
     delete m_voc;
     m_voc = nullptr;
@@ -507,7 +490,7 @@ namespace DBoW2
 
   template <class TDescriptor, class F>
   template <class T>
-  inline void TemplatedDatabase<TDescriptor, F>::setVocabulary(const T &voc, bool use_di, int di_levels)
+  inline void TemplatedDatabase<TDescriptor, F>::setVocabulary(const T& voc, bool use_di, int di_levels)
   {
     m_use_di = use_di;
     m_dilevels = di_levels;
@@ -520,7 +503,7 @@ namespace DBoW2
   // --------------------------------------------------------------------------
 
   template <class TDescriptor, class F>
-  inline const TemplatedVocabulary<TDescriptor, F> *
+  inline const TemplatedVocabulary<TDescriptor, F>*
   TemplatedDatabase<TDescriptor, F>::getVocabulary() const
   {
     return m_voc;
@@ -545,22 +528,18 @@ namespace DBoW2
   void TemplatedDatabase<TDescriptor, F>::allocate(int nd, int ni)
   {
     // m_ifile already contains |words| items
-    if (ni > 0)
-    {
+    if (ni > 0) {
       typename std::vector<IFRow>::iterator rit;
-      for (rit = m_ifile.begin(); rit != m_ifile.end(); ++rit)
-      {
+      for (rit = m_ifile.begin(); rit != m_ifile.end(); ++rit) {
         int n = (int)rit->size();
-        if (ni > n)
-        {
+        if (ni > n) {
           rit->resize(ni);
           rit->resize(n);
         }
       }
     }
 
-    if (m_use_di && (int)m_dfile.size() < nd)
-    {
+    if (m_use_di && (int)m_dfile.size() < nd) {
       m_dfile.resize(nd);
       m_dBowfile.resize(nd);
     }
@@ -594,8 +573,8 @@ namespace DBoW2
 
   template <class TDescriptor, class F>
   void TemplatedDatabase<TDescriptor, F>::query(
-      const std::vector<TDescriptor> &features,
-      QueryResults &ret, int max_results, int max_id) const
+    const std::vector<TDescriptor>& features,
+    QueryResults& ret, int max_results, int max_id) const
   {
     BowVector vec;
     m_voc->transform(features, vec);
@@ -606,13 +585,12 @@ namespace DBoW2
 
   template <class TDescriptor, class F>
   void TemplatedDatabase<TDescriptor, F>::query(
-      const BowVector &vec,
-      QueryResults &ret, int max_results, int max_id) const
+    const BowVector& vec,
+    QueryResults& ret, int max_results, int max_id) const
   {
     ret.resize(0);
 
-    switch (m_voc->getScoringType())
-    {
+    switch (m_voc->getScoringType()) {
     case L1_NORM:
       queryL1(vec, ret, max_results, max_id);
       break;
@@ -642,8 +620,8 @@ namespace DBoW2
   // --------------------------------------------------------------------------
 
   template <class TDescriptor, class F>
-  void TemplatedDatabase<TDescriptor, F>::queryL1(const BowVector &vec,
-                                                  QueryResults &ret, int max_results, int max_id) const
+  void TemplatedDatabase<TDescriptor, F>::queryL1(const BowVector& vec,
+                                                  QueryResults& ret, int max_results, int max_id) const
   {
     BowVector::const_iterator vit;
     typename IFRow::const_iterator rit;
@@ -651,43 +629,36 @@ namespace DBoW2
     std::map<EntryId, double> pairs;
     std::map<EntryId, double>::iterator pit;
 
-    for (vit = vec.begin(); vit != vec.end(); ++vit)
-    {
+    for (vit = vec.begin(); vit != vec.end(); ++vit) {
       const WordId word_id = vit->first;
-      const WordValue &qvalue = vit->second;
+      const WordValue& qvalue = vit->second;
 
-      const IFRow &row = m_ifile[word_id];
+      const IFRow& row = m_ifile[word_id];
 
       // IFRows are sorted in ascending entry_id order
 
-      for (rit = row.begin(); rit != row.end(); ++rit)
-      {
+      for (rit = row.begin(); rit != row.end(); ++rit) {
         const EntryId entry_id = rit->entry_id;
-        const WordValue &dvalue = rit->word_weight;
+        const WordValue& dvalue = rit->word_weight;
 
-        if ((int)entry_id < max_id || max_id == -1 || (int)entry_id == m_nentries - 1)
-        {
+        if ((int)entry_id < max_id || max_id == -1 || (int)entry_id == m_nentries - 1) {
           double value = fabs(qvalue - dvalue) - fabs(qvalue) - fabs(dvalue);
 
           pit = pairs.lower_bound(entry_id);
-          if (pit != pairs.end() && !(pairs.key_comp()(entry_id, pit->first)))
-          {
+          if (pit != pairs.end() && !(pairs.key_comp()(entry_id, pit->first))) {
             pit->second += value;
-          }
-          else
-          {
+          } else {
             pairs.insert(pit,
                          std::map<EntryId, double>::value_type(entry_id, value));
           }
         }
 
       } // for each inverted row
-    } // for each query word
+    }   // for each query word
 
     // move to vector
     ret.reserve(pairs.size());
-    for (pit = pairs.begin(); pit != pairs.end(); ++pit)
-    {
+    for (pit = pairs.begin(); pit != pairs.end(); ++pit) {
       ret.push_back(Result(pit->first, pit->second));
     }
 
@@ -714,8 +685,8 @@ namespace DBoW2
   // --------------------------------------------------------------------------
 
   template <class TDescriptor, class F>
-  void TemplatedDatabase<TDescriptor, F>::queryL2(const BowVector &vec,
-                                                  QueryResults &ret, int max_results, int max_id) const
+  void TemplatedDatabase<TDescriptor, F>::queryL2(const BowVector& vec,
+                                                  QueryResults& ret, int max_results, int max_id) const
   {
     BowVector::const_iterator vit;
     typename IFRow::const_iterator rit;
@@ -726,33 +697,27 @@ namespace DBoW2
     // map<EntryId, int> counters;
     // map<EntryId, int>::iterator cit;
 
-    for (vit = vec.begin(); vit != vec.end(); ++vit)
-    {
+    for (vit = vec.begin(); vit != vec.end(); ++vit) {
       const WordId word_id = vit->first;
-      const WordValue &qvalue = vit->second;
+      const WordValue& qvalue = vit->second;
 
-      const IFRow &row = m_ifile[word_id];
+      const IFRow& row = m_ifile[word_id];
 
       // IFRows are sorted in ascending entry_id order
 
-      for (rit = row.begin(); rit != row.end(); ++rit)
-      {
+      for (rit = row.begin(); rit != row.end(); ++rit) {
         const EntryId entry_id = rit->entry_id;
-        const WordValue &dvalue = rit->word_weight;
+        const WordValue& dvalue = rit->word_weight;
 
-        if ((int)entry_id < max_id || max_id == -1)
-        {
+        if ((int)entry_id < max_id || max_id == -1) {
           double value = -qvalue * dvalue; // minus sign for sorting trick
 
           pit = pairs.lower_bound(entry_id);
           // cit = counters.lower_bound(entry_id);
-          if (pit != pairs.end() && !(pairs.key_comp()(entry_id, pit->first)))
-          {
+          if (pit != pairs.end() && !(pairs.key_comp()(entry_id, pit->first))) {
             pit->second += value;
             // cit->second += 1;
-          }
-          else
-          {
+          } else {
             pairs.insert(pit,
                          std::map<EntryId, double>::value_type(entry_id, value));
 
@@ -762,7 +727,7 @@ namespace DBoW2
         }
 
       } // for each inverted row
-    } // for each query word
+    }   // for each query word
 
     // move to vector
     ret.reserve(pairs.size());
@@ -787,8 +752,7 @@ namespace DBoW2
     //		for all i | v_i != 0 and w_i != 0 )
     // (Nister, 2006)
     QueryResults::iterator qit;
-    for (qit = ret.begin(); qit != ret.end(); qit++)
-    {
+    for (qit = ret.begin(); qit != ret.end(); qit++) {
       if (qit->Score <= -1.0) // rounding error
         qit->Score = 1.0;
       else
@@ -801,8 +765,8 @@ namespace DBoW2
   // --------------------------------------------------------------------------
 
   template <class TDescriptor, class F>
-  void TemplatedDatabase<TDescriptor, F>::queryChiSquare(const BowVector &vec,
-                                                         QueryResults &ret, int max_results, int max_id) const
+  void TemplatedDatabase<TDescriptor, F>::queryChiSquare(const BowVector& vec,
+                                                         QueryResults& ret, int max_results, int max_id) const
   {
     BowVector::const_iterator vit;
     typename IFRow::const_iterator rit;
@@ -818,22 +782,19 @@ namespace DBoW2
     // map<EntryId, double> expected;
     // map<EntryId, double>::iterator eit;
 
-    for (vit = vec.begin(); vit != vec.end(); ++vit)
-    {
+    for (vit = vec.begin(); vit != vec.end(); ++vit) {
       const WordId word_id = vit->first;
-      const WordValue &qvalue = vit->second;
+      const WordValue& qvalue = vit->second;
 
-      const IFRow &row = m_ifile[word_id];
+      const IFRow& row = m_ifile[word_id];
 
       // IFRows are sorted in ascending entry_id order
 
-      for (rit = row.begin(); rit != row.end(); ++rit)
-      {
+      for (rit = row.begin(); rit != row.end(); ++rit) {
         const EntryId entry_id = rit->entry_id;
-        const WordValue &dvalue = rit->word_weight;
+        const WordValue& dvalue = rit->word_weight;
 
-        if ((int)entry_id < max_id || max_id == -1)
-        {
+        if ((int)entry_id < max_id || max_id == -1) {
           // (v-w)^2/(v+w) - v - w = -4 vw/(v+w)
           // we move the 4 out
           double value = 0;
@@ -843,16 +804,13 @@ namespace DBoW2
           pit = pairs.lower_bound(entry_id);
           sit = sums.lower_bound(entry_id);
           // eit = expected.lower_bound(entry_id);
-          if (pit != pairs.end() && !(pairs.key_comp()(entry_id, pit->first)))
-          {
+          if (pit != pairs.end() && !(pairs.key_comp()(entry_id, pit->first))) {
             pit->second.first += value;
             pit->second.second += 1;
             // eit->second += dvalue;
             sit->second.first += qvalue;
             sit->second.second += dvalue;
-          }
-          else
-          {
+          } else {
             pairs.insert(pit,
                          std::map<EntryId, std::pair<double, int>>::value_type(entry_id,
                                                                                std::make_pair(value, 1)));
@@ -866,21 +824,19 @@ namespace DBoW2
         }
 
       } // for each inverted row
-    } // for each query word
+    }   // for each query word
 
     // move to vector
     ret.reserve(pairs.size());
     sit = sums.begin();
-    for (pit = pairs.begin(); pit != pairs.end(); ++pit, ++sit)
-    {
-      if (pit->second.second >= MIN_COMMON_WORDS)
-      {
+    for (pit = pairs.begin(); pit != pairs.end(); ++pit, ++sit) {
+      if (pit->second.second >= MIN_COMMON_WORDS) {
         ret.push_back(Result(pit->first, pit->second.first));
         ret.back().nWords = pit->second.second;
         ret.back().sumCommonVi = sit->second.first;
         ret.back().sumCommonWi = sit->second.second;
         ret.back().expectedChiScore =
-            2 * sit->second.second / (1 + sit->second.second);
+          2 * sit->second.second / (1 + sit->second.second);
       }
 
       // ret.push_back(Result(pit->first, pit->second));
@@ -899,8 +855,7 @@ namespace DBoW2
 
     // complete and scale score to [0 worst .. 1 best]
     QueryResults::iterator qit;
-    for (qit = ret.begin(); qit != ret.end(); qit++)
-    {
+    for (qit = ret.begin(); qit != ret.end(); qit++) {
       // this takes the 4 into account
       qit->Score = -2. * qit->Score; // [0..1]
 
@@ -911,8 +866,8 @@ namespace DBoW2
   // --------------------------------------------------------------------------
 
   template <class TDescriptor, class F>
-  void TemplatedDatabase<TDescriptor, F>::queryKL(const BowVector &vec,
-                                                  QueryResults &ret, int max_results, int max_id) const
+  void TemplatedDatabase<TDescriptor, F>::queryKL(const BowVector& vec,
+                                                  QueryResults& ret, int max_results, int max_id) const
   {
     BowVector::const_iterator vit;
     typename IFRow::const_iterator rit;
@@ -920,40 +875,34 @@ namespace DBoW2
     std::map<EntryId, double> pairs;
     std::map<EntryId, double>::iterator pit;
 
-    for (vit = vec.begin(); vit != vec.end(); ++vit)
-    {
+    for (vit = vec.begin(); vit != vec.end(); ++vit) {
       const WordId word_id = vit->first;
-      const WordValue &vi = vit->second;
+      const WordValue& vi = vit->second;
 
-      const IFRow &row = m_ifile[word_id];
+      const IFRow& row = m_ifile[word_id];
 
       // IFRows are sorted in ascending entry_id order
 
-      for (rit = row.begin(); rit != row.end(); ++rit)
-      {
+      for (rit = row.begin(); rit != row.end(); ++rit) {
         const EntryId entry_id = rit->entry_id;
-        const WordValue &wi = rit->word_weight;
+        const WordValue& wi = rit->word_weight;
 
-        if ((int)entry_id < max_id || max_id == -1)
-        {
+        if ((int)entry_id < max_id || max_id == -1) {
           double value = 0;
           if (vi != 0 && wi != 0)
             value = vi * log(vi / wi);
 
           pit = pairs.lower_bound(entry_id);
-          if (pit != pairs.end() && !(pairs.key_comp()(entry_id, pit->first)))
-          {
+          if (pit != pairs.end() && !(pairs.key_comp()(entry_id, pit->first))) {
             pit->second += value;
-          }
-          else
-          {
+          } else {
             pairs.insert(pit,
                          std::map<EntryId, double>::value_type(entry_id, value));
           }
         }
 
       } // for each inverted row
-    } // for each query word
+    }   // for each query word
 
     // resulting "scores" are now in [-X worst .. 0 best .. X worst]
     // but we cannot make sure which ones are better without calculating
@@ -961,20 +910,16 @@ namespace DBoW2
 
     // complete scores and move to vector
     ret.reserve(pairs.size());
-    for (pit = pairs.begin(); pit != pairs.end(); ++pit)
-    {
+    for (pit = pairs.begin(); pit != pairs.end(); ++pit) {
       EntryId eid = pit->first;
       double value = 0.0;
 
-      for (vit = vec.begin(); vit != vec.end(); ++vit)
-      {
-        const WordValue &vi = vit->second;
-        const IFRow &row = m_ifile[vit->first];
+      for (vit = vec.begin(); vit != vec.end(); ++vit) {
+        const WordValue& vi = vit->second;
+        const IFRow& row = m_ifile[vit->first];
 
-        if (vi != 0)
-        {
-          if (row.end() == find(row.begin(), row.end(), eid))
-          {
+        if (vi != 0) {
+          if (row.end() == find(row.begin(), row.end(), eid)) {
             value += vi * (log(vi) - GeneralScoring::LOG_EPS);
           }
         }
@@ -1003,7 +948,7 @@ namespace DBoW2
 
   template <class TDescriptor, class F>
   void TemplatedDatabase<TDescriptor, F>::queryBhattacharyya(
-      const BowVector &vec, QueryResults &ret, int max_results, int max_id) const
+    const BowVector& vec, QueryResults& ret, int max_results, int max_id) const
   {
     BowVector::const_iterator vit;
     typename IFRow::const_iterator rit;
@@ -1014,32 +959,26 @@ namespace DBoW2
     std::map<EntryId, std::pair<double, int>> pairs; // <eid, <score, counter> >
     std::map<EntryId, std::pair<double, int>>::iterator pit;
 
-    for (vit = vec.begin(); vit != vec.end(); ++vit)
-    {
+    for (vit = vec.begin(); vit != vec.end(); ++vit) {
       const WordId word_id = vit->first;
-      const WordValue &qvalue = vit->second;
+      const WordValue& qvalue = vit->second;
 
-      const IFRow &row = m_ifile[word_id];
+      const IFRow& row = m_ifile[word_id];
 
       // IFRows are sorted in ascending entry_id order
 
-      for (rit = row.begin(); rit != row.end(); ++rit)
-      {
+      for (rit = row.begin(); rit != row.end(); ++rit) {
         const EntryId entry_id = rit->entry_id;
-        const WordValue &dvalue = rit->word_weight;
+        const WordValue& dvalue = rit->word_weight;
 
-        if ((int)entry_id < max_id || max_id == -1)
-        {
+        if ((int)entry_id < max_id || max_id == -1) {
           double value = sqrt(qvalue * dvalue);
 
           pit = pairs.lower_bound(entry_id);
-          if (pit != pairs.end() && !(pairs.key_comp()(entry_id, pit->first)))
-          {
+          if (pit != pairs.end() && !(pairs.key_comp()(entry_id, pit->first))) {
             pit->second.first += value;
             pit->second.second += 1;
-          }
-          else
-          {
+          } else {
             pairs.insert(pit,
                          std::map<EntryId, std::pair<double, int>>::value_type(entry_id,
                                                                                std::make_pair(value, 1)));
@@ -1047,14 +986,12 @@ namespace DBoW2
         }
 
       } // for each inverted row
-    } // for each query word
+    }   // for each query word
 
     // move to vector
     ret.reserve(pairs.size());
-    for (pit = pairs.begin(); pit != pairs.end(); ++pit)
-    {
-      if (pit->second.second >= MIN_COMMON_WORDS)
-      {
+    for (pit = pairs.begin(); pit != pairs.end(); ++pit) {
+      if (pit->second.second >= MIN_COMMON_WORDS) {
         ret.push_back(Result(pit->first, pit->second.first));
         ret.back().nWords = pit->second.second;
         ret.back().bhatScore = pit->second.first;
@@ -1075,7 +1012,7 @@ namespace DBoW2
 
   template <class TDescriptor, class F>
   void TemplatedDatabase<TDescriptor, F>::queryDotProduct(
-      const BowVector &vec, QueryResults &ret, int max_results, int max_id) const
+    const BowVector& vec, QueryResults& ret, int max_results, int max_id) const
   {
     BowVector::const_iterator vit;
     typename IFRow::const_iterator rit;
@@ -1083,22 +1020,19 @@ namespace DBoW2
     std::map<EntryId, double> pairs;
     std::map<EntryId, double>::iterator pit;
 
-    for (vit = vec.begin(); vit != vec.end(); ++vit)
-    {
+    for (vit = vec.begin(); vit != vec.end(); ++vit) {
       const WordId word_id = vit->first;
-      const WordValue &qvalue = vit->second;
+      const WordValue& qvalue = vit->second;
 
-      const IFRow &row = m_ifile[word_id];
+      const IFRow& row = m_ifile[word_id];
 
       // IFRows are sorted in ascending entry_id order
 
-      for (rit = row.begin(); rit != row.end(); ++rit)
-      {
+      for (rit = row.begin(); rit != row.end(); ++rit) {
         const EntryId entry_id = rit->entry_id;
-        const WordValue &dvalue = rit->word_weight;
+        const WordValue& dvalue = rit->word_weight;
 
-        if ((int)entry_id < max_id || max_id == -1)
-        {
+        if ((int)entry_id < max_id || max_id == -1) {
           double value;
           if (this->m_voc->getWeightingType() == BINARY)
             value = 1;
@@ -1106,24 +1040,20 @@ namespace DBoW2
             value = qvalue * dvalue;
 
           pit = pairs.lower_bound(entry_id);
-          if (pit != pairs.end() && !(pairs.key_comp()(entry_id, pit->first)))
-          {
+          if (pit != pairs.end() && !(pairs.key_comp()(entry_id, pit->first))) {
             pit->second += value;
-          }
-          else
-          {
+          } else {
             pairs.insert(pit,
                          std::map<EntryId, double>::value_type(entry_id, value));
           }
         }
 
       } // for each inverted row
-    } // for each query word
+    }   // for each query word
 
     // move to vector
     ret.reserve(pairs.size());
-    for (pit = pairs.begin(); pit != pairs.end(); ++pit)
-    {
+    for (pit = pairs.begin(); pit != pairs.end(); ++pit) {
       ret.push_back(Result(pit->first, pit->second));
     }
 
@@ -1142,7 +1072,7 @@ namespace DBoW2
   // ---------------------------------------------------------------------------
 
   template <class TDescriptor, class F>
-  const FeatureVector &TemplatedDatabase<TDescriptor, F>::retrieveFeatures(EntryId id) const
+  const FeatureVector& TemplatedDatabase<TDescriptor, F>::retrieveFeatures(EntryId id) const
   {
     assert(id < size());
     return m_dfile[id];
@@ -1151,7 +1081,7 @@ namespace DBoW2
   // --------------------------------------------------------------------------
 
   template <class TDescriptor, class F>
-  void TemplatedDatabase<TDescriptor, F>::save(const std::string &filename) const
+  void TemplatedDatabase<TDescriptor, F>::save(const std::string& filename) const
   {
     cv::FileStorage fs(filename.c_str(), cv::FileStorage::WRITE);
     if (!fs.isOpened())
@@ -1163,8 +1093,8 @@ namespace DBoW2
   // --------------------------------------------------------------------------
 
   template <class TDescriptor, class F>
-  void TemplatedDatabase<TDescriptor, F>::save(cv::FileStorage &fs,
-                                               const std::string &name) const
+  void TemplatedDatabase<TDescriptor, F>::save(cv::FileStorage& fs,
+                                               const std::string& name) const
   {
     // Format YAML:
     // vocabulary { ... see TemplatedVocabulary::save }
@@ -1207,15 +1137,14 @@ namespace DBoW2
     fs << "usingDI" << (m_use_di ? 1 : 0);
     fs << "diLevels" << m_dilevels;
 
-    fs << "invertedIndex" << "[";
+    fs << "invertedIndex"
+       << "[";
 
     typename InvertedFile::const_iterator iit;
     typename IFRow::const_iterator irit;
-    for (iit = m_ifile.begin(); iit != m_ifile.end(); ++iit)
-    {
+    for (iit = m_ifile.begin(); iit != m_ifile.end(); ++iit) {
       fs << "["; // word of IF
-      for (irit = iit->begin(); irit != iit->end(); ++irit)
-      {
+      for (irit = iit->begin(); irit != iit->end(); ++irit) {
         fs << "{:"
            << "imageId" << (int)irit->entry_id
            << "weight" << irit->word_weight
@@ -1226,26 +1155,26 @@ namespace DBoW2
 
     fs << "]"; // invertedIndex
 
-    fs << "directIndex" << "[";
+    fs << "directIndex"
+       << "[";
 
     typename DirectFile::const_iterator dit;
     typename FeatureVector::const_iterator drit;
-    for (dit = m_dfile.begin(); dit != m_dfile.end(); ++dit)
-    {
+    for (dit = m_dfile.begin(); dit != m_dfile.end(); ++dit) {
       fs << "["; // entry of DF
 
-      for (drit = dit->begin(); drit != dit->end(); ++drit)
-      {
+      for (drit = dit->begin(); drit != dit->end(); ++drit) {
         NodeId nid = drit->first;
-        const std::vector<unsigned int> &features = drit->second;
+        const std::vector<unsigned int>& features = drit->second;
 
         // save info of last_nid
         fs << "{";
         fs << "nodeId" << (int)nid;
         // msvc++ 2010 with opencv 2.3.1 does not allow FileStorage::operator<<
         // with vectors of unsigned int
-        fs << "features" << "["
-           << *(const std::vector<int> *)(&features) << "]";
+        fs << "features"
+           << "["
+           << *(const std::vector<int>*)(&features) << "]";
         fs << "}";
       }
 
@@ -1260,7 +1189,7 @@ namespace DBoW2
   // --------------------------------------------------------------------------
 
   template <class TDescriptor, class F>
-  void TemplatedDatabase<TDescriptor, F>::load(const std::string &filename)
+  void TemplatedDatabase<TDescriptor, F>::load(const std::string& filename)
   {
     cv::FileStorage fs(filename.c_str(), cv::FileStorage::READ);
     if (!fs.isOpened())
@@ -1272,8 +1201,8 @@ namespace DBoW2
   // --------------------------------------------------------------------------
 
   template <class TDescriptor, class F>
-  void TemplatedDatabase<TDescriptor, F>::load(const cv::FileStorage &fs,
-                                               const std::string &name)
+  void TemplatedDatabase<TDescriptor, F>::load(const cv::FileStorage& fs,
+                                               const std::string& name)
   {
     // load voc first
     // subclasses must instantiate m_voc before calling this ::load
@@ -1292,12 +1221,10 @@ namespace DBoW2
     m_dilevels = (int)fdb["diLevels"];
 
     cv::FileNode fn = fdb["invertedIndex"];
-    for (WordId wid = 0; wid < fn.size(); ++wid)
-    {
+    for (WordId wid = 0; wid < fn.size(); ++wid) {
       cv::FileNode fw = fn[wid];
 
-      for (unsigned int i = 0; i < fw.size(); ++i)
-      {
+      for (unsigned int i = 0; i < fw.size(); ++i) {
         EntryId eid = (int)fw[i]["imageId"];
         WordValue v = fw[i]["weight"];
 
@@ -1305,8 +1232,7 @@ namespace DBoW2
       }
     }
 
-    if (m_use_di)
-    {
+    if (m_use_di) {
       fn = fdb["directIndex"];
 
       m_dfile.resize(fn.size());
@@ -1314,14 +1240,12 @@ namespace DBoW2
       assert(m_nentries == (int)fn.size());
 
       FeatureVector::iterator dit;
-      for (EntryId eid = 0; eid < fn.size(); ++eid)
-      {
+      for (EntryId eid = 0; eid < fn.size(); ++eid) {
         cv::FileNode fe = fn[eid];
 
         m_dfile[eid].clear();
         m_dBowfile[eid].clear();
-        for (unsigned int i = 0; i < fe.size(); ++i)
-        {
+        for (unsigned int i = 0; i < fe.size(); ++i) {
           NodeId nid = (int)fe[i]["nodeId"];
 
           dit = m_dfile[eid].insert(m_dfile[eid].end(),
@@ -1340,13 +1264,12 @@ namespace DBoW2
           dit->second.reserve(ff.size());
 
           cv::FileNodeIterator ffit;
-          for (ffit = ff.begin(); ffit != ff.end(); ++ffit)
-          {
+          for (ffit = ff.begin(); ffit != ff.end(); ++ffit) {
             dit->second.push_back((int)*ffit);
           }
         }
       } // for each entry
-    } // if use_id
+    }   // if use_id
   }
 
   // --------------------------------------------------------------------------
@@ -1357,8 +1280,8 @@ namespace DBoW2
    * @param db
    */
   template <class TDescriptor, class F>
-  std::ostream &operator<<(std::ostream &os,
-                           const TemplatedDatabase<TDescriptor, F> &db)
+  std::ostream& operator<<(std::ostream& os,
+                           const TemplatedDatabase<TDescriptor, F>& db)
   {
     os << "Database: Entries = " << db.size() << ", "
                                                  "Using direct index = "

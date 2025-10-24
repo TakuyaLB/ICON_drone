@@ -1,5 +1,5 @@
-#include <iostream>
 #include "controller/controller_api.h"
+#include <iostream>
 
 int main()
 {
@@ -10,24 +10,24 @@ int main()
   // discrete time matrices for the outer loop controller
   params.sys_params.A_matrix.resize(9, 9);
   params.sys_params.A_matrix << 1, 0, 0, 0, 0, 0, 0, 0.0491, 0, // the cpp-tools formatter insists on putting this on the same line
-      0, 1, 0, 0, 0.1, 0, -0.0491, 0, 0,
-      0, 0, 1, 0, 0, 0.1, 0, 0, 0,
-      0, 0, 0, 1, 0, 0, 0, 0.981, 0,
-      0, 0, 0, 0, 1, 0, -0.981, 0, 0,
-      0, 0, 0, 0, 0, 1, 0, 0, 0,
-      0, 0, 0, 0, 0, 0, 1, 0, 0,
-      0, 0, 0, 0, 0, 0, 0, 1, 0,
-      0, 0, 0, 0, 0, 0, 0, 0, 1;
+    0, 1, 0, 0, 0.1, 0, -0.0491, 0, 0,
+    0, 0, 1, 0, 0, 0.1, 0, 0, 0,
+    0, 0, 0, 1, 0, 0, 0, 0.981, 0,
+    0, 0, 0, 0, 1, 0, -0.981, 0, 0,
+    0, 0, 0, 0, 0, 1, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 1, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 1, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 1;
   params.sys_params.B_matrix.resize(9, 4);
   params.sys_params.B_matrix << 0, 0, 0.0016, 0,
-      0, -0.0016, 0, 0,
-      0.1562, 0, 0, 0,
-      0, 0, 0.0491, 0,
-      0, -0.0491, 0, 0,
-      3.1250, 0, 0, 0,
-      0, 0.1000, 0, 0,
-      0, 0, 0.1000, 0,
-      0, 0, 0, 0.1000;
+    0, -0.0016, 0, 0,
+    0.1562, 0, 0, 0,
+    0, 0, 0.0491, 0,
+    0, -0.0491, 0, 0,
+    3.1250, 0, 0, 0,
+    0, 0.1000, 0, 0,
+    0, 0, 0.1000, 0,
+    0, 0, 0, 0.1000;
 
   VoxelMapParam voxel_map_params;
 

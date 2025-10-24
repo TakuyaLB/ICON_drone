@@ -24,8 +24,7 @@ void DUtils::Random::SeedRand()
 
 void DUtils::Random::SeedRandOnce()
 {
-  if (!m_already_seeded)
-  {
+  if (!m_already_seeded) {
     DUtils::Random::SeedRand();
     m_already_seeded = true;
   }
@@ -38,8 +37,7 @@ void DUtils::Random::SeedRand(int seed)
 
 void DUtils::Random::SeedRandOnce(int seed)
 {
-  if (!m_already_seeded)
-  {
+  if (!m_already_seeded) {
     DUtils::Random::SeedRand(seed);
     m_already_seeded = true;
   }
@@ -56,13 +54,10 @@ int DUtils::Random::RandomInt(int min, int max)
 
 DUtils::Random::UnrepeatedRandomizer::UnrepeatedRandomizer(int min, int max)
 {
-  if (min <= max)
-  {
+  if (min <= max) {
     m_min = min;
     m_max = max;
-  }
-  else
-  {
+  } else {
     m_min = max;
     m_max = min;
   }
@@ -72,7 +67,7 @@ DUtils::Random::UnrepeatedRandomizer::UnrepeatedRandomizer(int min, int max)
 
 // ---------------------------------------------------------------------------
 
-DUtils::Random::UnrepeatedRandomizer::UnrepeatedRandomizer(const DUtils::Random::UnrepeatedRandomizer &rnd)
+DUtils::Random::UnrepeatedRandomizer::UnrepeatedRandomizer(const DUtils::Random::UnrepeatedRandomizer& rnd)
 {
   *this = rnd;
 }
@@ -115,11 +110,10 @@ void DUtils::Random::UnrepeatedRandomizer::reset()
 
 // ---------------------------------------------------------------------------
 
-DUtils::Random::UnrepeatedRandomizer &
-DUtils::Random::UnrepeatedRandomizer::operator=(const DUtils::Random::UnrepeatedRandomizer &rnd)
+DUtils::Random::UnrepeatedRandomizer&
+DUtils::Random::UnrepeatedRandomizer::operator=(const DUtils::Random::UnrepeatedRandomizer& rnd)
 {
-  if (this != &rnd)
-  {
+  if (this != &rnd) {
     this->m_min = rnd.m_min;
     this->m_max = rnd.m_max;
     this->m_values = rnd.m_values;

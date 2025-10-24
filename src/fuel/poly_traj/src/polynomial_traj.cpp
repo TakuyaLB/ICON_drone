@@ -3,16 +3,15 @@
 
 namespace fast_planner
 {
-  void PolynomialTraj::waypointsTraj(const Eigen::MatrixXd &positions, const Eigen::Vector3d &start_vel,
-                                     const Eigen::Vector3d &end_vel, const Eigen::Vector3d &start_acc,
-                                     const Eigen::Vector3d &end_acc, const Eigen::VectorXd &times,
-                                     PolynomialTraj &poly_traj)
+  void PolynomialTraj::waypointsTraj(const Eigen::MatrixXd& positions, const Eigen::Vector3d& start_vel,
+                                     const Eigen::Vector3d& end_vel, const Eigen::Vector3d& start_acc,
+                                     const Eigen::Vector3d& end_acc, const Eigen::VectorXd& times,
+                                     PolynomialTraj& poly_traj)
   {
     const int seg_num = times.size();
 
     // Helper to construct the mapping matrix
-    const static auto Factorial = [](int x)
-    {
+    const static auto Factorial = [](int x) {
       int fac = 1;
       for (int i = x; i > 0; i--)
         fac = fac * i;
@@ -25,8 +24,7 @@ namespace fast_planner
     Eigen::VectorXd Dy = Eigen::VectorXd::Zero(seg_num * 6);
     Eigen::VectorXd Dz = Eigen::VectorXd::Zero(seg_num * 6);
 
-    for (int k = 0; k < seg_num; k++)
-    {
+    for (int k = 0; k < seg_num; k++) {
       Dx(k * 6) = positions(k, 0);
       Dx(k * 6 + 1) = positions(k + 1, 0);
       Dy(k * 6) = positions(k, 1);
@@ -34,8 +32,7 @@ namespace fast_planner
       Dz(k * 6) = positions(k, 2);
       Dz(k * 6 + 1) = positions(k + 1, 2);
 
-      if (k == 0)
-      {
+      if (k == 0) {
         Dx(k * 6 + 2) = start_vel(0);
         Dy(k * 6 + 2) = start_vel(1);
         Dz(k * 6 + 2) = start_vel(2);
@@ -43,9 +40,7 @@ namespace fast_planner
         Dx(k * 6 + 4) = start_acc(0);
         Dy(k * 6 + 4) = start_acc(1);
         Dz(k * 6 + 4) = start_acc(2);
-      }
-      else if (k == seg_num - 1)
-      {
+      } else if (k == seg_num - 1) {
         Dx(k * 6 + 3) = end_vel(0);
         Dy(k * 6 + 3) = end_vel(1);
         Dz(k * 6 + 3) = end_vel(2);
@@ -60,11 +55,9 @@ namespace fast_planner
     // A*p = d
     Eigen::MatrixXd Ab;
     Eigen::MatrixXd A = Eigen::MatrixXd::Zero(seg_num * 6, seg_num * 6);
-    for (int k = 0; k < seg_num; k++)
-    {
+    for (int k = 0; k < seg_num; k++) {
       Ab = Eigen::MatrixXd::Zero(6, 6);
-      for (int i = 0; i < 3; i++)
-      {
+      for (int i = 0; i < 3; i++) {
         Ab(2 * i, i) = Factorial(i);
         for (int j = i; j < 6; j++)
           Ab(2 * i + 1, j) = Factorial(j) / Factorial(j - i) * pow(times(k), j - i);
@@ -94,8 +87,7 @@ namespace fast_planner
     Ct(6 * (seg_num - 1) + 4, 4 * seg_num + 1) = 1;
     Ct(6 * (seg_num - 1) + 5, 2 * seg_num + 3) = 1; // Stack the end point
 
-    for (int j = 2; j < seg_num; j++)
-    {
+    for (int j = 2; j < seg_num; j++) {
       Ct(6 * (j - 1) + 0, 2 + 2 * (j - 1) + 0) = 1;
       Ct(6 * (j - 1) + 1, 2 + 2 * (j - 1) + 1) = 1;
       Ct(6 * (j - 1) + 2, 2 * seg_num + 4 + 2 * (j - 2) + 0) = 1;
@@ -116,10 +108,9 @@ namespace fast_planner
 
     for (int k = 0; k < seg_num; k++)
       for (int i = 3; i < 6; i++)
-        for (int j = 3; j < 6; j++)
-        {
+        for (int j = 3; j < 6; j++) {
           Q(k * 6 + i, k * 6 + j) =
-              i * (i - 1) * (i - 2) * j * (j - 1) * (j - 2) / (i + j - 5) * pow(times(k), (i + j - 5));
+            i * (i - 1) * (i - 2) * j * (j - 1) * (j - 2) / (i + j - 5) * pow(times(k), (i + j - 5));
         }
 
     // Matrix that maps d'=[df,dp] to jerk
@@ -160,8 +151,7 @@ namespace fast_planner
     Pz = (A.inverse() * Ct) * Dz1;
 
     poly_traj.reset();
-    for (int i = 0; i < seg_num; i++)
-    {
+    for (int i = 0; i < seg_num; i++) {
       Polynomial poly(Px.segment<6>(i * 6), Py.segment<6>(i * 6), Pz.segment<6>(i * 6), times[i]);
       poly_traj.addSegment(poly);
       // poly_coeff.block(i, 0, 1, 6) = ;
@@ -487,4 +477,4 @@ namespace fast_planner
 
   //   return poly_traj;
   // }
-}
+} // namespace fast_planner

@@ -46,11 +46,10 @@ namespace GeographicLib
       // 3.35 deg, otherwise 2 iterations are needed.  If, instead, tau = taup
       // is used the mean number of iterations increases to 1.99 (2 iterations
       // are needed except near tau = 0).
-        tau = taup / e2m,
+      tau = taup / e2m,
       stol = tol * max(T(1), abs(taup));
     // min iterations = 1, max iterations = 2; mean = 1.94
-    for (int i = 0; i < numit || GEOGRAPHICLIB_PANIC; ++i)
-    {
+    for (int i = 0; i < numit || GEOGRAPHICLIB_PANIC; ++i) {
       T taupa = taupf(tau, es),
         dtau = (taup - taupa) * (1 + e2m * sq(tau)) /
                (e2m * hypot(T(1), tau) * hypot(T(1), taupa));

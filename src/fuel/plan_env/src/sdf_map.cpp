@@ -73,8 +73,7 @@ namespace fast_planner
     nh->get_parameter_or("sdf_map/max_ray_length", mp_->max_ray_length_, -0.1);
     nh->get_parameter_or("sdf_map/virtual_ceil_height", mp_->virtual_ceil_height_, -0.1);
 
-    auto logit = [](const double& x)
-    { return log(x / (1 - x)); };
+    auto logit = [](const double& x) { return log(x / (1 - x)); };
     mp_->prob_hit_log_ = logit(mp_->p_hit_);
     mp_->prob_miss_log_ = logit(mp_->p_miss_);
     mp_->clamp_min_log_ = logit(mp_->p_min_);
@@ -104,8 +103,7 @@ namespace fast_planner
 
     // Try retrieving bounding box of map, set box to map size if not specified
     std::vector<std::string> axis = {"x", "y", "z"};
-    for (int i = 0; i < 3; ++i)
-    {
+    for (int i = 0; i < 3; ++i) {
       // nh->declare_parameter("sdf_map/box_min_" + axis[i], mp_->map_min_boundary_[i]);
       // nh->declare_parameter("sdf_map/box_max_" + axis[i], mp_->map_max_boundary_[i]);
       nh->get_parameter("sdf_map/box_min_" + axis[i], mp_->box_mind_[i]);
@@ -140,8 +138,7 @@ namespace fast_planner
 
     for (int x = min_id(0); x <= max_id(0); ++x)
       for (int y = min_id(1); y <= max_id(1); ++y)
-        for (int z = min_id(2); z <= max_id(2); ++z)
-        {
+        for (int z = min_id(2); z <= max_id(2); ++z) {
           md_->occupancy_buffer_inflate_[toAddress(x, y, z)] = 0;
           md_->distance_buffer_[toAddress(x, y, z)] = mp_->default_dist_;
         }
@@ -159,13 +156,11 @@ namespace fast_planner
     z[start] = -std::numeric_limits<double>::max();
     z[start + 1] = std::numeric_limits<double>::max();
 
-    for (int q = start + 1; q <= end; q++)
-    {
+    for (int q = start + 1; q <= end; q++) {
       k++;
       double s;
 
-      do
-      {
+      do {
         k--;
         s = ((f_get_val(q) + q * q) - (f_get_val(v[k]) + v[k] * v[k])) / (2 * q - 2 * v[k]);
       } while (s <= z[k]);
@@ -179,8 +174,7 @@ namespace fast_planner
 
     k = start;
 
-    for (int q = start; q <= end; q++)
-    {
+    for (int q = start; q <= end; q++) {
       while (z[k + 1] < q)
         k++;
       double val = (q - v[k]) * (q - v[k]) + f_get_val(v[k]);
@@ -198,12 +192,10 @@ namespace fast_planner
     // our best guess is that optimistic_ determines whether or not to trust unexplored areas,
     // so if it's true, then unknown territory will not be treated as an obstacle, but if false,
     // then unknown territory will be accounted for during the computation of the SDF
-    if (mp_->optimistic_)
-    {
+    if (mp_->optimistic_) {
       // this loop is theoretically very inefficient since it creates 2 lambda function on each iteration
       for (int x = min_esdf[0]; x <= max_esdf[0]; x++)
-        for (int y = min_esdf[1]; y <= max_esdf[1]; y++)
-        {
+        for (int y = min_esdf[1]; y <= max_esdf[1]; y++) {
           // here fillESDF computes the SDF for a column of points (varying z, fixed x and y)
           fillESDF(
             [&](int z) // fancy notation for lambda funtions
@@ -212,29 +204,23 @@ namespace fast_planner
               bool in_inflated_obstacle = md_->occupancy_buffer_inflate_[toAddress(x, y, z)] == 1;
               return in_inflated_obstacle ? 0 : std::numeric_limits<double>::max();
             },
-            [&](int z, double val)
-            { md_->tmp_buffer1_[toAddress(x, y, z)] = val; },
+            [&](int z, double val) { md_->tmp_buffer1_[toAddress(x, y, z)] = val; },
             min_esdf[2],
             max_esdf[2],
             2); // 2 denotes the z-axis
         }
-    }
-    else
-    {
+    } else {
       for (int x = min_esdf[0]; x <= max_esdf[0]; x++)
-        for (int y = min_esdf[1]; y <= max_esdf[1]; y++)
-        {
+        for (int y = min_esdf[1]; y <= max_esdf[1]; y++) {
           fillESDF(
-            [&](int z)
-            {
+            [&](int z) {
               // the following is the only part that's different from the other branch
               int adr = toAddress(x, y, z);
               bool in_inflated_obstacle = md_->occupancy_buffer_inflate_[adr] == 1;
               bool in_unknown = md_->occupancy_buffer_[adr] < mp_->clamp_min_log_ - 1e-3;
               return (in_inflated_obstacle || in_unknown ? 0 : std::numeric_limits<double>::max());
             },
-            [&](int z, double val)
-            { md_->tmp_buffer1_[toAddress(x, y, z)] = val; },
+            [&](int z, double val) { md_->tmp_buffer1_[toAddress(x, y, z)] = val; },
             min_esdf[2],
             max_esdf[2],
             2);
@@ -246,10 +232,8 @@ namespace fast_planner
     for (int x = min_esdf[0]; x <= max_esdf[0]; x++)
       for (int z = min_esdf[2]; z <= max_esdf[2]; z++)
         fillESDF(
-          [&](int y)
-          { return md_->tmp_buffer1_[toAddress(x, y, z)]; },
-          [&](int y, double val)
-          { md_->tmp_buffer2_[toAddress(x, y, z)] = val; },
+          [&](int y) { return md_->tmp_buffer1_[toAddress(x, y, z)]; },
+          [&](int y, double val) { md_->tmp_buffer2_[toAddress(x, y, z)] = val; },
           min_esdf[1],
           max_esdf[1],
           1);
@@ -260,10 +244,8 @@ namespace fast_planner
     for (int y = min_esdf[1]; y <= max_esdf[1]; y++)
       for (int z = min_esdf[2]; z <= max_esdf[2]; z++)
         fillESDF(
-          [&](int x)
-          { return md_->tmp_buffer2_[toAddress(x, y, z)]; },
-          [&](int x, double val)
-          { md_->distance_buffer_[toAddress(x, y, z)] = mp_->resolution_ * std::sqrt(val); },
+          [&](int x) { return md_->tmp_buffer2_[toAddress(x, y, z)]; },
+          [&](int x, double val) { md_->distance_buffer_[toAddress(x, y, z)] = mp_->resolution_ * std::sqrt(val); },
           min_esdf[0],
           max_esdf[0],
           0);
@@ -274,18 +256,15 @@ namespace fast_planner
     // territory) as "obstacles" and use the same method as we did for the positive distances
 
     // loop over x and y
-    if (mp_->signed_dist_)
-    {
+    if (mp_->signed_dist_) {
       for (int x = min_esdf[0]; x <= max_esdf[0]; x++)
         for (int y = min_esdf[1]; y <= max_esdf[1]; y++)
           fillESDF(
-            [&](int z)
-            {
+            [&](int z) {
               bool safe = md_->occupancy_buffer_inflate_[toAddress(x, y, z)] == 0;
               return safe ? 0 : std::numeric_limits<double>::max();
             },
-            [&](int z, double val)
-            { md_->tmp_buffer1_[toAddress(x, y, z)] = val; },
+            [&](int z, double val) { md_->tmp_buffer1_[toAddress(x, y, z)] = val; },
             min_esdf[2],
             max_esdf[2],
             2);
@@ -294,10 +273,8 @@ namespace fast_planner
       for (int x = min_esdf[0]; x <= max_esdf[0]; x++)
         for (int z = min_esdf[2]; z <= max_esdf[2]; z++)
           fillESDF(
-            [&](int y)
-            { return md_->tmp_buffer1_[toAddress(x, y, z)]; },
-            [&](int y, double val)
-            { md_->tmp_buffer2_[toAddress(x, y, z)] = val; },
+            [&](int y) { return md_->tmp_buffer1_[toAddress(x, y, z)]; },
+            [&](int y, double val) { md_->tmp_buffer2_[toAddress(x, y, z)] = val; },
             min_esdf[1],
             max_esdf[1],
             1);
@@ -306,10 +283,8 @@ namespace fast_planner
       for (int y = min_esdf[1]; y <= max_esdf[1]; y++)
         for (int z = min_esdf[2]; z <= max_esdf[2]; z++)
           fillESDF(
-            [&](int x)
-            { return md_->tmp_buffer2_[toAddress(x, y, z)]; },
-            [&](int x, double val)
-            { md_->distance_buffer_neg_[toAddress(x, y, z)] = mp_->resolution_ * std::sqrt(val); },
+            [&](int x) { return md_->tmp_buffer2_[toAddress(x, y, z)]; },
+            [&](int x, double val) { md_->distance_buffer_neg_[toAddress(x, y, z)] = mp_->resolution_ * std::sqrt(val); },
             min_esdf[0],
             max_esdf[0],
             0);
@@ -317,8 +292,7 @@ namespace fast_planner
       // merge the negative distances with the positive ones
       for (int x = min_esdf(0); x <= max_esdf(0); ++x)
         for (int y = min_esdf(1); y <= max_esdf(1); ++y)
-          for (int z = min_esdf(2); z <= max_esdf(2); ++z)
-          {
+          for (int z = min_esdf(2); z <= max_esdf(2); ++z) {
             int idx = toAddress(x, y, z);
             if (md_->distance_buffer_neg_[idx] > 1e-3)
               md_->distance_buffer_[idx] += -md_->distance_buffer_neg_[idx] + mp_->resolution_;
@@ -348,8 +322,7 @@ namespace fast_planner
 
     Eigen::Vector3d update_min = camera_pos;
     Eigen::Vector3d update_max = camera_pos;
-    if (md_->reset_updated_box_)
-    {
+    if (md_->reset_updated_box_) {
       md_->update_min_ = camera_pos;
       md_->update_max_ = camera_pos;
       md_->reset_updated_box_ = false;
@@ -359,14 +332,12 @@ namespace fast_planner
     Eigen::Vector3i idx;
     int vox_adr;
     double length;
-    for (int i = 0; i < point_num; ++i)
-    {
+    for (int i = 0; i < point_num; ++i) {
       auto& pt = points.points[i];
       pt_w << pt.x, pt.y, pt.z;
       int tmp_flag;
       // Set flag for projected point
-      if (!isInMap(pt_w))
-      {
+      if (!isInMap(pt_w)) {
         // Find closest point in map and set free
         pt_w = closetPointInMap(pt_w, camera_pos);
         length = (pt_w - camera_pos).norm();
@@ -375,26 +346,21 @@ namespace fast_planner
         if (pt_w[2] < 0.2)
           continue;
         tmp_flag = 0;
-      }
-      else
-      {
+      } else {
         length = (pt_w - camera_pos).norm();
-        if (length > mp_->max_ray_length_)
-        {
+        if (length > mp_->max_ray_length_) {
           pt_w = (pt_w - camera_pos) / length * mp_->max_ray_length_ + camera_pos;
           if (pt_w[2] < 0.2)
             continue;
           tmp_flag = 0;
-        }
-        else
+        } else
           tmp_flag = 1;
       }
       posToIndex(pt_w, idx);
       vox_adr = toAddress(idx);
       setCacheOccupancy(vox_adr, tmp_flag);
 
-      for (int k = 0; k < 3; ++k)
-      {
+      for (int k = 0; k < 3; ++k) {
         update_min[k] = std::min(update_min[k], pt_w[k]);
         update_max[k] = std::max(update_max[k], pt_w[k]);
       }
@@ -418,14 +384,12 @@ namespace fast_planner
     mr_->local_updated_ = true;
 
     // Bounding box for subsequent updating
-    for (int k = 0; k < 3; ++k)
-    {
+    for (int k = 0; k < 3; ++k) {
       md_->update_min_[k] = std::min(update_min[k], md_->update_min_[k]);
       md_->update_max_[k] = std::max(update_max[k], md_->update_max_[k]);
     }
 
-    while (!md_->cache_voxel_.empty())
-    {
+    while (!md_->cache_voxel_.empty()) {
       int adr = md_->cache_voxel_.front();
       md_->cache_voxel_.pop();
       double log_odds_update =
@@ -448,10 +412,8 @@ namespace fast_planner
     Eigen::Vector3d max_tc = mp_->map_max_boundary_ - camera_pt;
     Eigen::Vector3d min_tc = mp_->map_min_boundary_ - camera_pt;
     double min_t = 1000000;
-    for (int i = 0; i < 3; ++i)
-    {
-      if (fabs(diff[i]) > 0)
-      {
+    for (int i = 0; i < 3; ++i) {
+      if (fabs(diff[i]) > 0) {
         double t1 = max_tc[i] / diff[i];
         if (t1 > 0 && t1 < min_t)
           min_t = t1;
@@ -470,28 +432,23 @@ namespace fast_planner
 
     for (int x = md_->local_bound_min_(0); x <= md_->local_bound_max_(0); ++x)
       for (int y = md_->local_bound_min_(1); y <= md_->local_bound_max_(1); ++y)
-        for (int z = md_->local_bound_min_(2); z <= md_->local_bound_max_(2); ++z)
-        {
+        for (int z = md_->local_bound_min_(2); z <= md_->local_bound_max_(2); ++z) {
           md_->occupancy_buffer_inflate_[toAddress(x, y, z)] = 0;
         }
 
     // inflate newest occupied cells
     for (int x = md_->local_bound_min_(0); x <= md_->local_bound_max_(0); ++x)
       for (int y = md_->local_bound_min_(1); y <= md_->local_bound_max_(1); ++y)
-        for (int z = md_->local_bound_min_(2); z <= md_->local_bound_max_(2); ++z)
-        {
+        for (int z = md_->local_bound_min_(2); z <= md_->local_bound_max_(2); ++z) {
           int id1 = toAddress(x, y, z);
-          if (md_->occupancy_buffer_[id1] > mp_->min_occupancy_log_)
-          {
+          if (md_->occupancy_buffer_[id1] > mp_->min_occupancy_log_) {
             inflatePoint(Eigen::Vector3i(x, y, z), inf_step, inf_pts);
 
-            for (auto inf_pt : inf_pts)
-            {
+            for (auto inf_pt : inf_pts) {
               int idx_inf = toAddress(inf_pt);
               if (idx_inf >= 0 &&
                   idx_inf <
-                    mp_->map_voxel_num_(0) * mp_->map_voxel_num_(1) * mp_->map_voxel_num_(2))
-              {
+                    mp_->map_voxel_num_(0) * mp_->map_voxel_num_(1) * mp_->map_voxel_num_(2)) {
                 md_->occupancy_buffer_inflate_[idx_inf] = 1;
               }
             }
@@ -499,12 +456,10 @@ namespace fast_planner
         }
 
     // add virtual ceiling to limit flight height
-    if (mp_->virtual_ceil_height_ > -0.5)
-    {
+    if (mp_->virtual_ceil_height_ > -0.5) {
       int ceil_id = floor((mp_->virtual_ceil_height_ - mp_->map_origin_(2)) * mp_->resolution_inv_);
       for (int x = md_->local_bound_min_(0); x <= md_->local_bound_max_(0); ++x)
-        for (int y = md_->local_bound_min_(1); y <= md_->local_bound_max_(1); ++y)
-        {
+        for (int y = md_->local_bound_min_(1); y <= md_->local_bound_max_(1); ++y) {
           md_->occupancy_buffer_[toAddress(x, y, ceil_id)] = mp_->clamp_max_log_;
         }
     }
@@ -541,8 +496,7 @@ namespace fast_planner
 
   double SDFMap::getDistWithGrad(const Eigen::Vector3d& pos, Eigen::Vector3d& grad)
   {
-    if (!isInMap(pos))
-    {
+    if (!isInMap(pos)) {
       grad.setZero();
       return 0;
     }
@@ -558,8 +512,7 @@ namespace fast_planner
     double values[2][2][2];
     for (int x = 0; x < 2; x++)
       for (int y = 0; y < 2; y++)
-        for (int z = 0; z < 2; z++)
-        {
+        for (int z = 0; z < 2; z++) {
           Eigen::Vector3i current_idx = idx + Eigen::Vector3i(x, y, z);
           values[x][y][z] = getDistance(current_idx);
         }

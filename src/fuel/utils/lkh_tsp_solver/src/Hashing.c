@@ -15,16 +15,15 @@
  * Empty entries have Cost equal to MINUS_INFINITY.
  */
 
-void HashInitialize(HashTable *T)
+void HashInitialize(HashTable* T)
 {
-    int i;
+  int i;
 
-    for (i = 0; i < HashTableSize; i++)
-    {
-        T->Entry[i].Hash = UINT_MAX;
-        T->Entry[i].Cost = MINUS_INFINITY;
-    }
-    T->Count = 0;
+  for (i = 0; i < HashTableSize; i++) {
+    T->Entry[i].Hash = UINT_MAX;
+    T->Entry[i].Cost = MINUS_INFINITY;
+  }
+  T->Count = 0;
 }
 
 /*
@@ -40,24 +39,21 @@ void HashInitialize(HashTable *T)
  * value.
  */
 
-void HashInsert(HashTable *T, unsigned Hash, GainType Cost)
+void HashInsert(HashTable* T, unsigned Hash, GainType Cost)
 {
-    int i = Hash % HashTableSize;
-    if (T->Count >= MaxLoadFactor * HashTableSize)
-    {
-        if (Cost > T->Entry[i].Cost)
-            return;
-    }
-    else
-    {
-        int p = Hash % 97 + 1;
-        while (T->Entry[i].Cost != MINUS_INFINITY)
-            if ((i -= p) < 0)
-                i += HashTableSize;
-        T->Count++;
-    }
-    T->Entry[i].Hash = Hash;
-    T->Entry[i].Cost = Cost;
+  int i = Hash % HashTableSize;
+  if (T->Count >= MaxLoadFactor * HashTableSize) {
+    if (Cost > T->Entry[i].Cost)
+      return;
+  } else {
+    int p = Hash % 97 + 1;
+    while (T->Entry[i].Cost != MINUS_INFINITY)
+      if ((i -= p) < 0)
+        i += HashTableSize;
+    T->Count++;
+  }
+  T->Entry[i].Hash = Hash;
+  T->Entry[i].Cost = Cost;
 }
 
 /*
@@ -65,14 +61,14 @@ void HashInsert(HashTable *T, unsigned Hash, GainType Cost)
  * Cost and H. Otherwise, the function returns 0.
  */
 
-int HashSearch(HashTable *T, unsigned Hash, GainType Cost)
+int HashSearch(HashTable* T, unsigned Hash, GainType Cost)
 {
-    int i, p;
+  int i, p;
 
-    i = Hash % HashTableSize;
-    p = Hash % 97 + 1;
-    while ((T->Entry[i].Hash != Hash || T->Entry[i].Cost != Cost) && T->Entry[i].Cost != MINUS_INFINITY)
-        if ((i -= p) < 0)
-            i += HashTableSize;
-    return T->Entry[i].Hash == Hash;
+  i = Hash % HashTableSize;
+  p = Hash % 97 + 1;
+  while ((T->Entry[i].Hash != Hash || T->Entry[i].Cost != Cost) && T->Entry[i].Cost != MINUS_INFINITY)
+    if ((i -= p) < 0)
+      i += HashTableSize;
+  return T->Entry[i].Hash == Hash;
 }

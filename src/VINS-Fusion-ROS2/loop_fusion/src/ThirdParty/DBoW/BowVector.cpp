@@ -7,11 +7,11 @@
  *
  */
 
-#include <iostream>
-#include <fstream>
-#include <vector>
 #include <algorithm>
 #include <cmath>
+#include <fstream>
+#include <iostream>
+#include <vector>
 
 #include "BowVector.h"
 
@@ -36,12 +36,9 @@ namespace DBoW2
   {
     BowVector::iterator vit = this->lower_bound(id);
 
-    if (vit != this->end() && !(this->key_comp()(id, vit->first)))
-    {
+    if (vit != this->end() && !(this->key_comp()(id, vit->first))) {
       vit->second += v;
-    }
-    else
-    {
+    } else {
       this->insert(vit, BowVector::value_type(id, v));
     }
   }
@@ -52,8 +49,7 @@ namespace DBoW2
   {
     BowVector::iterator vit = this->lower_bound(id);
 
-    if (vit == this->end() || (this->key_comp()(id, vit->first)))
-    {
+    if (vit == this->end() || (this->key_comp()(id, vit->first))) {
       this->insert(vit, BowVector::value_type(id, v));
     }
   }
@@ -65,20 +61,16 @@ namespace DBoW2
     double norm = 0.0;
     BowVector::iterator it;
 
-    if (norm_type == DBoW2::L1)
-    {
+    if (norm_type == DBoW2::L1) {
       for (it = begin(); it != end(); ++it)
         norm += fabs(it->second);
-    }
-    else
-    {
+    } else {
       for (it = begin(); it != end(); ++it)
         norm += it->second * it->second;
       norm = sqrt(norm);
     }
 
-    if (norm > 0.0)
-    {
+    if (norm > 0.0) {
       for (it = begin(); it != end(); ++it)
         it->second /= norm;
     }
@@ -86,14 +78,13 @@ namespace DBoW2
 
   // --------------------------------------------------------------------------
 
-  std::ostream &operator<<(std::ostream &out, const BowVector &v)
+  std::ostream& operator<<(std::ostream& out, const BowVector& v)
   {
     BowVector::const_iterator vit;
     std::vector<unsigned int>::const_iterator iit;
     unsigned int i = 0;
     const unsigned int N = v.size();
-    for (vit = v.begin(); vit != v.end(); ++vit, ++i)
-    {
+    for (vit = v.begin(); vit != v.end(); ++vit, ++i) {
       out << "<" << vit->first << ", " << vit->second << ">";
 
       if (i < N - 1)
@@ -104,16 +95,14 @@ namespace DBoW2
 
   // --------------------------------------------------------------------------
 
-  void BowVector::saveM(const std::string &filename, size_t W) const
+  void BowVector::saveM(const std::string& filename, size_t W) const
   {
     std::fstream f(filename.c_str(), std::ios::out);
 
     WordId last = 0;
     BowVector::const_iterator bit;
-    for (bit = this->begin(); bit != this->end(); ++bit)
-    {
-      for (; last < bit->first; ++last)
-      {
+    for (bit = this->begin(); bit != this->end(); ++bit) {
+      for (; last < bit->first; ++last) {
         f << "0 ";
       }
       f << bit->second << " ";

@@ -144,8 +144,7 @@ namespace ctrl_manager
     mk.scale.y = resolution;
     mk.scale.z = resolution;
     geometry_msgs::msg::Point pt;
-    for (int i = 0; i < int(path.size()); i++)
-    {
+    for (int i = 0; i < int(path.size()); i++) {
       pt.x = path[i](0);
       pt.y = path[i](1);
       pt.z = path[i](2);
@@ -175,25 +174,19 @@ namespace Eigen
     const Index j = (a0 + 1 + odd) % 3;
     const Index k = (a0 + 2 - odd) % 3;
 
-    if (a0 == a2)
-    {
+    if (a0 == a2) {
       Scalar s2 = numext::hypot(coeff(j, i), coeff(k, i));
-      if (odd)
-      {
+      if (odd) {
         res[0] = atan2(coeff(j, i), coeff(k, i));
         res[1] = atan2(s2, coeff(i, i));
-      }
-      else
-      {
+      } else {
         res[0] = atan2(-coeff(j, i), -coeff(k, i));
         res[1] = -atan2(s2, coeff(i, i));
       }
       Scalar s1 = numext::sin(res[0]);
       Scalar c1 = numext::cos(res[0]);
       res[2] = atan2(c1 * coeff(j, k) - s1 * coeff(k, k), c1 * coeff(j, j) - s1 * coeff(k, j));
-    }
-    else
-    {
+    } else {
       res[0] = atan2(coeff(j, k), coeff(k, k));
       Scalar c2 = numext::hypot(coeff(i, i), coeff(i, j));
       res[1] = atan2(-coeff(i, k), c2);

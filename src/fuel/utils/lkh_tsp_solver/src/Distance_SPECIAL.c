@@ -15,18 +15,18 @@
  *      }
  */
 
-int Distance_SPECIAL(Node *Na, Node *Nb)
+int Distance_SPECIAL(Node* Na, Node* Nb)
 {
-    const double GridSize = 1000000.0;
-    double dx = Na->X - Nb->X;
-    double dy = Na->Y - Nb->Y;
-    if (dx < 0)
-        dx = -dx;
-    if (dy < 0)
-        dy = -dy;
-    if (GridSize - dx < dx)
-        dx = GridSize - dx;
-    if (GridSize - dy < dy)
-        dy = GridSize - dy;
-    return (int)(sqrt(dx * dx + dy * dy) + 0.5);
+  const double GridSize = 1000000.0;
+  double dx = Na->X - Nb->X;
+  double dy = Na->Y - Nb->Y;
+  if (dx < 0)
+    dx = -dx;
+  if (dy < 0)
+    dy = -dy;
+  if (GridSize - dx < dx)
+    dx = GridSize - dx;
+  if (GridSize - dy < dy)
+    dy = GridSize - dy;
+  return (int)(sqrt(dx * dx + dy * dy) + 0.5);
 }

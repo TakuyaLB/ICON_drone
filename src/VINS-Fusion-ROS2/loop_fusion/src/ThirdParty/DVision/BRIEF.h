@@ -29,9 +29,9 @@
 #ifndef __D_BRIEF__
 #define __D_BRIEF__
 
+#include <boost/dynamic_bitset.hpp>
 #include <opencv2/opencv.hpp>
 #include <vector>
-#include <boost/dynamic_bitset.hpp>
 
 namespace DVision
 {
@@ -44,8 +44,7 @@ namespace DVision
     typedef boost::dynamic_bitset<> bitset;
 
     /// Type of pairs
-    enum Type
-    {
+    enum Type {
       RANDOM,       // random pairs (Calonder's original version)
       RANDOM_CLOSE, // random but close pairs (used in GalvezIROS11)
     };
@@ -95,9 +94,9 @@ namespace DVision
      *   been treated by the user
      * @note this function is similar to BRIEF::compute
      */
-    inline void operator()(const cv::Mat &image,
-                           const std::vector<cv::KeyPoint> &points,
-                           std::vector<bitset> &descriptors,
+    inline void operator()(const cv::Mat& image,
+                           const std::vector<cv::KeyPoint>& points,
+                           std::vector<bitset>& descriptors,
                            bool treat_image = true) const
     {
       compute(image, points, descriptors, treat_image);
@@ -113,9 +112,9 @@ namespace DVision
      *   been treated by the user
      * @note this function is similar to BRIEF::operator()
      */
-    void compute(const cv::Mat &image,
-                 const std::vector<cv::KeyPoint> &points,
-                 std::vector<bitset> &descriptors,
+    void compute(const cv::Mat& image,
+                 const std::vector<cv::KeyPoint>& points,
+                 std::vector<bitset>& descriptors,
                  bool treat_image = true) const;
 
     /**
@@ -125,8 +124,8 @@ namespace DVision
      * @param x2 x2 coordinates of pairs
      * @param y2 y2 coordinates of pairs
      */
-    inline void exportPairs(std::vector<int> &x1, std::vector<int> &y1,
-                            std::vector<int> &x2, std::vector<int> &y2) const
+    inline void exportPairs(std::vector<int>& x1, std::vector<int>& y1,
+                            std::vector<int>& x2, std::vector<int>& y2) const
     {
       x1 = m_x1;
       y1 = m_y1;
@@ -141,9 +140,9 @@ namespace DVision
      * @param x2 x2 coordinates of pairs
      * @param y2 y2 coordinates of pairs
      */
-    inline void importPairs(const std::vector<int> &x1,
-                            const std::vector<int> &y1, const std::vector<int> &x2,
-                            const std::vector<int> &y2)
+    inline void importPairs(const std::vector<int>& x1,
+                            const std::vector<int>& y1, const std::vector<int>& x2,
+                            const std::vector<int>& y2)
     {
       m_x1 = x1;
       m_y1 = y1;
@@ -158,7 +157,7 @@ namespace DVision
      * @param b second descriptor vector
      * @return hamming distance
      */
-    inline static int distance(const bitset &a, const bitset &b)
+    inline static int distance(const bitset& a, const bitset& b)
     {
       return (a ^ b).count();
     }

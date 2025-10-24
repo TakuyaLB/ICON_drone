@@ -1,5 +1,5 @@
-#include "Segment.h"
 #include "LKH.h"
+#include "Segment.h"
 
 /*
  * The Make2OptMove function makes a 2-opt move by calling the macro Swap1
@@ -9,7 +9,7 @@
  * orientation of (t1,t2).
  */
 
-void Make2OptMove(Node *t1, Node *t2, Node *t3, Node *t4)
+void Make2OptMove(Node* t1, Node* t2, Node* t3, Node* t4)
 {
-    Swap1(t1, t2, t3);
+  Swap1(t1, t2, t3);
 }

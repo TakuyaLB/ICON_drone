@@ -27,8 +27,7 @@ MPCCasadi::MPCCasadi(const utilities::AllParams& params,
   // format: [xi_0, mu_0, xi_1, mu_1,..., xi_N]
   std::vector<casadi::SX> decision_var_vec;
   decision_var_vec.reserve(2 * N_ + 1); // N + 1 states, N control inputs
-  for (int i = 0; i < N_; i++)
-  {
+  for (int i = 0; i < N_; i++) {
     // non-terminal predicted states and predicted control inputs
     decision_var_vec.push_back(predicted_states_(casadi::Slice(), i));
     decision_var_vec.push_back(predicted_ctrl_inputs_(casadi::Slice(), i));
@@ -39,8 +38,7 @@ MPCCasadi::MPCCasadi(const utilities::AllParams& params,
   // specify the grid layout (computed from the provided voxel map)
   // format: {{x_1,..., x_L}, {y_1,..., y_M}, {z_1,..., z_N}} (nested vector)
   for (int dim = 0; dim < 3; dim++)
-    for (int i = 0; i < voxel_map_ptr_->map_params_.map_voxel_num_(dim); i++)
-    {
+    for (int i = 0; i < voxel_map_ptr_->map_params_.map_voxel_num_(dim); i++) {
       double pos = voxel_map_ptr_->map_params_.map_min_boundary_(dim) +
                    i * voxel_map_ptr_->map_params_.resolution_;
       grid_layout_[dim].push_back(pos);
@@ -95,8 +93,7 @@ Eigen::VectorXd MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
 
   // cost function
   cost_ = casadi::SX::zeros(1, 1);
-  for (int i = 0; i < N_; i++)
-  {
+  for (int i = 0; i < N_; i++) {
     casadi::SX predicted_state = predicted_states_(casadi::Slice(), i);
     casadi::SX state_err = predicted_state - casadi::SX(ref_state_casadi);
     casadi::SX ctrl_input_err = predicted_ctrl_inputs_(casadi::Slice(), i);
@@ -115,8 +112,7 @@ Eigen::VectorXd MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
   // obstacle avoidance constraints via an SDF
   // NOTE: the last two arguments to casadi::interpolant must be numerical values (not symbols)
   casadi::Function SDF = casadi::interpolant("SDF", "linear", grid_layout_, voxel_map_ptr_->getRawSDFMap());
-  for (int i = 0; i < N_; i++)
-  {
+  for (int i = 0; i < N_; i++) {
     casadi::SX pos = predicted_states_(casadi::Slice(0, 3), i);
     constraint_vec.push_back(SDF(pos)[0]); // SDF(pos) returns a std::vector<casadi::SX>
   }
@@ -132,8 +128,7 @@ Eigen::VectorXd MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
   constraint_vec.push_back(initial_state - casadi::SX(current_state_casadi));
 
   // state-space model constraint
-  for (int i = 0; i < N_; i++)
-  {
+  for (int i = 0; i < N_; i++) {
     casadi::SX next_predicted_state =
       casadi::SX::mtimes(A_, predicted_states_(casadi::Slice(), i)) +
       casadi::SX::mtimes(B_, predicted_ctrl_inputs_(casadi::Slice(), i));

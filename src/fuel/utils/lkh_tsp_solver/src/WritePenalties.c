@@ -16,19 +16,19 @@
 
 void WritePenalties()
 {
-    Node *N;
+  Node* N;
 
-    if (PiFileName == 0 || !(PiFile = fopen(PiFileName, "w")))
-        return;
-    if (TraceLevel >= 1)
-        printff("Writing PI_FILE: \"%s\" ... ", PiFileName);
-    fprintf(PiFile, "%d\n", Dimension);
-    N = FirstNode;
-    do
-        fprintf(PiFile, "%d %d\n", N->Id, N->Pi);
-    while ((N = N->Suc) != FirstNode);
-    fprintf(PiFile, "-1\nEOF\n");
-    fclose(PiFile);
-    if (TraceLevel >= 1)
-        printff("done\n", PiFileName);
+  if (PiFileName == 0 || !(PiFile = fopen(PiFileName, "w")))
+    return;
+  if (TraceLevel >= 1)
+    printff("Writing PI_FILE: \"%s\" ... ", PiFileName);
+  fprintf(PiFile, "%d\n", Dimension);
+  N = FirstNode;
+  do
+    fprintf(PiFile, "%d %d\n", N->Id, N->Pi);
+  while ((N = N->Suc) != FirstNode);
+  fprintf(PiFile, "-1\nEOF\n");
+  fclose(PiFile);
+  if (TraceLevel >= 1)
+    printff("done\n", PiFileName);
 }

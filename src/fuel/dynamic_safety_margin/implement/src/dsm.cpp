@@ -164,8 +164,7 @@ double DSM::angularRateThreshold() const
   std::vector<double> omega_min_thresholds(3);
 
   // loop over omega_x, omega_y and omega_z
-  for (int i = 0; i < 3; ++i)
-  {
+  for (int i = 0; i < 3; ++i) {
     Eigen::VectorXd c_max = -K_matrix_.row(i + 1).transpose();
     double d_max = ctrl_input_max_(i + 1) - K_matrix_.row(i + 1) * ref_state_;
     omega_max_thresholds[i] = lyapunovThreshold(d_max, c_max);
@@ -196,8 +195,7 @@ double DSM::mapBoundaryThreshold()
   std::vector<std::pair<Eigen::VectorXd, double>> planes = buildBoxPolyhedral(lower_corner, upper_corner);
 
   std::vector<double> map_boundary_thresholds(6);
-  for (size_t i = 0; i < planes.size(); ++i)
-  {
+  for (size_t i = 0; i < planes.size(); ++i) {
     const auto& [c, d] = planes[i];
     map_boundary_thresholds[i] = lyapunovThreshold(d, c);
   }
@@ -214,8 +212,7 @@ std::vector<std::pair<Eigen::VectorXd, double>> DSM::buildBoxPolyhedral(const Ei
   std::vector<std::pair<Eigen::VectorXd, double>> planes;
   planes.reserve(6);
 
-  auto makePlane = [&](const Eigen::Vector3d& normal_vec, double offset)
-  {
+  auto makePlane = [&](const Eigen::Vector3d& normal_vec, double offset) {
     Eigen::VectorXd c = Eigen::VectorXd::Zero(9); // same dimension as states
     c.head<3>() = normal_vec;                     // apply normal to (x, y, z)
     planes.emplace_back(c, offset);

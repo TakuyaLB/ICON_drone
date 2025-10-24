@@ -1,6 +1,6 @@
 #include <path_searching/kinodynamic_astar.h>
-#include <sstream>
 #include <plan_env/sdf_map.h>
+#include <sstream>
 
 using namespace std;
 using namespace Eigen;
@@ -9,8 +9,7 @@ namespace fast_planner
 {
   KinodynamicAstar::~KinodynamicAstar()
   {
-    for (int i = 0; i < allocate_num_; i++)
-    {
+    for (int i = 0; i < allocate_num_; i++) {
       delete path_node_pool_[i];
     }
   }
@@ -41,15 +40,13 @@ namespace fast_planner
     open_set_.push(cur_node);
     use_node_num_ += 1;
 
-    if (dynamic)
-    {
+    if (dynamic) {
       time_origin_ = time_start;
       cur_node->time = time_start;
       cur_node->time_idx = timeToIndex(time_start);
       expanded_nodes_.insert(cur_node->index, cur_node->time_idx, cur_node);
       // cout << "time start: " << time_start << endl;
-    }
-    else
+    } else
       expanded_nodes_.insert(cur_node->index, cur_node);
 
     PathNodePtr neighbor = NULL;
@@ -57,8 +54,7 @@ namespace fast_planner
     bool init_search = init;
     const int tolerance = ceil(1 / resolution_);
 
-    while (!open_set_.empty())
-    {
+    while (!open_set_.empty()) {
       cur_node = open_set_.top();
 
       // Terminate?
@@ -67,12 +63,10 @@ namespace fast_planner
                       abs(cur_node->index(1) - end_index(1)) <= tolerance &&
                       abs(cur_node->index(2) - end_index(2)) <= tolerance;
 
-      if (reach_horizon || near_end)
-      {
+      if (reach_horizon || near_end) {
         terminate_node = cur_node;
         retrievePath(terminate_node);
-        if (near_end)
-        {
+        if (near_end) {
           // Check whether shot traj exist
           estimateHeuristic(cur_node->state, end_state, time_to_goal);
           computeShotTraj(cur_node->state, end_state, time_to_goal);
@@ -80,34 +74,24 @@ namespace fast_planner
             RCLCPP_ERROR(rclcpp::get_logger("kinodynamic_astar"), "Shot in first search loop!");
         }
       }
-      if (reach_horizon)
-      {
-        if (is_shot_succ_)
-        {
+      if (reach_horizon) {
+        if (is_shot_succ_) {
           // std::cout << "reach end" << std::endl;
           return REACH_END;
-        }
-        else
-        {
+        } else {
           // std::cout << "reach horizon" << std::endl;
           return REACH_HORIZON;
         }
       }
 
-      if (near_end)
-      {
-        if (is_shot_succ_)
-        {
+      if (near_end) {
+        if (is_shot_succ_) {
           // std::cout << "reach end" << std::endl;
           return REACH_END;
-        }
-        else if (cur_node->parent != NULL)
-        {
+        } else if (cur_node->parent != NULL) {
           // std::cout << "near end" << std::endl;
           return NEAR_END;
-        }
-        else
-        {
+        } else {
           // std::cout << "no path" << std::endl;
           return NO_PATH;
         }
@@ -124,20 +108,16 @@ namespace fast_planner
       double pro_t;
       vector<Eigen::Vector3d> inputs;
       vector<double> durations;
-      if (init_search)
-      {
+      if (init_search) {
         inputs.push_back(start_acc_);
         for (double tau = time_res_init * init_max_tau_; tau <= init_max_tau_ + 1e-3;
              tau += time_res_init * init_max_tau_)
           durations.push_back(tau);
         init_search = false;
-      }
-      else
-      {
+      } else {
         for (double ax = -max_acc_; ax <= max_acc_ + 1e-3; ax += max_acc_ * res)
           for (double ay = -max_acc_; ay <= max_acc_ + 1e-3; ay += max_acc_ * res)
-            for (double az = -max_acc_; az <= max_acc_ + 1e-3; az += max_acc_ * res)
-            {
+            for (double az = -max_acc_; az <= max_acc_ + 1e-3; az += max_acc_ * res) {
               um << ax, ay, az;
               inputs.push_back(um);
             }
@@ -147,8 +127,7 @@ namespace fast_planner
 
       // cout << "cur state:" << cur_state.head(3).transpose() << endl;
       for (int i = 0; i < inputs.size(); ++i)
-        for (int j = 0; j < durations.size(); ++j)
-        {
+        for (int j = 0; j < durations.size(); ++j) {
           um = inputs[i];
           double tau = durations[j];
           stateTransit(cur_state, pro_state, um, tau);
@@ -156,8 +135,7 @@ namespace fast_planner
 
           // Check inside map range
           Eigen::Vector3d pro_pos = pro_state.head(3);
-          if (!edt_environment_->sdf_map_->isInBox(pro_pos))
-          {
+          if (!edt_environment_->sdf_map_->isInBox(pro_pos)) {
             if (init_search) // std::cout << "box" << std::endl;
               continue;
           }
@@ -166,17 +144,15 @@ namespace fast_planner
           Eigen::Vector3i pro_id = posToIndex(pro_pos);
           int pro_t_id = timeToIndex(pro_t);
           PathNodePtr pro_node =
-              dynamic ? expanded_nodes_.find(pro_id, pro_t_id) : expanded_nodes_.find(pro_id);
-          if (pro_node != NULL && pro_node->node_state == IN_CLOSE_SET)
-          {
+            dynamic ? expanded_nodes_.find(pro_id, pro_t_id) : expanded_nodes_.find(pro_id);
+          if (pro_node != NULL && pro_node->node_state == IN_CLOSE_SET) {
             if (init_search) // std::cout << "close" << std::endl;
               continue;
           }
 
           // Check maximal velocity
           Eigen::Vector3d pro_v = pro_state.tail(3);
-          if (fabs(pro_v(0)) > max_vel_ || fabs(pro_v(1)) > max_vel_ || fabs(pro_v(2)) > max_vel_)
-          {
+          if (fabs(pro_v(0)) > max_vel_ || fabs(pro_v(1)) > max_vel_ || fabs(pro_v(2)) > max_vel_) {
             if (init_search) // std::cout << "vel" << std::endl;
               continue;
           }
@@ -184,8 +160,7 @@ namespace fast_planner
           // Check not in the same voxel
           Eigen::Vector3i diff = pro_id - cur_node->index;
           int diff_time = pro_t_id - cur_node->time_idx;
-          if (diff.norm() == 0 && ((!dynamic) || diff_time == 0))
-          {
+          if (diff.norm() == 0 && ((!dynamic) || diff_time == 0)) {
             if (init_search) // std::cout << "same" << std::endl;
               continue;
           }
@@ -194,25 +169,21 @@ namespace fast_planner
           Eigen::Vector3d pos;
           Eigen::Matrix<double, 6, 1> xt;
           bool is_occ = false;
-          for (int k = 1; k <= check_num_; ++k)
-          {
+          for (int k = 1; k <= check_num_; ++k) {
             double dt = tau * double(k) / double(check_num_);
             stateTransit(cur_state, xt, um, dt);
             pos = xt.head(3);
             if (edt_environment_->sdf_map_->getInflateOccupancy(pos) == 1 ||
-                !edt_environment_->sdf_map_->isInBox(pos))
-            {
+                !edt_environment_->sdf_map_->isInBox(pos)) {
               is_occ = true;
               break;
             }
-            if (!optimistic_ && edt_environment_->sdf_map_->getOccupancy(pos) == SDFMap::UNKNOWN)
-            {
+            if (!optimistic_ && edt_environment_->sdf_map_->getOccupancy(pos) == SDFMap::UNKNOWN) {
               is_occ = true;
               break;
             }
           }
-          if (is_occ)
-          {
+          if (is_occ) {
             if (init_search) // std::cout << "safe" << std::endl;
               continue;
           }
@@ -223,15 +194,12 @@ namespace fast_planner
 
           // Compare nodes expanded from the same parent
           bool prune = false;
-          for (int j = 0; j < tmp_expand_nodes.size(); ++j)
-          {
+          for (int j = 0; j < tmp_expand_nodes.size(); ++j) {
             PathNodePtr expand_node = tmp_expand_nodes[j];
             if ((pro_id - expand_node->index).norm() == 0 &&
-                ((!dynamic) || pro_t_id == expand_node->time_idx))
-            {
+                ((!dynamic) || pro_t_id == expand_node->time_idx)) {
               prune = true;
-              if (tmp_f_score < expand_node->f_score)
-              {
+              if (tmp_f_score < expand_node->f_score) {
                 expand_node->f_score = tmp_f_score;
                 expand_node->g_score = tmp_g_score;
                 expand_node->state = pro_state;
@@ -245,10 +213,8 @@ namespace fast_planner
           }
 
           // This node end up in a voxel different from others
-          if (!prune)
-          {
-            if (pro_node == NULL)
-            {
+          if (!prune) {
+            if (pro_node == NULL) {
               // cout<<"pro node is NULL, insert new node."<<endl;
               pro_node = path_node_pool_[use_node_num_];
               pro_node->index = pro_id;
@@ -259,8 +225,7 @@ namespace fast_planner
               pro_node->duration = tau;
               pro_node->parent = cur_node;
               pro_node->node_state = IN_OPEN_SET;
-              if (dynamic)
-              {
+              if (dynamic) {
                 pro_node->time = cur_node->time + tau;
                 pro_node->time_idx = timeToIndex(pro_node->time);
               }
@@ -274,16 +239,12 @@ namespace fast_planner
               tmp_expand_nodes.push_back(pro_node);
 
               use_node_num_ += 1;
-              if (use_node_num_ == allocate_num_)
-              {
+              if (use_node_num_ == allocate_num_) {
                 cout << "run out of memory." << endl;
                 return NO_PATH;
               }
-            }
-            else if (pro_node->node_state == IN_OPEN_SET)
-            {
-              if (tmp_g_score < pro_node->g_score)
-              {
+            } else if (pro_node->node_state == IN_OPEN_SET) {
+              if (tmp_g_score < pro_node->g_score) {
                 // pro_node->index = pro_id;
                 pro_node->state = pro_state;
                 pro_node->f_score = tmp_f_score;
@@ -294,9 +255,7 @@ namespace fast_planner
                 if (dynamic)
                   pro_node->time = cur_node->time + tau;
               }
-            }
-            else
-            {
+            } else {
               cout << "error type in searching: " << pro_node->node_state << endl;
             }
             // } else if (pro_node->node_state == IN_CLOSE_SET) {
@@ -324,7 +283,7 @@ namespace fast_planner
     return NO_PATH;
   }
 
-  void KinodynamicAstar::setParam(const std::shared_ptr<rclcpp::Node> &nh)
+  void KinodynamicAstar::setParam(const std::shared_ptr<rclcpp::Node>& nh)
   {
     nh->get_parameter_or("search/max_tau", max_tau_, -1.0);
     nh->get_parameter_or("search/init_max_tau", init_max_tau_, -1.0);
@@ -350,8 +309,7 @@ namespace fast_planner
     PathNodePtr cur_node = end_node;
     path_nodes_.push_back(cur_node);
 
-    while (cur_node->parent != NULL)
-    {
+    while (cur_node->parent != NULL) {
       cur_node = cur_node->parent;
       path_nodes_.push_back(cur_node);
     }
@@ -359,7 +317,7 @@ namespace fast_planner
     reverse(path_nodes_.begin(), path_nodes_.end());
   }
   double KinodynamicAstar::estimateHeuristic(Eigen::VectorXd x1, Eigen::VectorXd x2,
-                                             double &optimal_time)
+                                             double& optimal_time)
   {
     const Vector3d dp = x2.head(3) - x1.head(3);
     const Vector3d v0 = x1.segment(3, 3);
@@ -380,13 +338,11 @@ namespace fast_planner
     double cost = 100000000;
     double t_d = t_bar;
 
-    for (auto t : ts)
-    {
+    for (auto t : ts) {
       if (t < t_bar)
         continue;
       double c = -c1 / (3 * t * t * t) - c2 / (2 * t * t) - c3 / t + w_time_ * t;
-      if (c < cost)
-      {
+      if (c < cost) {
         cost = c;
         t_d = t;
       }
@@ -428,37 +384,32 @@ namespace fast_planner
 
     /* ---------- forward checking of trajectory ---------- */
     double t_delta = t_d / 10;
-    for (double time = t_delta; time <= t_d; time += t_delta)
-    {
+    for (double time = t_delta; time <= t_d; time += t_delta) {
       t = VectorXd::Zero(4);
       for (int j = 0; j < 4; j++)
         t(j) = pow(time, j);
 
-      for (int dim = 0; dim < 3; dim++)
-      {
+      for (int dim = 0; dim < 3; dim++) {
         poly1d = coef.row(dim);
         coord(dim) = poly1d.dot(t);
         vel(dim) = (Tm * poly1d).dot(t);
         acc(dim) = (Tm * Tm * poly1d).dot(t);
 
-        if (fabs(vel(dim)) > max_vel_ || fabs(acc(dim)) > max_acc_)
-        {
+        if (fabs(vel(dim)) > max_vel_ || fabs(acc(dim)) > max_acc_) {
           // cout << "vel:" << vel(dim) << ", acc:" << acc(dim) << endl;
           // return false;
         }
       }
 
       if (coord(0) < origin_(0) || coord(0) >= map_size_3d_(0) || coord(1) < origin_(1) ||
-          coord(1) >= map_size_3d_(1) || coord(2) < origin_(2) || coord(2) >= map_size_3d_(2))
-      {
+          coord(1) >= map_size_3d_(1) || coord(2) < origin_(2) || coord(2) >= map_size_3d_(2)) {
         return false;
       }
 
       // if (edt_environment_->evaluateCoarseEDT(coord, -1.0) <= margin_) {
       //   return false;
       // }
-      if (edt_environment_->sdf_map_->getInflateOccupancy(coord) == 1)
-      {
+      if (edt_environment_->sdf_map_->getInflateOccupancy(coord) == 1) {
         return false;
       }
     }
@@ -479,22 +430,17 @@ namespace fast_planner
     double Q = (3 * a1 - a2 * a2) / 9;
     double R = (9 * a1 * a2 - 27 * a0 - 2 * a2 * a2 * a2) / 54;
     double D = Q * Q * Q + R * R;
-    if (D > 0)
-    {
+    if (D > 0) {
       double S = std::cbrt(R + sqrt(D));
       double T = std::cbrt(R - sqrt(D));
       dts.push_back(-a2 / 3 + (S + T));
       return dts;
-    }
-    else if (D == 0)
-    {
+    } else if (D == 0) {
       double S = std::cbrt(R);
       dts.push_back(-a2 / 3 + S + S);
       dts.push_back(-a2 / 3 - S);
       return dts;
-    }
-    else
-    {
+    } else {
       double theta = acos(R / sqrt(-Q * Q * Q));
       dts.push_back(2 * sqrt(-Q) * cos(theta / 3) - a2 / 3);
       dts.push_back(2 * sqrt(-Q) * cos((theta + 2 * M_PI) / 3) - a2 / 3);
@@ -520,24 +466,19 @@ namespace fast_planner
 
     double R = sqrt(r);
     double D, E;
-    if (R != 0)
-    {
+    if (R != 0) {
       D = sqrt(0.75 * a3 * a3 - R * R - 2 * a2 + 0.25 * (4 * a3 * a2 - 8 * a1 - a3 * a3 * a3) / R);
       E = sqrt(0.75 * a3 * a3 - R * R - 2 * a2 - 0.25 * (4 * a3 * a2 - 8 * a1 - a3 * a3 * a3) / R);
-    }
-    else
-    {
+    } else {
       D = sqrt(0.75 * a3 * a3 - 2 * a2 + 2 * sqrt(y1 * y1 - 4 * a0));
       E = sqrt(0.75 * a3 * a3 - 2 * a2 - 2 * sqrt(y1 * y1 - 4 * a0));
     }
 
-    if (!std::isnan(D))
-    {
+    if (!std::isnan(D)) {
       dts.push_back(-a3 / 4 + R / 2 + D / 2);
       dts.push_back(-a3 / 4 + R / 2 - D / 2);
     }
-    if (!std::isnan(E))
-    {
+    if (!std::isnan(E)) {
       dts.push_back(-a3 / 4 - R / 2 + E / 2);
       dts.push_back(-a3 / 4 - R / 2 - E / 2);
     }
@@ -557,8 +498,7 @@ namespace fast_planner
 
     /* ---------- pre-allocated node ---------- */
     path_node_pool_.resize(allocate_num_);
-    for (int i = 0; i < allocate_num_; i++)
-    {
+    for (int i = 0; i < allocate_num_; i++) {
       path_node_pool_[i] = new PathNode;
     }
 
@@ -567,7 +507,7 @@ namespace fast_planner
     iter_num_ = 0;
   }
 
-  void KinodynamicAstar::setEnvironment(const EDTEnvironment::Ptr &env)
+  void KinodynamicAstar::setEnvironment(const EDTEnvironment::Ptr& env)
   {
     this->edt_environment_ = env;
   }
@@ -580,8 +520,7 @@ namespace fast_planner
     std::priority_queue<PathNodePtr, std::vector<PathNodePtr>, NodeComparator> empty_queue;
     open_set_.swap(empty_queue);
 
-    for (int i = 0; i < use_node_num_; i++)
-    {
+    for (int i = 0; i < use_node_num_; i++) {
       PathNodePtr node = path_node_pool_[i];
       node->parent = NULL;
       node->node_state = NOT_EXPAND;
@@ -601,14 +540,12 @@ namespace fast_planner
     PathNodePtr node = path_nodes_.back();
     Matrix<double, 6, 1> x0, xt;
 
-    while (node->parent != NULL)
-    {
+    while (node->parent != NULL) {
       Vector3d ut = node->input;
       double duration = node->duration;
       x0 = node->parent->state;
 
-      for (double t = duration; t >= -1e-5; t -= delta_t)
-      {
+      for (double t = duration; t >= -1e-5; t -= delta_t) {
         stateTransit(x0, xt, ut, t);
         state_list.push_back(xt.head(3));
       }
@@ -617,18 +554,15 @@ namespace fast_planner
     reverse(state_list.begin(), state_list.end());
 
     /* ---------- get traj of one shot ---------- */
-    if (is_shot_succ_)
-    {
+    if (is_shot_succ_) {
       Vector3d coord;
       VectorXd poly1d, time(4);
 
-      for (double t = delta_t; t <= t_shot_; t += delta_t)
-      {
+      for (double t = delta_t; t <= t_shot_; t += delta_t) {
         for (int j = 0; j < 4; j++)
           time(j) = pow(t, j);
 
-        for (int dim = 0; dim < 3; dim++)
-        {
+        for (int dim = 0; dim < 3; dim++) {
           poly1d = coef_shot_.row(dim);
           coord(dim) = poly1d.dot(time);
         }
@@ -639,16 +573,15 @@ namespace fast_planner
     return state_list;
   }
 
-  void KinodynamicAstar::getSamples(double &ts, vector<Eigen::Vector3d> &point_set,
-                                    vector<Eigen::Vector3d> &start_end_derivatives)
+  void KinodynamicAstar::getSamples(double& ts, vector<Eigen::Vector3d>& point_set,
+                                    vector<Eigen::Vector3d>& start_end_derivatives)
   {
     /* ---------- path duration ---------- */
     double T_sum = 0.0;
     if (is_shot_succ_)
       T_sum += t_shot_;
     PathNodePtr node = path_nodes_.back();
-    while (node->parent != NULL)
-    {
+    while (node->parent != NULL) {
       T_sum += node->duration;
       node = node->parent;
     }
@@ -657,18 +590,14 @@ namespace fast_planner
     // Calculate boundary vel and acc
     Eigen::Vector3d end_vel, end_acc;
     double t;
-    if (is_shot_succ_)
-    {
+    if (is_shot_succ_) {
       t = t_shot_;
       end_vel = end_vel_;
-      for (int dim = 0; dim < 3; ++dim)
-      {
+      for (int dim = 0; dim < 3; ++dim) {
         Vector4d coe = coef_shot_.row(dim);
         end_acc(dim) = 2 * coe(2) + 6 * coe(3) * t_shot_;
       }
-    }
-    else
-    {
+    } else {
       t = path_nodes_.back()->duration;
       end_vel = node->state.tail(3);
       end_acc = path_nodes_.back()->input;
@@ -681,10 +610,8 @@ namespace fast_planner
     bool sample_shot_traj = is_shot_succ_;
     node = path_nodes_.back();
 
-    for (double ti = T_sum; ti > -1e-5; ti -= ts)
-    {
-      if (sample_shot_traj)
-      {
+    for (double ti = T_sum; ti > -1e-5; ti -= ts) {
+      if (sample_shot_traj) {
         // samples on shot traj
         Vector3d coord;
         Vector4d poly1d, time;
@@ -692,8 +619,7 @@ namespace fast_planner
         for (int j = 0; j < 4; j++)
           time(j) = pow(t, j);
 
-        for (int dim = 0; dim < 3; dim++)
-        {
+        for (int dim = 0; dim < 3; dim++) {
           poly1d = coef_shot_.row(dim);
           coord(dim) = poly1d.dot(time);
         }
@@ -702,15 +628,12 @@ namespace fast_planner
         t -= ts;
 
         /* end of segment */
-        if (t < -1e-5)
-        {
+        if (t < -1e-5) {
           sample_shot_traj = false;
           if (node->parent != NULL)
             t += node->duration;
         }
-      }
-      else
-      {
+      } else {
         // samples on searched traj
         Eigen::Matrix<double, 6, 1> x0 = node->parent->state;
         Eigen::Matrix<double, 6, 1> xt;
@@ -722,8 +645,7 @@ namespace fast_planner
         t -= ts;
 
         // cout << "t: " << t << ", t acc: " << T_accumulate << endl;
-        if (t < -1e-5 && node->parent->parent != NULL)
-        {
+        if (t < -1e-5 && node->parent->parent != NULL) {
           node = node->parent;
           t += node->duration;
         }
@@ -733,13 +655,10 @@ namespace fast_planner
 
     // calculate start acc
     Eigen::Vector3d start_acc;
-    if (path_nodes_.back()->parent == NULL)
-    {
+    if (path_nodes_.back()->parent == NULL) {
       // no searched traj, calculate by shot traj
       start_acc = 2 * coef_shot_.col(2);
-    }
-    else
-    {
+    } else {
       // input of searched traj
       start_acc = node->input;
     }
@@ -774,8 +693,8 @@ namespace fast_planner
     return idx;
   }
 
-  void KinodynamicAstar::stateTransit(Eigen::Matrix<double, 6, 1> &state0,
-                                      Eigen::Matrix<double, 6, 1> &state1, Eigen::Vector3d um,
+  void KinodynamicAstar::stateTransit(Eigen::Matrix<double, 6, 1>& state0,
+                                      Eigen::Matrix<double, 6, 1>& state1, Eigen::Vector3d um,
                                       double tau)
   {
     for (int i = 0; i < 3; ++i)

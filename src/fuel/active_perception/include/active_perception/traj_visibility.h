@@ -1,25 +1,23 @@
 #ifndef _TRAJ_VISIBILITY_H_
 #define _TRAJ_VISIBILITY_H_
 
+#include <bspline/non_uniform_bspline.h>
 #include <plan_env/edt_environment.h>
+#include <rclcpp/rclcpp.hpp>
 #include <unordered_map>
 #include <utility>
-#include <bspline/non_uniform_bspline.h>
-#include <rclcpp/rclcpp.hpp>
 
 class RayCaster;
 
 namespace fast_planner
 {
-  struct VisiblePair
-  {
+  struct VisiblePair {
     int from_;           // idx of qi, see qj
     int to_;             // idx of qj, can be seen by qi
     Eigen::Vector3d qb_; // cell blocking view from qi->qj
   };
 
-  struct ViewConstraint
-  {
+  struct ViewConstraint {
     Eigen::Vector3d pt_;    // unknown point along the traj
     Eigen::Vector3d pc_;    // critical view point
     Eigen::Vector3d dir_;   // critical view direction with safe length
@@ -42,29 +40,29 @@ namespace fast_planner
 
   public:
     VisibilityUtil();
-    VisibilityUtil(const std::shared_ptr<rclcpp::Node> &nh);
+    VisibilityUtil(const std::shared_ptr<rclcpp::Node>& nh);
     ~VisibilityUtil();
-    void setEDTEnvironment(const EDTEnvironment::Ptr &edt);
+    void setEDTEnvironment(const EDTEnvironment::Ptr& edt);
 
-    vector<Eigen::Vector3d> precomputeForVisibility(const vector<Eigen::Vector3d> &ctrl_pts,
+    vector<Eigen::Vector3d> precomputeForVisibility(const vector<Eigen::Vector3d>& ctrl_pts,
                                                     bool debug = false);
-    void findVisibPairs(const vector<Eigen::Vector3d> &pts, vector<VisiblePair> &pairs);
-    void calcViewConstraint(NonUniformBspline &traj, ViewConstraint &cons);
+    void findVisibPairs(const vector<Eigen::Vector3d>& pts, vector<VisiblePair>& pairs);
+    void calcViewConstraint(NonUniformBspline& traj, ViewConstraint& cons);
 
   private:
-    Eigen::Vector3d getMinDistVoxel(const Eigen::Vector3d &q1, const Eigen::Vector3d &q2,
-                                    const Eigen::Vector3d &offset, const double &res);
-    Eigen::Vector3d getMinDistVoxelOnLine(const Eigen::Vector3d &q1, const Eigen::Vector3d &q2,
-                                          const Eigen::Vector3d &offset, const double &res, int &state,
-                                          Eigen::Vector3d &block);
-    Eigen::Vector3d getVirtualBlockPt(const vector<Eigen::Vector3d> &q, int i, int j,
-                                      const Eigen::Vector3d &min_pt);
-    bool lineVisib(const Eigen::Vector3d &p1, const Eigen::Vector3d &p2, Eigen::Vector3d &pc);
-    bool findUnknownPoint(NonUniformBspline &traj, Eigen::Vector3d &point, double &time);
-    bool findCriticalPoint(NonUniformBspline &traj, const Eigen::Vector3d &unknown_pt,
-                           const double &unknown_t, Eigen::Vector3d &pc, double &tc);
-    bool findDirAndIdx(NonUniformBspline &traj, const double &unknown_t, const double &crit_t,
-                       Eigen::Vector3d &dir, int &idx, Eigen::Vector3d &min_pt);
+    Eigen::Vector3d getMinDistVoxel(const Eigen::Vector3d& q1, const Eigen::Vector3d& q2,
+                                    const Eigen::Vector3d& offset, const double& res);
+    Eigen::Vector3d getMinDistVoxelOnLine(const Eigen::Vector3d& q1, const Eigen::Vector3d& q2,
+                                          const Eigen::Vector3d& offset, const double& res, int& state,
+                                          Eigen::Vector3d& block);
+    Eigen::Vector3d getVirtualBlockPt(const vector<Eigen::Vector3d>& q, int i, int j,
+                                      const Eigen::Vector3d& min_pt);
+    bool lineVisib(const Eigen::Vector3d& p1, const Eigen::Vector3d& p2, Eigen::Vector3d& pc);
+    bool findUnknownPoint(NonUniformBspline& traj, Eigen::Vector3d& point, double& time);
+    bool findCriticalPoint(NonUniformBspline& traj, const Eigen::Vector3d& unknown_pt,
+                           const double& unknown_t, Eigen::Vector3d& pc, double& tc);
+    bool findDirAndIdx(NonUniformBspline& traj, const double& unknown_t, const double& crit_t,
+                       Eigen::Vector3d& dir, int& idx, Eigen::Vector3d& min_pt);
 
     std::shared_ptr<rclcpp::Node> nh_;
   };

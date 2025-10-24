@@ -23,20 +23,17 @@ double mod(double value, double modulus)
 double intbound(double s, double ds)
 {
   // Find the smallest positive t such that s+t*ds is an integer.
-  if (ds < 0)
-  {
+  if (ds < 0) {
     return intbound(-s, -ds);
-  }
-  else
-  {
+  } else {
     s = mod(s, 1);
     // problem is now s+t*ds = 1
     return (1 - s) / ds;
   }
 }
 
-void Raycast(const Eigen::Vector3d &start, const Eigen::Vector3d &end, const Eigen::Vector3d &min,
-             const Eigen::Vector3d &max, int &output_points_cnt, Eigen::Vector3d *output)
+void Raycast(const Eigen::Vector3d& start, const Eigen::Vector3d& end, const Eigen::Vector3d& min,
+             const Eigen::Vector3d& max, int& output_points_cnt, Eigen::Vector3d* output)
 {
   int x = (int)std::floor(start.x());
   int y = (int)std::floor(start.y());
@@ -67,10 +64,8 @@ void Raycast(const Eigen::Vector3d &start, const Eigen::Vector3d &end, const Eig
     return;
 
   double dist = 0;
-  while (true)
-  {
-    if (x >= min.x() && x < max.x() && y >= min.y() && y < max.y() && z >= min.z() && z < max.z())
-    {
+  while (true) {
+    if (x >= min.x() && x < max.x() && y >= min.y() && y < max.y() && z >= min.z() && z < max.z()) {
       output[output_points_cnt](0) = x;
       output[output_points_cnt](1) = y;
       output[output_points_cnt](2) = z;
@@ -86,28 +81,19 @@ void Raycast(const Eigen::Vector3d &start, const Eigen::Vector3d &end, const Eig
     if (x == endX && y == endY && z == endZ)
       break;
 
-    if (tMaxX < tMaxY)
-    {
-      if (tMaxX < tMaxZ)
-      {
+    if (tMaxX < tMaxY) {
+      if (tMaxX < tMaxZ) {
         x += stepX;
         tMaxX += tDeltaX;
-      }
-      else
-      {
+      } else {
         z += stepZ;
         tMaxZ += tDeltaZ;
       }
-    }
-    else
-    {
-      if (tMaxY < tMaxZ)
-      {
+    } else {
+      if (tMaxY < tMaxZ) {
         y += stepY;
         tMaxY += tDeltaY;
-      }
-      else
-      {
+      } else {
         z += stepZ;
         tMaxZ += tDeltaZ;
       }
@@ -115,8 +101,8 @@ void Raycast(const Eigen::Vector3d &start, const Eigen::Vector3d &end, const Eig
   }
 }
 
-void Raycast(const Eigen::Vector3d &start, const Eigen::Vector3d &end, const Eigen::Vector3d &min,
-             const Eigen::Vector3d &max, std::vector<Eigen::Vector3d> *output)
+void Raycast(const Eigen::Vector3d& start, const Eigen::Vector3d& end, const Eigen::Vector3d& min,
+             const Eigen::Vector3d& max, std::vector<Eigen::Vector3d>* output)
 {
   int x = (int)std::floor(start.x());
   int y = (int)std::floor(start.y());
@@ -149,10 +135,8 @@ void Raycast(const Eigen::Vector3d &start, const Eigen::Vector3d &end, const Eig
     return;
 
   double dist = 0;
-  while (true)
-  {
-    if (x >= min.x() && x < max.x() && y >= min.y() && y < max.y() && z >= min.z() && z < max.z())
-    {
+  while (true) {
+    if (x >= min.x() && x < max.x() && y >= min.y() && y < max.y() && z >= min.z() && z < max.z()) {
       output->push_back(Eigen::Vector3d(x, y, z));
 
       dist = (Eigen::Vector3d(x, y, z) - start).squaredNorm();
@@ -160,8 +144,7 @@ void Raycast(const Eigen::Vector3d &start, const Eigen::Vector3d &end, const Eig
       if (dist > maxDist)
         return;
 
-      if (output->size() > 1500)
-      {
+      if (output->size() > 1500) {
         std::cerr << "Error, too many racyast voxels." << std::endl;
         throw std::out_of_range("Too many raycast voxels");
       }
@@ -170,28 +153,19 @@ void Raycast(const Eigen::Vector3d &start, const Eigen::Vector3d &end, const Eig
     if (x == endX && y == endY && z == endZ)
       break;
 
-    if (tMaxX < tMaxY)
-    {
-      if (tMaxX < tMaxZ)
-      {
+    if (tMaxX < tMaxY) {
+      if (tMaxX < tMaxZ) {
         x += stepX;
         tMaxX += tDeltaX;
-      }
-      else
-      {
+      } else {
         z += stepZ;
         tMaxZ += tDeltaZ;
       }
-    }
-    else
-    {
-      if (tMaxY < tMaxZ)
-      {
+    } else {
+      if (tMaxY < tMaxZ) {
         y += stepY;
         tMaxY += tDeltaY;
-      }
-      else
-      {
+      } else {
         z += stepZ;
         tMaxZ += tDeltaZ;
       }
@@ -199,8 +173,8 @@ void Raycast(const Eigen::Vector3d &start, const Eigen::Vector3d &end, const Eig
   }
 }
 
-bool RayCaster::setInput(const Eigen::Vector3d &start,
-                         const Eigen::Vector3d &end /* , const Eigen::Vector3d& min,
+bool RayCaster::setInput(const Eigen::Vector3d& start,
+                         const Eigen::Vector3d& end /* , const Eigen::Vector3d& min,
                          const Eigen::Vector3d& max */
 )
 {
@@ -242,37 +216,27 @@ bool RayCaster::setInput(const Eigen::Vector3d &start,
     return true;
 }
 
-bool RayCaster::step(Eigen::Vector3d &ray_pt)
+bool RayCaster::step(Eigen::Vector3d& ray_pt)
 {
   ray_pt = Eigen::Vector3d(x_, y_, z_);
 
-  if (x_ == endX_ && y_ == endY_ && z_ == endZ_)
-  {
+  if (x_ == endX_ && y_ == endY_ && z_ == endZ_) {
     return false;
   }
 
-  if (tMaxX_ < tMaxY_)
-  {
-    if (tMaxX_ < tMaxZ_)
-    {
+  if (tMaxX_ < tMaxY_) {
+    if (tMaxX_ < tMaxZ_) {
       x_ += stepX_;
       tMaxX_ += tDeltaX_;
-    }
-    else
-    {
+    } else {
       z_ += stepZ_;
       tMaxZ_ += tDeltaZ_;
     }
-  }
-  else
-  {
-    if (tMaxY_ < tMaxZ_)
-    {
+  } else {
+    if (tMaxY_ < tMaxZ_) {
       y_ += stepY_;
       tMaxY_ += tDeltaY_;
-    }
-    else
-    {
+    } else {
       z_ += stepZ_;
       tMaxZ_ += tDeltaZ_;
     }
@@ -281,14 +245,14 @@ bool RayCaster::step(Eigen::Vector3d &ray_pt)
   return true;
 }
 
-void RayCaster::setParams(const double &res, const Eigen::Vector3d &origin)
+void RayCaster::setParams(const double& res, const Eigen::Vector3d& origin)
 {
   resolution_ = res;
   half_ = Eigen::Vector3d(0.5, 0.5, 0.5);
   offset_ = half_ - origin / resolution_;
 }
 
-bool RayCaster::input(const Eigen::Vector3d &start, const Eigen::Vector3d &end)
+bool RayCaster::input(const Eigen::Vector3d& start, const Eigen::Vector3d& end)
 {
   start_ = start / resolution_;
   end_ = end / resolution_;
@@ -328,38 +292,28 @@ bool RayCaster::input(const Eigen::Vector3d &start, const Eigen::Vector3d &end)
     return true;
 }
 
-bool RayCaster::nextId(Eigen::Vector3i &idx)
+bool RayCaster::nextId(Eigen::Vector3i& idx)
 {
   auto tmp = Eigen::Vector3d(x_, y_, z_);
   idx = (tmp + offset_).cast<int>();
 
-  if (x_ == endX_ && y_ == endY_ && z_ == endZ_)
-  {
+  if (x_ == endX_ && y_ == endY_ && z_ == endZ_) {
     return false;
   }
 
-  if (tMaxX_ < tMaxY_)
-  {
-    if (tMaxX_ < tMaxZ_)
-    {
+  if (tMaxX_ < tMaxY_) {
+    if (tMaxX_ < tMaxZ_) {
       x_ += stepX_;
       tMaxX_ += tDeltaX_;
-    }
-    else
-    {
+    } else {
       z_ += stepZ_;
       tMaxZ_ += tDeltaZ_;
     }
-  }
-  else
-  {
-    if (tMaxY_ < tMaxZ_)
-    {
+  } else {
+    if (tMaxY_ < tMaxZ_) {
       y_ += stepY_;
       tMaxY_ += tDeltaY_;
-    }
-    else
-    {
+    } else {
       z_ += stepZ_;
       tMaxZ_ += tDeltaZ_;
     }
@@ -368,38 +322,28 @@ bool RayCaster::nextId(Eigen::Vector3i &idx)
   return true;
 }
 
-bool RayCaster::nextPos(Eigen::Vector3d &pos)
+bool RayCaster::nextPos(Eigen::Vector3d& pos)
 {
   auto tmp = Eigen::Vector3d(x_, y_, z_);
   pos = (tmp + half_) * resolution_;
 
-  if (x_ == endX_ && y_ == endY_ && z_ == endZ_)
-  {
+  if (x_ == endX_ && y_ == endY_ && z_ == endZ_) {
     return false;
   }
 
-  if (tMaxX_ < tMaxY_)
-  {
-    if (tMaxX_ < tMaxZ_)
-    {
+  if (tMaxX_ < tMaxY_) {
+    if (tMaxX_ < tMaxZ_) {
       x_ += stepX_;
       tMaxX_ += tDeltaX_;
-    }
-    else
-    {
+    } else {
       z_ += stepZ_;
       tMaxZ_ += tDeltaZ_;
     }
-  }
-  else
-  {
-    if (tMaxY_ < tMaxZ_)
-    {
+  } else {
+    if (tMaxY_ < tMaxZ_) {
       y_ += stepY_;
       tMaxY_ += tDeltaY_;
-    }
-    else
-    {
+    } else {
       z_ += stepZ_;
       tMaxZ_ += tDeltaZ_;
     }

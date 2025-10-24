@@ -1,7 +1,7 @@
 #include <active_perception/graph_node.h>
 #include <path_searching/astar2.h>
-#include <plan_env/sdf_map.h>
 #include <plan_env/raycast.h>
+#include <plan_env/sdf_map.h>
 
 namespace fast_planner
 {
@@ -16,7 +16,7 @@ namespace fast_planner
   shared_ptr<SDFMap> ViewNode::map_;
 
   // Graph node for viewpoints planning
-  ViewNode::ViewNode(const Vector3d &p, const double &y)
+  ViewNode::ViewNode(const Vector3d& p, const double& y)
   {
     pos_ = p;
     yaw_ = y;
@@ -24,7 +24,7 @@ namespace fast_planner
     vel_.setZero(); // vel is zero by default, should be set explicitly
   }
 
-  double ViewNode::costTo(const ViewNode::Ptr &node)
+  double ViewNode::costTo(const ViewNode::Ptr& node)
   {
     vector<Vector3d> path;
     double c = ViewNode::computeCost(pos_, node->pos_, yaw_, node->yaw_, vel_, yaw_dot_, path);
@@ -32,34 +32,29 @@ namespace fast_planner
     return c;
   }
 
-  double ViewNode::searchPath(const Vector3d &p1, const Vector3d &p2, vector<Vector3d> &path)
+  double ViewNode::searchPath(const Vector3d& p1, const Vector3d& p2, vector<Vector3d>& path)
   {
     // Try connect two points with straight line
     bool safe = true;
     Vector3i idx;
     caster_->input(p1, p2);
-    while (caster_->nextId(idx))
-    {
+    while (caster_->nextId(idx)) {
       if (map_->getInflateOccupancy(idx) == 1 || map_->getOccupancy(idx) == SDFMap::UNKNOWN ||
-          !map_->isInBox(idx))
-      {
+          !map_->isInBox(idx)) {
         safe = false;
         break;
       }
     }
-    if (safe)
-    {
+    if (safe) {
       path = {p1, p2};
       return (p1 - p2).norm();
     }
     // Search a path using decreasing resolution
     vector<double> res = {0.4};
-    for (int k = 0; k < res.size(); ++k)
-    {
+    for (int k = 0; k < res.size(); ++k) {
       astar_->reset();
       astar_->setResolution(res[k]);
-      if (astar_->search(p1, p2) == Astar::REACH_END)
-      {
+      if (astar_->search(p1, p2) == Astar::REACH_END) {
         path = astar_->getPath();
         return astar_->pathLength(path);
       }
@@ -69,15 +64,14 @@ namespace fast_planner
     return 1000;
   }
 
-  double ViewNode::computeCost(const Vector3d &p1, const Vector3d &p2, const double &y1, const double &y2,
-                               const Vector3d &v1, const double &yd1, vector<Vector3d> &path)
+  double ViewNode::computeCost(const Vector3d& p1, const Vector3d& p2, const double& y1, const double& y2,
+                               const Vector3d& v1, const double& yd1, vector<Vector3d>& path)
   {
     // Cost of position change
     double pos_cost = ViewNode::searchPath(p1, p2, path) / vm_;
 
     // Consider velocity change
-    if (v1.norm() > 1e-3)
-    {
+    if (v1.norm() > 1e-3) {
       Vector3d dir = (p2 - p1).normalized();
       Vector3d vdir = v1.normalized();
       double diff = acos(vdir.dot(dir));
@@ -108,4 +102,4 @@ namespace fast_planner
     // {
     // }
   }
-}
+} // namespace fast_planner

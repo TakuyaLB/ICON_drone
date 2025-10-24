@@ -2,16 +2,15 @@
 #define _EXPL_DATA_H_
 
 #include <Eigen/Eigen>
-#include <vector>
 #include <bspline/msg/bspline.hpp>
+#include <vector>
 
 using Eigen::Vector3d;
 using std::vector;
 
 namespace fast_planner
 {
-  struct FSMData
-  {
+  struct FSMData {
     // FSM data
     bool trigger_, have_odom_, static_state_;
     vector<string> state_str_;
@@ -25,16 +24,14 @@ namespace fast_planner
     bspline::msg::Bspline newest_traj_;
   };
 
-  struct FSMParam
-  {
+  struct FSMParam {
     double replan_thresh1_;
     double replan_thresh2_;
     double replan_thresh3_;
     double replan_time_; // second
   };
 
-  struct ExplorationData
-  {
+  struct ExplorationData {
     vector<vector<Vector3d>> frontiers_;
     vector<vector<Vector3d>> dead_frontiers_;
     vector<pair<Vector3d, Vector3d>> frontier_boxes_;
@@ -61,8 +58,7 @@ namespace fast_planner
     vector<Vector3d> centers_, scales_;
   };
 
-  struct ExplorationParam
-  {
+  struct ExplorationParam {
     // params
     bool refine_local_;
     int refined_num_;

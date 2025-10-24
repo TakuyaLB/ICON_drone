@@ -1,8 +1,8 @@
 #ifndef _BSPLINE_OPTIMIZER_H_
 #define _BSPLINE_OPTIMIZER_H_
 
-#include <Eigen/Eigen>
 #include "active_perception/traj_visibility.h"
+#include <Eigen/Eigen>
 #include <rclcpp/rclcpp.hpp>
 
 // Gradient and elasitc band optimization
@@ -38,52 +38,52 @@ namespace fast_planner
     }
 
     /* main API */
-    void setEnvironment(const shared_ptr<EDTEnvironment> &env);
-    void setParam(const std::shared_ptr<rclcpp::Node> &nh);
-    void optimize(Eigen::MatrixXd &points, double &dt, const int &cost_function, const int &max_num_id,
-                  const int &max_time_id);
+    void setEnvironment(const shared_ptr<EDTEnvironment>& env);
+    void setParam(const std::shared_ptr<rclcpp::Node>& nh);
+    void optimize(Eigen::MatrixXd& points, double& dt, const int& cost_function, const int& max_num_id,
+                  const int& max_time_id);
 
     /* helper function */
 
     // required inputs
-    void setCostFunction(const int &cost_function);
-    void setBoundaryStates(const vector<Eigen::Vector3d> &start, const vector<Eigen::Vector3d> &end);
-    void setTimeLowerBound(const double &lb);
+    void setCostFunction(const int& cost_function);
+    void setBoundaryStates(const vector<Eigen::Vector3d>& start, const vector<Eigen::Vector3d>& end);
+    void setTimeLowerBound(const double& lb);
 
     // optional inputs
-    void setGuidePath(const vector<Eigen::Vector3d> &guide_pt);
-    void setWaypoints(const vector<Eigen::Vector3d> &waypts,
-                      const vector<int> &waypt_idx); // N-2 constraints at most
-    void setViewConstraint(const ViewConstraint &vc);
+    void setGuidePath(const vector<Eigen::Vector3d>& guide_pt);
+    void setWaypoints(const vector<Eigen::Vector3d>& waypts,
+                      const vector<int>& waypt_idx); // N-2 constraints at most
+    void setViewConstraint(const ViewConstraint& vc);
     void enableDynamic(double time_start);
 
     void optimize();
 
     Eigen::MatrixXd getControlPoints();
-    vector<Eigen::Vector3d> matrixToVectors(const Eigen::MatrixXd &ctrl_pts);
+    vector<Eigen::Vector3d> matrixToVectors(const Eigen::MatrixXd& ctrl_pts);
 
   private:
     // Wrapper of cost function
-    static double costFunction(const std::vector<double> &x, std::vector<double> &grad, void *func_data);
-    void combineCost(const std::vector<double> &x, vector<double> &grad, double &cost);
+    static double costFunction(const std::vector<double>& x, std::vector<double>& grad, void* func_data);
+    void combineCost(const std::vector<double>& x, vector<double>& grad, double& cost);
 
     // Cost functions, q: control points, dt: knot span
-    void calcSmoothnessCost(const vector<Eigen::Vector3d> &q, const double &dt, double &cost,
-                            vector<Eigen::Vector3d> &gradient_q, double &gt);
-    void calcDistanceCost(const vector<Eigen::Vector3d> &q, double &cost,
-                          vector<Eigen::Vector3d> &gradient_q);
-    void calcFeasibilityCost(const vector<Eigen::Vector3d> &q, const double &dt, double &cost,
-                             vector<Eigen::Vector3d> &gradient_q, double &gt);
-    void calcStartCost(const vector<Eigen::Vector3d> &q, const double &dt, double &cost,
-                       vector<Eigen::Vector3d> &gradient_q, double &gt);
-    void calcEndCost(const vector<Eigen::Vector3d> &q, const double &dt, double &cost,
-                     vector<Eigen::Vector3d> &gradient_q, double &gt);
-    void calcGuideCost(const vector<Eigen::Vector3d> &q, double &cost,
-                       vector<Eigen::Vector3d> &gradient_q);
-    void calcWaypointsCost(const vector<Eigen::Vector3d> &q, double &cost,
-                           vector<Eigen::Vector3d> &gradient_q);
-    void calcViewCost(const vector<Eigen::Vector3d> &q, double &cost, vector<Eigen::Vector3d> &gradient_q);
-    void calcTimeCost(const double &dt, double &cost, double &gt);
+    void calcSmoothnessCost(const vector<Eigen::Vector3d>& q, const double& dt, double& cost,
+                            vector<Eigen::Vector3d>& gradient_q, double& gt);
+    void calcDistanceCost(const vector<Eigen::Vector3d>& q, double& cost,
+                          vector<Eigen::Vector3d>& gradient_q);
+    void calcFeasibilityCost(const vector<Eigen::Vector3d>& q, const double& dt, double& cost,
+                             vector<Eigen::Vector3d>& gradient_q, double& gt);
+    void calcStartCost(const vector<Eigen::Vector3d>& q, const double& dt, double& cost,
+                       vector<Eigen::Vector3d>& gradient_q, double& gt);
+    void calcEndCost(const vector<Eigen::Vector3d>& q, const double& dt, double& cost,
+                     vector<Eigen::Vector3d>& gradient_q, double& gt);
+    void calcGuideCost(const vector<Eigen::Vector3d>& q, double& cost,
+                       vector<Eigen::Vector3d>& gradient_q);
+    void calcWaypointsCost(const vector<Eigen::Vector3d>& q, double& cost,
+                           vector<Eigen::Vector3d>& gradient_q);
+    void calcViewCost(const vector<Eigen::Vector3d>& q, double& cost, vector<Eigen::Vector3d>& gradient_q);
+    void calcTimeCost(const double& dt, double& cost, double& gt);
     bool isQuadratic();
 
     shared_ptr<EDTEnvironment> edt_environment_;
@@ -118,7 +118,7 @@ namespace fast_planner
 
     // Data of opt
     vector<Eigen::Vector3d> g_q_, g_smoothness_, g_distance_, g_feasibility_, g_start_, g_end_, g_guide_,
-        g_waypoints_, g_view_, g_time_;
+      g_waypoints_, g_view_, g_time_;
 
     int variable_num_; // optimization variables
     int point_num_;
@@ -135,7 +135,7 @@ namespace fast_planner
     vector<double> vec_time_;
     rclcpp::Time time_start_;
 
-    void getCostCurve(vector<double> &cost, vector<double> &time)
+    void getCostCurve(vector<double>& cost, vector<double>& time)
     {
       cost = vec_cost_;
       time = vec_time_;

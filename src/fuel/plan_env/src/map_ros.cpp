@@ -128,12 +128,10 @@ namespace fast_planner
   void MapROS::visCallback()
   {
     publishMapLocal();
-    if (show_all_map_)
-    {
+    if (show_all_map_) {
       static double tpass = 0.0;
       tpass += 0.05; // Approximate timer period
-      if (tpass > 0.1)
-      {
+      if (tpass > 0.1) {
         publishMapAll();
         tpass = 0.0;
       }
@@ -171,8 +169,7 @@ namespace fast_planner
     camera_q_ = Eigen::Quaterniond(pose->pose.pose.orientation.w, pose->pose.pose.orientation.x,
                                    pose->pose.pose.orientation.y, pose->pose.pose.orientation.z);
     cv_bridge::CvImagePtr cv_ptr = cv_bridge::toCvCopy(img, img->encoding);
-    if (img->encoding == sensor_msgs::image_encodings::TYPE_32FC1)
-    {
+    if (img->encoding == sensor_msgs::image_encodings::TYPE_32FC1) {
       (cv_ptr->image).convertTo(cv_ptr->image, CV_16UC1, k_depth_scaling_factor_);
     }
     cv_ptr->image.copyTo(*depth_image_);
@@ -182,8 +179,7 @@ namespace fast_planner
     // generate point cloud, update map
     proessDepthImage();
     map_->inputPointCloud(point_cloud_, proj_points_cnt, camera_pos_);
-    if (local_updated_)
-    {
+    if (local_updated_) {
       map_->clearAndInflateLocalMap();
       esdf_need_update_ = true;
       local_updated_ = false;
@@ -213,8 +209,7 @@ namespace fast_planner
 
     map_->inputPointCloud(cloud, num, camera_pos_);
 
-    if (local_updated_)
-    {
+    if (local_updated_) {
       map_->clearAndInflateLocalMap();
       esdf_need_update_ = true;
       local_updated_ = false;
@@ -233,11 +228,9 @@ namespace fast_planner
     Eigen::Vector3d pt_cur, pt_world;
     const double inv_factor = 1.0 / k_depth_scaling_factor_;
 
-    for (int v = depth_filter_margin_; v < rows - depth_filter_margin_; v += skip_pixel_)
-    {
+    for (int v = depth_filter_margin_; v < rows - depth_filter_margin_; v += skip_pixel_) {
       row_ptr = depth_image_->ptr<uint16_t>(v) + depth_filter_margin_;
-      for (int u = depth_filter_margin_; u < cols - depth_filter_margin_; u += skip_pixel_)
-      {
+      for (int u = depth_filter_margin_; u < cols - depth_filter_margin_; u += skip_pixel_) {
         depth = (*row_ptr) * inv_factor;
         row_ptr = row_ptr + skip_pixel_;
 
@@ -301,8 +294,7 @@ namespace fast_planner
 
     for (int x = map_->mp_->box_min_(0); x < map_->mp_->box_max_(0); ++x)
       for (int y = map_->mp_->box_min_(1); y < map_->mp_->box_max_(1); ++y)
-        for (int z = map_->mp_->box_min_(2); z < map_->mp_->box_max_(2); ++z)
-        {
+        for (int z = map_->mp_->box_min_(2); z < map_->mp_->box_max_(2); ++z) {
           if (map_->md_->occupancy_buffer_[map_->toAddress(x, y, z)] > map_->mp_->clamp_min_log_ - 1e-3)
             known_volumn += 0.1 * 0.1 * 0.1;
         }
@@ -324,10 +316,8 @@ namespace fast_planner
 
     for (int x = min_cut(0); x <= max_cut(0); ++x)
       for (int y = min_cut(1); y <= max_cut(1); ++y)
-        for (int z = map_->mp_->box_min_(2); z < map_->mp_->box_max_(2); ++z)
-        {
-          if (map_->md_->occupancy_buffer_[map_->toAddress(x, y, z)] > map_->mp_->min_occupancy_log_)
-          {
+        for (int z = map_->mp_->box_min_(2); z < map_->mp_->box_max_(2); ++z) {
+          if (map_->md_->occupancy_buffer_[map_->toAddress(x, y, z)] > map_->mp_->min_occupancy_log_) {
             Eigen::Vector3d pos;
             map_->indexToPos(Eigen::Vector3i(x, y, z), pos);
             if (pos(2) > visualization_truncate_height_)
@@ -369,10 +359,8 @@ namespace fast_planner
 
     for (int x = min_cut(0); x <= max_cut(0); ++x)
       for (int y = min_cut(1); y <= max_cut(1); ++y)
-        for (int z = min_cut(2); z <= max_cut(2); ++z)
-        {
-          if (map_->md_->occupancy_buffer_[map_->toAddress(x, y, z)] < map_->mp_->clamp_min_log_ - 1e-3)
-          {
+        for (int z = min_cut(2); z <= max_cut(2); ++z) {
+          if (map_->md_->occupancy_buffer_[map_->toAddress(x, y, z)] < map_->mp_->clamp_min_log_ - 1e-3) {
             Eigen::Vector3d pos;
             map_->indexToPos(Eigen::Vector3i(x, y, z), pos);
             if (pos(2) > visualization_truncate_height_)
@@ -398,8 +386,7 @@ namespace fast_planner
   {
     pcl::PointXYZ pt;
     pcl::PointCloud<pcl::PointXYZ> cloud;
-    for (int i = 0; i < proj_points_cnt; ++i)
-    {
+    for (int i = 0; i < proj_points_cnt; ++i) {
       cloud.push_back(point_cloud_.points[i]);
     }
     cloud.width = cloud.points.size();
@@ -462,8 +449,7 @@ namespace fast_planner
     map_->boundIndex(max_cut);
 
     for (int x = min_cut(0); x <= max_cut(0); ++x)
-      for (int y = min_cut(1); y <= max_cut(1); ++y)
-      {
+      for (int y = min_cut(1); y <= max_cut(1); ++y) {
         Eigen::Vector3d pos;
         map_->indexToPos(Eigen::Vector3i(x, y, 1), pos);
         pos(2) = esdf_slice_height_;

@@ -1,15 +1,15 @@
 #ifndef _GRAPH_SEARCH_H_
 #define _GRAPH_SEARCH_H_
 
-#include <vector>
-#include <unordered_map>
-#include <queue>
-#include <list>
-#include <memory>
-#include <iostream>
-#include <math.h>
-#include <algorithm>
 #include <Eigen/Eigen>
+#include <algorithm>
+#include <iostream>
+#include <list>
+#include <math.h>
+#include <memory>
+#include <queue>
+#include <unordered_map>
+#include <vector>
 
 using Eigen::Vector3d;
 using std::cout;
@@ -38,9 +38,9 @@ namespace fast_planner
     }
 
     void print();
-    void addNode(const shared_ptr<NodeT> &node);
-    void addEdge(const int &from, const int &to);
-    void DijkstraSearch(const int &start, const int &goal, vector<shared_ptr<NodeT>> &path);
+    void addNode(const shared_ptr<NodeT>& node);
+    void addEdge(const int& from, const int& to);
+    void DijkstraSearch(const int& start, const int& goal, vector<shared_ptr<NodeT>>& path);
 
   private:
     vector<shared_ptr<NodeT>> nodes_;
@@ -52,7 +52,7 @@ namespace fast_planner
   class NodeCompare
   {
   public:
-    bool operator()(const shared_ptr<NodeT> &node1, const shared_ptr<NodeT> &node2)
+    bool operator()(const shared_ptr<NodeT>& node1, const shared_ptr<NodeT>& node2)
     {
       return node1->g_value_ > node2->g_value_;
     }
@@ -61,30 +61,29 @@ namespace fast_planner
   template <typename NodeT>
   void GraphSearch<NodeT>::print()
   {
-    for (auto v : nodes_)
-    {
+    for (auto v : nodes_) {
       v->print();
       v->printNeighbors();
     }
   }
 
   template <typename NodeT>
-  void GraphSearch<NodeT>::addNode(const shared_ptr<NodeT> &node)
+  void GraphSearch<NodeT>::addNode(const shared_ptr<NodeT>& node)
   {
     nodes_.push_back(node);
     nodes_.back()->id_ = node_num_++;
   }
 
   template <typename NodeT>
-  void GraphSearch<NodeT>::addEdge(const int &from, const int &to)
+  void GraphSearch<NodeT>::addEdge(const int& from, const int& to)
   {
     nodes_[from]->neighbors_.push_back(nodes_[to]);
     ++edge_num_;
   }
 
   template <typename NodeT>
-  void GraphSearch<NodeT>::DijkstraSearch(const int &start, const int &goal,
-                                          vector<shared_ptr<NodeT>> &path)
+  void GraphSearch<NodeT>::DijkstraSearch(const int& start, const int& goal,
+                                          vector<shared_ptr<NodeT>>& path)
   {
     // std::cout << "Node: " << node_num_ << ", edge: " << edge_num_ << std::endl;
     //  Basic structure used by Dijkstra
@@ -96,36 +95,31 @@ namespace fast_planner
     start_v->g_value_ = 0.0;
     open_set.push(start_v);
 
-    while (!open_set.empty())
-    {
+    while (!open_set.empty()) {
       auto vc = open_set.top();
       open_set.pop();
       vc->closed_ = true;
       // close_set[vc->id_] = 1;
 
       // Check if reach target
-      if (vc == end_v)
-      {
+      if (vc == end_v) {
         // //std::cout << "Dijkstra reach target" << std::endl;
         shared_ptr<NodeT> vit = vc;
-        while (vit != nullptr)
-        {
+        while (vit != nullptr) {
           path.push_back(vit);
           vit = vit->parent_;
         }
         reverse(path.begin(), path.end());
         return;
       }
-      for (auto vb : vc->neighbors_)
-      {
+      for (auto vb : vc->neighbors_) {
         // Check if in close set
         if (vb->closed_)
           continue;
 
         // Add new node or updated node in open set
         double g_tmp = vc->g_value_ + vc->costTo(vb);
-        if (g_tmp < vb->g_value_)
-        {
+        if (g_tmp < vb->g_value_) {
           vb->g_value_ = g_tmp;
           vb->parent_ = vc;
           open_set.push(vb);
@@ -133,6 +127,6 @@ namespace fast_planner
       }
     }
   }
-}
+} // namespace fast_planner
 
 #endif

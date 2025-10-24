@@ -161,8 +161,7 @@ namespace fast_planner
     frontier_finder_->getFrontierBoxes(ed_->frontier_boxes_);
     frontier_finder_->getDormantFrontiers(ed_->dead_frontiers_);
 
-    if (ed_->frontiers_.empty())
-    {
+    if (ed_->frontiers_.empty()) {
       RCLCPP_WARN(rclcpp::get_logger("FastExplorationManager"), "No coverable frontier."); //??
       return NO_FRONTIER;
     }
@@ -176,16 +175,14 @@ namespace fast_planner
     // Do global and local tour planning and retrieve the next viewpoint
     Vector3d next_pos;
     double next_yaw;
-    if (ed_->points_.size() > 1)
-    {
+    if (ed_->points_.size() > 1) {
       // Find the global tour passing through all viewpoints
       // Create TSP and solve by LKH
       // Optimal tour is returned as indices of frontier
       vector<int> indices;
       findGlobalTour(pos, vel, yaw, indices);
 
-      if (ep_->refine_local_)
-      {
+      if (ep_->refine_local_) {
         // Do refinement for the next few viewpoints in the global tour
         // Idx of the first K frontier in optimal tour
         t1 = rclcpp::Clock(RCL_ROS_TIME).now();
@@ -193,8 +190,7 @@ namespace fast_planner
         ed_->refined_ids_.clear();
         ed_->unrefined_points_.clear();
         int knum = min(int(indices.size()), ep_->refined_num_);
-        for (int i = 0; i < knum; ++i)
-        {
+        for (int i = 0; i < knum; ++i) {
           auto tmp = ed_->points_[indices[i]];
           ed_->unrefined_points_.push_back(tmp);
           ed_->refined_ids_.push_back(indices[i]);
@@ -215,16 +211,14 @@ namespace fast_planner
         next_yaw = refined_yaws[0];
 
         // Get marker for view visualization
-        for (int i = 0; i < ed_->refined_points_.size(); ++i)
-        {
+        for (int i = 0; i < ed_->refined_points_.size(); ++i) {
           Vector3d view =
             ed_->refined_points_[i] + 2.0 * Vector3d(cos(refined_yaws[i]), sin(refined_yaws[i]), 0);
           ed_->refined_views_.push_back(view);
         }
         ed_->refined_views1_.clear();
         ed_->refined_views2_.clear();
-        for (int i = 0; i < ed_->refined_points_.size(); ++i)
-        {
+        for (int i = 0; i < ed_->refined_points_.size(); ++i) {
           vector<Vector3d> v1, v2;
           frontier_finder_->percep_utils_->setPose(ed_->refined_points_[i], refined_yaws[i]);
           frontier_finder_->percep_utils_->getFOV(v1, v2);
@@ -233,24 +227,19 @@ namespace fast_planner
         }
         double local_time = (rclcpp::Clock(RCL_ROS_TIME).now() - t1).seconds();
         RCLCPP_WARN(rclcpp::get_logger("FastExplorationManager"), "Local refine time: %lf", local_time);
-      }
-      else
-      {
+      } else {
         // Choose the next viewpoint from global tour
         next_pos = ed_->points_[indices[0]];
         next_yaw = ed_->yaws_[indices[0]];
       }
-    }
-    else if (ed_->points_.size() == 1)
-    {
+    } else if (ed_->points_.size() == 1) {
       // Only 1 destination, no need to find global tour through TSP
       ed_->global_tour_ = {pos, ed_->points_[0]};
       ed_->refined_tour_.clear();
       ed_->refined_views1_.clear();
       ed_->refined_views2_.clear();
 
-      if (ep_->refine_local_)
-      {
+      if (ep_->refine_local_) {
         // Find the min cost viewpoint for next frontier
         ed_->refined_ids_ = {0};
         ed_->unrefined_points_ = {ed_->points_[0]};
@@ -262,12 +251,10 @@ namespace fast_planner
         double min_cost = 100000;
         int min_cost_id = -1;
         vector<Vector3d> tmp_path;
-        for (int i = 0; i < ed_->n_points_[0].size(); ++i)
-        {
+        for (int i = 0; i < ed_->n_points_[0].size(); ++i) {
           auto tmp_cost = ViewNode::computeCost(
             pos, ed_->n_points_[0][i], yaw[0], n_yaws[0][i], vel, yaw[1], tmp_path);
-          if (tmp_cost < min_cost)
-          {
+          if (tmp_cost < min_cost) {
             min_cost = tmp_cost;
             min_cost_id = i;
           }
@@ -276,14 +263,11 @@ namespace fast_planner
         next_yaw = n_yaws[0][min_cost_id];
         ed_->refined_points_ = {next_pos};
         ed_->refined_views_ = {next_pos + 2.0 * Vector3d(cos(next_yaw), sin(next_yaw), 0)};
-      }
-      else
-      {
+      } else {
         next_pos = ed_->points_[0];
         next_yaw = ed_->yaws_[0];
       }
-    }
-    else
+    } else
       RCLCPP_ERROR(rclcpp::get_logger("FastExplorationManager"), "Empty destination.");
 
     // // !!! Serena
@@ -306,8 +290,7 @@ namespace fast_planner
 
     // Generate trajectory of x,y,z
     planner_manager_->path_finder_->reset();
-    if (planner_manager_->path_finder_->search(pos, next_pos) != Astar::REACH_END)
-    {
+    if (planner_manager_->path_finder_->search(pos, next_pos) != Astar::REACH_END) {
       RCLCPP_ERROR(rclcpp::get_logger("FastExplorationManager"), "No path to next viewpoint");
       return FAIL;
     }
@@ -317,22 +300,18 @@ namespace fast_planner
     const double radius_far = 5.0;
     const double radius_close = 1.5;
     const double len = Astar::pathLength(ed_->path_next_goal_);
-    if (len < radius_close)
-    {
+    if (len < radius_close) {
       // Next viewpoint is very close, no need to search kinodynamic path, just use waypoints-based
       // optimization
       planner_manager_->planExploreTraj(ed_->path_next_goal_, vel, acc, time_lb);
       ed_->next_goal_ = next_pos;
-    }
-    else if (len > radius_far)
-    {
+    } else if (len > radius_far) {
       // Next viewpoint is far away, select intermediate goal on geometric path (this also deal with
       // dead end)
       std::cout << "Far goal." << std::endl;
       double len2 = 0.0;
       vector<Eigen::Vector3d> truncated_path = {ed_->path_next_goal_.front()};
-      for (int i = 1; i < ed_->path_next_goal_.size() && len2 < radius_far; ++i)
-      {
+      for (int i = 1; i < ed_->path_next_goal_.size() && len2 < radius_far; ++i) {
         auto cur_pt = ed_->path_next_goal_[i];
         len2 += (cur_pt - truncated_path.back()).norm();
         truncated_path.push_back(cur_pt);
@@ -343,9 +322,7 @@ namespace fast_planner
       //         pos, vel, acc, ed_->next_goal_, Vector3d(0, 0, 0), time_lb))
       //   return FAIL;
       // ed_->kino_path_ = planner_manager_->kino_path_finder_->getKinoTraj(0.02);
-    }
-    else
-    {
+    } else {
       // Search kino path to exactly next viewpoint and optimize
       std::cout << "Mid goal" << std::endl;
       ed_->next_goal_ = next_pos;
@@ -366,8 +343,7 @@ namespace fast_planner
     RCLCPP_WARN(rclcpp::get_logger("FastExplorationManager"), "Traj: %lf, yaw: %lf", traj_plan_time, yaw_time);
     double total = (rclcpp::Clock(RCL_ROS_TIME).now() - t2).seconds();
     RCLCPP_WARN(rclcpp::get_logger("FastExplorationManager"), "Total time: %lf", total);
-    if (total > 0.1)
-    {
+    if (total > 0.1) {
       RCLCPP_ERROR(rclcpp::get_logger("FastExplorationManager"), "Total time too long!!!");
     }
     return SUCCEED;
@@ -375,28 +351,23 @@ namespace fast_planner
 
   void FastExplorationManager::shortenPath(vector<Vector3d>& path)
   {
-    if (path.empty())
-    {
+    if (path.empty()) {
       RCLCPP_ERROR(rclcpp::get_logger("FastExplorationManager"), "Empty path to shorten");
       return;
     }
     // Shorten the tour, only critical intermediate points are reserved.
     const double dist_thresh = 3.0;
     vector<Vector3d> short_tour = {path.front()};
-    for (int i = 1; i < path.size() - 1; ++i)
-    {
+    for (int i = 1; i < path.size() - 1; ++i) {
       if ((path[i] - short_tour.back()).norm() > dist_thresh)
         short_tour.push_back(path[i]);
-      else
-      {
+      else {
         // Add waypoints to shorten path only to avoid collision
         ViewNode::caster_->input(short_tour.back(), path[i + 1]);
         Eigen::Vector3i idx;
-        while (ViewNode::caster_->nextId(idx) && rclcpp::ok())
-        {
+        while (ViewNode::caster_->nextId(idx) && rclcpp::ok()) {
           if (edt_environment_->sdf_map_->getInflateOccupancy(idx) == 1 ||
-              edt_environment_->sdf_map_->getOccupancy(idx) == SDFMap::UNKNOWN)
-          {
+              edt_environment_->sdf_map_->getOccupancy(idx) == SDFMap::UNKNOWN) {
             short_tour.push_back(path[i]);
             break;
           }
@@ -444,26 +415,19 @@ namespace fast_planner
     // prob_file << "EDGE_WEIGHT_FORMAT : LOWER_ROW\n";
     // Problem data part
     const int scale = 100;
-    if (false)
-    {
+    if (false) {
       // Use symmetric TSP
-      for (int i = 1; i < dimension; ++i)
-      {
-        for (int j = 0; j < i; ++j)
-        {
+      for (int i = 1; i < dimension; ++i) {
+        for (int j = 0; j < i; ++j) {
           int int_cost = cost_mat(i, j) * scale;
           prob_file << int_cost << " ";
         }
         prob_file << "\n";
       }
-    }
-    else
-    {
+    } else {
       // Use Asymmetric TSP
-      for (int i = 0; i < dimension; ++i)
-      {
-        for (int j = 0; j < dimension; ++j)
-        {
+      for (int i = 0; i < dimension; ++i) {
+        for (int j = 0; j < dimension; ++j) {
           int int_cost = cost_mat(i, j) * scale;
           prob_file << int_cost << " ";
         }
@@ -480,23 +444,20 @@ namespace fast_planner
     // Read optimal tour from the tour section of result file
     ifstream res_file(ep_->tsp_dir_ + "/single.txt");
     string res;
-    while (getline(res_file, res))
-    {
+    while (getline(res_file, res)) {
       // Go to tour section
       if (res.compare("TOUR_SECTION") == 0)
         break;
     }
 
-    if (false)
-    {
+    if (false) {
       // Read path for Symmetric TSP formulation
       getline(res_file, res); // Skip current pose
       getline(res_file, res);
       int id = stoi(res);
       bool rev = (id == dimension); // The next node is virutal depot?
 
-      while (id != -1)
-      {
+      while (id != -1) {
         indices.push_back(id - 2);
         getline(res_file, res);
         id = stoi(res);
@@ -504,12 +465,9 @@ namespace fast_planner
       if (rev)
         reverse(indices.begin(), indices.end());
       indices.pop_back(); // Remove the depot
-    }
-    else
-    {
+    } else {
       // Read path for ATSP formulation
-      while (getline(res_file, res))
-      {
+      while (getline(res_file, res)) {
         // Read indices of frontiers in optimal tour
         int id = stoi(res);
         if (id == 1) // Ignore the current state
@@ -550,11 +508,9 @@ namespace fast_planner
 
     // Add viewpoints
     std::cout << "Local tour graph: ";
-    for (int i = 0; i < n_points.size(); ++i)
-    {
+    for (int i = 0; i < n_points.size(); ++i) {
       // Create nodes for viewpoints of one frontier
-      for (int j = 0; j < n_points[i].size(); ++j)
-      {
+      for (int j = 0; j < n_points[i].size(); ++j) {
         ViewNode::Ptr node(new ViewNode(n_points[i][j], n_yaws[i][j]));
         g_search.addNode(node);
         // Connect a node to nodes in last group
@@ -563,8 +519,7 @@ namespace fast_planner
         cur_group.push_back(node);
 
         // Only keep the first viewpoint of the last local frontier
-        if (i == n_points.size() - 1)
-        {
+        if (i == n_points.size() - 1) {
           final_node = node;
           break;
         }
@@ -586,8 +541,7 @@ namespace fast_planner
     t1 = rclcpp::Clock(RCL_ROS_TIME).now();
 
     // Return searched sequence
-    for (int i = 1; i < path.size(); ++i)
-    {
+    for (int i = 1; i < path.size(); ++i) {
       refined_pts.push_back(path[i]->pos_);
       refined_yaws.push_back(path[i]->yaw_);
     }
@@ -597,8 +551,7 @@ namespace fast_planner
     ed_->refined_tour_.push_back(cur_pos);
     ViewNode::astar_->lambda_heu_ = 1.0;
     ViewNode::astar_->setResolution(0.2);
-    for (auto pt : refined_pts)
-    {
+    for (auto pt : refined_pts) {
       vector<Vector3d> path;
       if (ViewNode::searchPath(ed_->refined_tour_.back(), pt, path))
         ed_->refined_tour_.insert(ed_->refined_tour_.end(), path.begin(), path.end());

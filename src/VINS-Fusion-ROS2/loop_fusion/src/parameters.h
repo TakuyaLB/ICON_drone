@@ -14,8 +14,8 @@
 #include "camodocal/camera_models/CameraFactory.h"
 #include "camodocal/camera_models/CataCamera.h"
 #include "camodocal/camera_models/PinholeCamera.h"
-#include <eigen3/Eigen/Dense>
 #include "rclcpp/rclcpp.hpp"
+#include <eigen3/Eigen/Dense>
 #include <sensor_msgs/msg/image.hpp>
 #include <sensor_msgs/msg/point_cloud.hpp>
 // #include <sensor_msgs/image_encodings.h>

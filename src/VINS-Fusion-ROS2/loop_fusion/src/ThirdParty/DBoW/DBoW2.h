@@ -60,19 +60,19 @@ namespace DBoW2
 {
 }
 
-#include "TemplatedVocabulary.h"
-#include "TemplatedDatabase.h"
 #include "BowVector.h"
+#include "FBrief.h"
 #include "FeatureVector.h"
 #include "QueryResults.h"
-#include "FBrief.h"
+#include "TemplatedDatabase.h"
+#include "TemplatedVocabulary.h"
 
 /// BRIEF Vocabulary
 typedef DBoW2::TemplatedVocabulary<DBoW2::FBrief::TDescriptor, DBoW2::FBrief>
-    BriefVocabulary;
+  BriefVocabulary;
 
 /// BRIEF Database
 typedef DBoW2::TemplatedDatabase<DBoW2::FBrief::TDescriptor, DBoW2::FBrief>
-    BriefDatabase;
+  BriefDatabase;
 
 #endif

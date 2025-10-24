@@ -4,8 +4,7 @@
 namespace YAML
 {
   template <>
-  struct convert<Eigen::VectorXd>
-  {
+  struct convert<Eigen::VectorXd> {
     static YAML::Node encode(const Eigen::VectorXd& eigen_vector)
     {
       YAML::Node YAML_node;
@@ -85,8 +84,7 @@ namespace utilities
 
     // loop over the equilibrium yaw angles from 0 to 360 degrees
     for (double equilib_yaw = 0.0; equilib_yaw < 2 * M_PI;
-         equilib_yaw += params.sys_params.equilib_yaw_interval)
-    {
+         equilib_yaw += params.sys_params.equilib_yaw_interval) {
       // constuction of the continuous-time A and B system matrices
       double sin_equilib_yaw = std::sin(equilib_yaw);
       double cos_equilib_yaw = std::cos(equilib_yaw);
@@ -178,8 +176,7 @@ namespace utilities
     params.MPC_params.state_space_constr.topLeftCorner(state_dim, state_dim).setIdentity(); // the first timestep is special since it is the initial condition
     int row_start_idx = state_dim;
     int col_start_idx = 0;
-    for (int i = 1; i < params.MPC_params.N; i++)
-    {
+    for (int i = 1; i < params.MPC_params.N; i++) {
       params.MPC_params.state_space_constr.block(
         row_start_idx, col_start_idx,
         state_dim, params.sys_params.state_ctrl_input_dim + state_dim)
@@ -197,11 +194,9 @@ namespace utilities
     params.MPC_params.state_space_constr_col_indices.resize(params.MPC_params.state_space_constr.size());
     int k = 0; // the current index of state_space_constr_array/row_indices/col_indices
     for (int i = 0; i < params.MPC_params.state_space_constr.rows(); i++)
-      for (int j = 0; j < params.MPC_params.state_space_constr.rows(); j++)
-      {
+      for (int j = 0; j < params.MPC_params.state_space_constr.rows(); j++) {
         double state_space_constr_element = params.MPC_params.state_space_constr(i, j);
-        if (std::abs(state_space_constr_element) > params.tunning_params.zero_threshold)
-        {
+        if (std::abs(state_space_constr_element) > params.tunning_params.zero_threshold) {
           params.MPC_params.state_space_constr_array(k) = state_space_constr_element;
           params.MPC_params.state_space_constr_row_indices(k) = i;
           params.MPC_params.state_space_constr_col_indices(k) = j;
@@ -237,8 +232,7 @@ namespace utilities
     P = params.MPC_params.Q_matrix;
 
     // the solver loop
-    for (iter = 0; iter < max_iter; iter++)
-    {
+    for (iter = 0; iter < max_iter; iter++) {
       // compute values for the next iteration
       A_next = A * (I + G * P).inverse() * A;
       G_next = G + A * (I + G * P).inverse() * G * A.transpose();

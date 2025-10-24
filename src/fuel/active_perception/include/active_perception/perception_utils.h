@@ -19,17 +19,17 @@ namespace fast_planner
   class PerceptionUtils
   {
   public:
-    PerceptionUtils(const std::shared_ptr<rclcpp::Node> &nh);
+    PerceptionUtils(const std::shared_ptr<rclcpp::Node>& nh);
     ~PerceptionUtils()
     {
     }
     // Set position and yaw
-    void setPose(const Vector3d &pos, const double &yaw);
+    void setPose(const Vector3d& pos, const double& yaw);
 
     // Get info of current pose
-    void getFOV(vector<Vector3d> &list1, vector<Vector3d> &list2);
-    bool insideFOV(const Vector3d &point);
-    void getFOVBoundingBox(Vector3d &bmin, Vector3d &bmax);
+    void getFOV(vector<Vector3d>& list1, vector<Vector3d>& list2);
+    bool insideFOV(const Vector3d& point);
+    void getFOVBoundingBox(Vector3d& bmin, Vector3d& bmax);
 
   private:
     // Data

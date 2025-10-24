@@ -19,8 +19,7 @@ namespace fast_planner
   class PlanningVisualization
   {
   private:
-    enum TRAJECTORY_PLANNING_ID
-    {
+    enum TRAJECTORY_PLANNING_ID {
       GOAL = 1,
       PATH = 200,
       BSPLINE = 300,
@@ -28,8 +27,7 @@ namespace fast_planner
       POLY_TRAJ = 500
     };
 
-    enum TOPOLOGICAL_PATH_PLANNING_ID
-    {
+    enum TOPOLOGICAL_PATH_PLANNING_ID {
       GRAPH_NODE = 1,
       GRAPH_EDGE = 100,
       RAW_PATH = 200,

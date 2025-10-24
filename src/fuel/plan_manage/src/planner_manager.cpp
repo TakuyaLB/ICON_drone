@@ -93,8 +93,7 @@ namespace fast_planner
     edt_environment_.reset(new EDTEnvironment);
     edt_environment_->setMap(sdf_map_);
 
-    if (use_geometric_path)
-    {
+    if (use_geometric_path) {
       path_finder_.reset(new Astar);
       // path_finder_->setParam(nh);
       // path_finder_->setEnvironment(edt_environment_);
@@ -102,34 +101,29 @@ namespace fast_planner
       path_finder_->init(nh, edt_environment_);
     }
 
-    if (use_kinodynamic_path)
-    {
+    if (use_kinodynamic_path) {
       kino_path_finder_.reset(new KinodynamicAstar);
       kino_path_finder_->setParam(nh);
       kino_path_finder_->setEnvironment(edt_environment_);
       kino_path_finder_->init();
     }
 
-    if (use_optimization)
-    {
+    if (use_optimization) {
       bspline_optimizers_.resize(10);
-      for (int i = 0; i < 10; ++i)
-      {
+      for (int i = 0; i < 10; ++i) {
         bspline_optimizers_[i].reset(new BsplineOptimizer);
         bspline_optimizers_[i]->setParam(nh);
         bspline_optimizers_[i]->setEnvironment(edt_environment_);
       }
     }
 
-    if (use_topo_path)
-    {
+    if (use_topo_path) {
       topo_prm_.reset(new TopologyPRM);
       topo_prm_->setEnvironment(edt_environment_);
       topo_prm_->init(nh);
     }
 
-    if (use_active_perception)
-    {
+    if (use_active_perception) {
       frontier_finder_.reset(new FrontierFinder(edt_environment_, nh));
       heading_planner_.reset(new HeadingPlanner(nh));
       heading_planner_->setMap(sdf_map_);
@@ -153,12 +147,10 @@ namespace fast_planner
     Eigen::Vector3d fut_pt;
     double fut_t = 0.02;
 
-    while (radius < 6.0 && t_now + fut_t < local_data_.duration_)
-    {
+    while (radius < 6.0 && t_now + fut_t < local_data_.duration_) {
       fut_pt = local_data_.position_traj_.evaluateDeBoorT(t_now + fut_t);
       // double dist = edt_environment_->sdf_map_->getDistance(fut_pt);
-      if (sdf_map_->getInflateOccupancy(fut_pt) == 1)
-      {
+      if (sdf_map_->getInflateOccupancy(fut_pt) == 1) {
         distance = radius;
         // std::cout << "collision at: " << fut_pt.transpose() << ", dist: " << dist << std::endl;
         std::cout << "collision at: " << fut_pt.transpose() << std::endl;
@@ -183,8 +175,7 @@ namespace fast_planner
               << ", " << start_acc.transpose() << ", goal:" << end_pt.transpose() << ", "
               << end_vel.transpose() << endl;
 
-    if ((start_pt - end_pt).norm() < 1e-2)
-    {
+    if ((start_pt - end_pt).norm() < 1e-2) {
       cout << "Close goal" << endl;
       return false;
     }
@@ -208,14 +199,12 @@ namespace fast_planner
     kino_path_finder_->reset();
     int status = kino_path_finder_->search(start_pt, start_vel, start_acc, end_pt, end_vel, true);
     cout << "Done Kino search" << endl;
-    if (status == KinodynamicAstar::NO_PATH)
-    {
+    if (status == KinodynamicAstar::NO_PATH) {
       RCLCPP_ERROR(nh_->get_logger(), "search 1 fail");
       // Retry
       kino_path_finder_->reset();
       status = kino_path_finder_->search(start_pt, start_vel, start_acc, end_pt, end_vel, false);
-      if (status == KinodynamicAstar::NO_PATH)
-      {
+      if (status == KinodynamicAstar::NO_PATH) {
         cout << "[Kino replan]: Can't find path." << endl;
         return false;
       }
@@ -239,13 +228,11 @@ namespace fast_planner
     std::cout << "parameterizeToBspline inputs:" << std::endl;
     std::cout << "ts: " << ts << std::endl;
     std::cout << "point_set size: " << point_set.size() << std::endl;
-    for (size_t i = 0; i < point_set.size(); ++i)
-    {
+    for (size_t i = 0; i < point_set.size(); ++i) {
       std::cout << "  point_set[" << i << "]: " << point_set[i].transpose() << std::endl;
     }
     std::cout << "start_end_derivatives size: " << start_end_derivatives.size() << std::endl;
-    for (size_t i = 0; i < start_end_derivatives.size(); ++i)
-    {
+    for (size_t i = 0; i < start_end_derivatives.size(); ++i) {
       std::cout << "  start_end_derivatives[" << i << "]: " << start_end_derivatives[i].transpose() << std::endl;
     }
     std::cout << "bspline_degree_: " << pp_.bspline_degree_ << std::endl;
@@ -259,8 +246,7 @@ namespace fast_planner
               << ", pp_.bspline_degree_ = " << pp_.bspline_degree_ << std::endl;
 
     // Check if we have enough control points
-    if (ctrl_pts.rows() < pp_.bspline_degree_ + 1)
-    {
+    if (ctrl_pts.rows() < pp_.bspline_degree_ + 1) {
       std::cout << "ERROR: Not enough control points in kinodynamicReplan! Need at least "
                 << (pp_.bspline_degree_ + 1) << " but got " << ctrl_pts.rows() << std::endl;
       return false;
@@ -287,8 +273,7 @@ namespace fast_planner
               << ", pp_.bspline_degree_ = " << pp_.bspline_degree_ << std::endl;
 
     // Final check before setting the trajectory
-    if (ctrl_pts.rows() < pp_.bspline_degree_ + 1)
-    {
+    if (ctrl_pts.rows() < pp_.bspline_degree_ + 1) {
       std::cout << "ERROR: Not enough control points after optimization! Need at least "
                 << (pp_.bspline_degree_ + 1) << " but got " << ctrl_pts.rows() << std::endl;
       return false;
@@ -376,8 +361,7 @@ namespace fast_planner
   void FastPlannerManager::planExploreTraj(const vector<Eigen::Vector3d>& tour,
                                            const Eigen::Vector3d& cur_vel, const Eigen::Vector3d& cur_acc, const double& time_lb)
   {
-    if (tour.empty())
-    {
+    if (tour.empty()) {
       RCLCPP_ERROR(nh_->get_logger(), "Empty path to traj planner");
     }
 
@@ -420,8 +404,7 @@ namespace fast_planner
     std::cout << "DEBUG: ctrl_pts.rows() = " << ctrl_pts.rows() << ", pp_.bspline_degree_ = " << pp_.bspline_degree_ << std::endl;
 
     // Check if we have enough control points
-    if (ctrl_pts.rows() < pp_.bspline_degree_ + 1)
-    {
+    if (ctrl_pts.rows() < pp_.bspline_degree_ + 1) {
       std::cout << "ERROR: Not enough control points generated! Need at least "
                 << (pp_.bspline_degree_ + 1) << " but got " << ctrl_pts.rows() << std::endl;
       // Try to generate more points or increase the number of segments
@@ -455,8 +438,7 @@ namespace fast_planner
               << ", pp_.bspline_degree_ = " << pp_.bspline_degree_ << std::endl;
 
     // Final check before setting the trajectory
-    if (ctrl_pts.rows() < pp_.bspline_degree_ + 1)
-    {
+    if (ctrl_pts.rows() < pp_.bspline_degree_ + 1) {
       std::cout << "ERROR: Not enough control points after optimization in planExploreTraj! Need at least "
                 << (pp_.bspline_degree_ + 1) << " but got " << ctrl_pts.rows() << std::endl;
       return;
@@ -486,15 +468,12 @@ namespace fast_planner
     vector<Eigen::Vector3d> inter_points;
     const double dist_thresh = 4.0;
 
-    for (int i = 0; i < points.size() - 1; ++i)
-    {
+    for (int i = 0; i < points.size() - 1; ++i) {
       inter_points.push_back(points.at(i));
       double dist = (points.at(i + 1) - points.at(i)).norm();
-      if (dist > dist_thresh)
-      {
+      if (dist > dist_thresh) {
         int id_num = floor(dist / dist_thresh) + 1;
-        for (int j = 1; j < id_num; ++j)
-        {
+        for (int j = 1; j < id_num; ++j) {
           Eigen::Vector3d inter_pt =
             points.at(i) * (1.0 - double(j) / id_num) + points.at(i + 1) * double(j) / id_num;
           inter_points.push_back(inter_pt);
@@ -504,8 +483,7 @@ namespace fast_planner
     inter_points.push_back(points.back());
 
     // At least 3 waypoints are required to solve the problem
-    if (inter_points.size() == 2)
-    {
+    if (inter_points.size() == 2) {
       Eigen::Vector3d mid = (inter_points[0] + inter_points[1]) * 0.5;
       inter_points.insert(inter_points.begin() + 1, mid);
     }
@@ -562,8 +540,7 @@ namespace fast_planner
 
     std::cout << "dt: " << local_traj_dt << ", dur: " << local_traj_duration << std::endl;
 
-    if (!collide)
-    {
+    if (!collide) {
       // No collision detected, but we can further refine the trajectory
       refineTraj(init_traj);
       double time_change = init_traj.getTimeSum() - local_traj_duration;
@@ -572,22 +549,17 @@ namespace fast_planner
         local_data_.position_traj_, t_now, local_traj_duration + time_change + t_now, time_change);
       // local_data_.position_traj_ = init_traj;
       // global_data_.setLocalTraj(init_traj, t_now, local_traj_duration + t_now, 0.0);
-    }
-    else
-    {
+    } else {
       // Find topologically distinctive path and guide optimization in parallel
       plan_data_.initial_local_segment_ = init_traj;
       vector<Eigen::Vector3d> colli_start, colli_end, start_pts, end_pts;
       findCollisionRange(colli_start, colli_end, start_pts, end_pts);
 
-      if (colli_start.size() == 1 && colli_end.size() == 0)
-      {
+      if (colli_start.size() == 1 && colli_end.size() == 0) {
         RCLCPP_WARN(nh_->get_logger(), "Init traj ends in obstacle, no replanning.");
         local_data_.position_traj_ = init_traj;
         global_data_.setLocalTraj(init_traj, t_now, local_traj_duration + t_now, 0.0);
-      }
-      else
-      {
+      } else {
         // Call topological replanning when local segment is in collision
         /* Search topological distinctive paths */
         RCLCPP_INFO(nh_->get_logger(), "[Topo]: -----------");
@@ -597,8 +569,7 @@ namespace fast_planner
         topo_prm_->findTopoPaths(colli_start.front(), colli_end.back(), start_pts, end_pts, graph,
                                  raw_paths, filtered_paths, select_paths);
 
-        if (select_paths.size() == 0)
-        {
+        if (select_paths.size() == 0) {
           RCLCPP_WARN(nh_->get_logger(), "No path.");
           return false;
         }
@@ -611,8 +582,7 @@ namespace fast_planner
         plan_data_.topo_traj_pos1_.resize(select_paths.size());
         plan_data_.topo_traj_pos2_.resize(select_paths.size());
         vector<thread> optimize_threads;
-        for (int i = 0; i < select_paths.size(); ++i)
-        {
+        for (int i = 0; i < select_paths.size(); ++i) {
           optimize_threads.emplace_back(&FastPlannerManager::optimizeTopoBspline, this, t_now,
                                         local_traj_duration, select_paths[i], i);
           // optimizeTopoBspline(t_now, local_traj_duration,
@@ -647,8 +617,7 @@ namespace fast_planner
     // sort by jerk
     vector<NonUniformBspline>& trajs = plan_data_.topo_traj_pos2_;
     sort(trajs.begin(), trajs.end(),
-         [](NonUniformBspline& tj1, NonUniformBspline& tj2)
-         { return tj1.getJerk() < tj2.getJerk(); });
+         [](NonUniformBspline& tj1, NonUniformBspline& tj2) { return tj1.getJerk() < tj2.getJerk(); });
     traj = trajs[0];
   }
 
@@ -739,25 +708,19 @@ namespace fast_planner
 
     // Discretize the guide path and align it with B-spline control points
     vector<Eigen::Vector3d> tmp_pts, guide_pts;
-    if (pp_.bspline_degree_ == 3 || pp_.bspline_degree_ == 5)
-    {
+    if (pp_.bspline_degree_ == 3 || pp_.bspline_degree_ == 5) {
       topo_prm_->pathToGuidePts(guide_path, int(ctrl_pts.rows()) - 2, tmp_pts);
       guide_pts.insert(guide_pts.end(), tmp_pts.begin() + 2, tmp_pts.end() - 2);
-      if (guide_pts.size() != int(ctrl_pts.rows()) - 6)
-      {
+      if (guide_pts.size() != int(ctrl_pts.rows()) - 6) {
         RCLCPP_WARN(nh_->get_logger(), "Incorrect guide for 3 degree");
       }
-    }
-    else if (pp_.bspline_degree_ == 4)
-    {
+    } else if (pp_.bspline_degree_ == 4) {
       topo_prm_->pathToGuidePts(guide_path, int(2 * ctrl_pts.rows()) - 7, tmp_pts);
-      for (int i = 0; i < tmp_pts.size(); ++i)
-      {
+      for (int i = 0; i < tmp_pts.size(); ++i) {
         if (i % 2 == 1 && i >= 5 && i <= tmp_pts.size() - 6)
           guide_pts.push_back(tmp_pts[i]);
       }
-      if (guide_pts.size() != int(ctrl_pts.rows()) - 8)
-      {
+      if (guide_pts.size() != int(ctrl_pts.rows()) - 8) {
         RCLCPP_WARN(nh_->get_logger(), "Incorrect guide for 4 degree");
       }
     }
@@ -831,19 +794,15 @@ namespace fast_planner
 
     /* find range of collision */
     double t_s = -1.0, t_e;
-    for (double tc = t_m; tc <= t_mp + 1e-4; tc += 0.05)
-    {
+    for (double tc = t_m; tc <= t_mp + 1e-4; tc += 0.05) {
       Eigen::Vector3d ptc = initial_traj->evaluateDeBoor(tc);
       safe = edt_environment_->evaluateCoarseEDT(ptc, -1.0) < topo_prm_->clearance_ ? false : true;
 
-      if (last_safe && !safe)
-      {
+      if (last_safe && !safe) {
         colli_start.push_back(initial_traj->evaluateDeBoor(tc - 0.05));
         if (t_s < 0.0)
           t_s = tc - 0.05;
-      }
-      else if (!last_safe && safe)
-      {
+      } else if (!last_safe && safe) {
         colli_end.push_back(ptc);
         t_e = tc;
       }
@@ -862,8 +821,7 @@ namespace fast_planner
     int sn = ceil((t_s - t_m) / dt);
     dt = (t_s - t_m) / sn;
 
-    for (double tc = t_m; tc <= t_s + 1e-4; tc += dt)
-    {
+    for (double tc = t_m; tc <= t_s + 1e-4; tc += dt) {
       start_pts.push_back(initial_traj->evaluateDeBoor(tc));
     }
 
@@ -877,15 +835,11 @@ namespace fast_planner
     // std::cout << "t_s: " << t_s << std::endl;
     // std::cout << "t_e: " << t_e << std::endl;
 
-    if (dt > 1e-4)
-    {
-      for (double tc = t_e; tc <= t_mp + 1e-4; tc += dt)
-      {
+    if (dt > 1e-4) {
+      for (double tc = t_e; tc <= t_mp + 1e-4; tc += dt) {
         end_pts.push_back(initial_traj->evaluateDeBoor(tc));
       }
-    }
-    else
-    {
+    } else {
       end_pts.push_back(initial_traj->evaluateDeBoor(t_mp));
     }
   }
@@ -911,8 +865,7 @@ namespace fast_planner
 
     // seg_num -> seg_num - 1 points for constraint excluding the boundary states
 
-    for (int i = 0; i < seg_num; ++i)
-    {
+    for (int i = 0; i < seg_num; ++i) {
       double tc = i * dt_yaw;
       Eigen::Vector3d pc = pos.evaluateDeBoorT(tc);
       double tf = min(duration, tc + forward_t);
@@ -920,14 +873,11 @@ namespace fast_planner
       Eigen::Vector3d pd = pf - pc;
 
       Eigen::Vector3d waypt;
-      if (pd.norm() > 1e-6)
-      {
+      if (pd.norm() > 1e-6) {
         waypt(0) = atan2(pd(1), pd(0));
         waypt(1) = waypt(2) = 0.0;
         calcNextYaw(last_yaw, waypt(0));
-      }
-      else
-      {
+      } else {
         waypt = waypts.back();
       }
       last_yaw = waypt(0);
@@ -1005,25 +955,21 @@ namespace fast_planner
     // Add waypoint constraints if look forward is enabled
     vector<Eigen::Vector3d> waypts;
     vector<int> waypt_idx;
-    if (lookfwd)
-    {
+    if (lookfwd) {
       const double forward_t = 2.0;
       const int relax_num = relax_time / dt_yaw;
-      for (int i = 1; i < seg_num - relax_num; ++i)
-      {
+      for (int i = 1; i < seg_num - relax_num; ++i) {
         double tc = i * dt_yaw;
         Eigen::Vector3d pc = local_data_.position_traj_.evaluateDeBoorT(tc);
         double tf = min(local_data_.duration_, tc + forward_t);
         Eigen::Vector3d pf = local_data_.position_traj_.evaluateDeBoorT(tf);
         Eigen::Vector3d pd = pf - pc;
         Eigen::Vector3d waypt;
-        if (pd.norm() > 1e-6)
-        {
+        if (pd.norm() > 1e-6) {
           waypt(0) = atan2(pd(1), pd(0));
           waypt(1) = waypt(2) = 0.0;
           calcNextYaw(last_yaw, waypt(0));
-        }
-        else
+        } else
           waypt = waypts.back();
 
         last_yaw = waypt(0);
@@ -1037,8 +983,7 @@ namespace fast_planner
     yaw.block<3, 1>(seg_num, 0) = states2pts * end_yaw3d;
 
     // Debug rapid change of yaw
-    if (fabs(start_yaw3d[0] - end_yaw3d[0]) >= M_PI)
-    {
+    if (fabs(start_yaw3d[0] - end_yaw3d[0]) >= M_PI) {
       RCLCPP_ERROR(nh_->get_logger(), "Yaw change rapidly!");
       std::cout << "start yaw: " << start_yaw3d[0] << ", " << end_yaw3d[0] << std::endl;
     }
@@ -1082,26 +1027,19 @@ namespace fast_planner
   {
     // round yaw to [-PI, PI]
     double round_last = last_yaw;
-    while (round_last < -M_PI)
-    {
+    while (round_last < -M_PI) {
       round_last += 2 * M_PI;
     }
-    while (round_last > M_PI)
-    {
+    while (round_last > M_PI) {
       round_last -= 2 * M_PI;
     }
 
     double diff = yaw - round_last;
-    if (fabs(diff) <= M_PI)
-    {
+    if (fabs(diff) <= M_PI) {
       yaw = last_yaw + diff;
-    }
-    else if (diff > M_PI)
-    {
+    } else if (diff > M_PI) {
       yaw = last_yaw + diff - 2 * M_PI;
-    }
-    else if (diff < -M_PI)
-    {
+    } else if (diff < -M_PI) {
       yaw = last_yaw + diff + 2 * M_PI;
     }
   }

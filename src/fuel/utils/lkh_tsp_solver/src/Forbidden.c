@@ -7,8 +7,8 @@
  * If the edge is forbidden, the function returns 1; otherwise 0.
  */
 
-int Forbidden(const Node *ta, const Node *tb)
+int Forbidden(const Node* ta, const Node* tb)
 {
-    return ProblemType == ATSP &&
-           (ta->Id <= DimensionSaved) == (tb->Id <= DimensionSaved);
+  return ProblemType == ATSP &&
+         (ta->Id <= DimensionSaved) == (tb->Id <= DimensionSaved);
 }

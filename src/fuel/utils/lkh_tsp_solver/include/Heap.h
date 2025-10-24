@@ -8,12 +8,12 @@
 #include "LKH.h"
 
 extern void MakeHeap(int Size);
-extern void HeapInsert(Node *N);
-extern void HeapDelete(Node *N);
-extern Node *HeapDeleteMin(void);
-extern void HeapLazyInsert(Node *N);
+extern void HeapInsert(Node* N);
+extern void HeapDelete(Node* N);
+extern Node* HeapDeleteMin(void);
+extern void HeapLazyInsert(Node* N);
 extern void Heapify(void);
-extern void HeapSiftUp(Node *N);
-extern void HeapSiftDown(Node *N);
+extern void HeapSiftUp(Node* N);
+extern void HeapSiftDown(Node* N);
 
 #endif

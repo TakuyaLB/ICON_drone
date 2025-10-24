@@ -1,7 +1,7 @@
+#include <cmath>
+#include <memory>
 #include <plan_env/obj_predictor.h>
 #include <string>
-#include <memory>
-#include <cmath>
 
 namespace fast_planner
 {
@@ -63,27 +63,25 @@ namespace fast_planner
     obj_scale_->resize(obj_num_);
     scale_init_.resize(obj_num_, false);
 
-    for (int i = 0; i < obj_num_; i++)
-    {
+    for (int i = 0; i < obj_num_; i++) {
       auto obj_his = std::make_shared<ObjHistory>();
       obj_his->init(i);
       obj_histories_.push_back(obj_his);
 
       auto sub = node_handle_->create_subscription<geometry_msgs::msg::PoseStamped>(
-          "/dynamic/pose_" + std::to_string(i), 10,
-          [obj_his](const geometry_msgs::msg::PoseStamped::ConstSharedPtr msg)
-          { obj_his->poseCallback(msg); });
+        "/dynamic/pose_" + std::to_string(i), 10,
+        [obj_his](const geometry_msgs::msg::PoseStamped::ConstSharedPtr msg) { obj_his->poseCallback(msg); });
 
       pose_subs_.push_back(sub);
     }
 
     marker_sub_ = node_handle_->create_subscription<visualization_msgs::msg::Marker>(
-        "/dynamic/obj", 10,
-        std::bind(&ObjPredictor::markerCallback, this, std::placeholders::_1));
+      "/dynamic/obj", 10,
+      std::bind(&ObjPredictor::markerCallback, this, std::placeholders::_1));
 
     predict_timer_ = node_handle_->create_wall_timer(
-        std::chrono::duration<double>(1.0 / predict_rate_),
-        std::bind(&ObjPredictor::predictCallback, this));
+      std::chrono::duration<double>(1.0 / predict_rate_),
+      std::bind(&ObjPredictor::predictCallback, this));
   }
 
   ObjPrediction ObjPredictor::getPredictionTraj()
@@ -98,8 +96,7 @@ namespace fast_planner
 
   void ObjPredictor::predictPolyFit()
   {
-    for (int i = 0; i < obj_num_; i++)
-    {
+    for (int i = 0; i < obj_num_; i++) {
       Eigen::Matrix<double, 6, 6> A;
       Eigen::Matrix<double, 6, 1> temp;
       Eigen::Matrix<double, 6, 1> bm[3];
@@ -111,8 +108,7 @@ namespace fast_planner
 
       list<Eigen::Vector4d> his;
       obj_histories_[i]->getHistory(his);
-      for (auto it = his.begin(); it != his.end(); ++it)
-      {
+      for (auto it = his.begin(); it != his.end(); ++it) {
         Eigen::Vector3d qi = (*it).head(3);
         double ti = (*it)(3);
 
@@ -131,23 +127,22 @@ namespace fast_planner
       double t2 = his.back()(3);
 
       temp << 0.0, 0.0, 2 * t1 - 2 * t2, 3 * pow(t1, 2) - 3 * pow(t2, 2), 4 * pow(t1, 3) - 4 * pow(t2, 3),
-          5 * pow(t1, 4) - 5 * pow(t2, 4);
+        5 * pow(t1, 4) - 5 * pow(t2, 4);
       A.row(2) += -4 * lambda_ * temp.transpose();
 
       temp << 0.0, 0.0, pow(t1, 2) - pow(t2, 2), 2 * pow(t1, 3) - 2 * pow(t2, 3),
-          3 * pow(t1, 4) - 3 * pow(t2, 4), 4 * pow(t1, 5) - 4 * pow(t2, 5);
+        3 * pow(t1, 4) - 3 * pow(t2, 4), 4 * pow(t1, 5) - 4 * pow(t2, 5);
       A.row(3) += -12 * lambda_ * temp.transpose();
 
       temp << 0.0, 0.0, 20 * pow(t1, 3) - 20 * pow(t2, 3), 45 * pow(t1, 4) - 45 * pow(t2, 4),
-          72 * pow(t1, 5) - 72 * pow(t2, 5), 100 * pow(t1, 6) - 100 * pow(t2, 6);
+        72 * pow(t1, 5) - 72 * pow(t2, 5), 100 * pow(t1, 6) - 100 * pow(t2, 6);
       A.row(4) += -4.0 / 5.0 * lambda_ * temp.transpose();
 
       temp << 0.0, 0.0, 35 * pow(t1, 4) - 35 * pow(t2, 4), 84 * pow(t1, 5) - 84 * pow(t2, 5),
-          140 * pow(t1, 6) - 140 * pow(t2, 6), 200 * pow(t1, 7) - 200 * pow(t2, 7);
+        140 * pow(t1, 6) - 140 * pow(t2, 6), 200 * pow(t1, 7) - 200 * pow(t2, 7);
       A.row(5) += -4.0 / 7.0 * lambda_ * temp.transpose();
 
-      for (int j = 0; j < 3; j++)
-      {
+      for (int j = 0; j < 3; j++) {
         pm[j] = A.colPivHouseholderQr().solve(bm[j]);
       }
 
@@ -172,22 +167,19 @@ namespace fast_planner
     scale_init_[idx] = true;
 
     int finish_num = 0;
-    for (int i = 0; i < obj_num_; i++)
-    {
+    for (int i = 0; i < obj_num_; i++) {
       if (scale_init_[i])
         finish_num++;
     }
 
-    if (finish_num == obj_num_)
-    {
+    if (finish_num == obj_num_) {
       marker_sub_.reset();
     }
   }
 
   void ObjPredictor::predictConstVel()
   {
-    for (int i = 0; i < obj_num_; i++)
-    {
+    for (int i = 0; i < obj_num_; i++) {
       list<Eigen::Vector4d> his;
       obj_histories_[i]->getHistory(his);
       if (his.size() < 2)
@@ -215,8 +207,7 @@ namespace fast_planner
       Eigen::Matrix<double, 2, 3> p01 = At12.inverse() * q12;
 
       vector<Eigen::Matrix<double, 6, 1>> polys(3);
-      for (int j = 0; j < 3; ++j)
-      {
+      for (int j = 0; j < 3; ++j) {
         polys[j].setZero();
         polys[j].head(2) = p01.col(j);
       }

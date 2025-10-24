@@ -51,10 +51,8 @@ DroneCircleNode::DroneCircleNode()
       std::bind(&DroneCircleNode::acknowledgeCallback, this, _1));
 
   // this doesn't work if we use a normal function for unknown reasons
-  auto timer_callback = [this]() -> void
-  {
-    if (timer_counter_ >= arm_delay_)
-    {
+  auto timer_callback = [this]() -> void {
+    if (timer_counter_ >= arm_delay_) {
       if (!acknowledged_mode_switch_) // continue doing it until PX4 says no
         // the 1 means that we're using a custom mode (at least MAVLink sees it as custom)
         // the 6 means to switch to offboard mode (defined by PX4)
@@ -189,8 +187,7 @@ void DroneCircleNode::thrustOmegaCallback(const quadrotor_msgs::msg::ThrustAndOm
 void DroneCircleNode::acknowledgeCallback(const px4_msgs::msg::VehicleCommandAck::SharedPtr msg)
 {
   if (msg->result == px4_msgs::msg::VehicleCommandAck::VEHICLE_CMD_RESULT_ACCEPTED)
-    switch (msg->command) // currently there're only two types of commands
-    {
+    switch (msg->command) { // currently there're only two types of commands
     case px4_msgs::msg::VehicleCommand::VEHICLE_CMD_DO_SET_MODE:
       acknowledged_mode_switch_ = true;
       break;

@@ -1,5 +1,5 @@
-#include <visualization_msgs/msg/marker.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <visualization_msgs/msg/marker.hpp>
 
 #include <geometry_msgs/msg/pose_stamped.hpp>
 #include <nav_msgs/msg/odometry.hpp>
@@ -35,12 +35,12 @@ uniform_real_distribution<double> rand_yaw;
 
 rclcpp::Time time_update, time_change;
 
-void updateCallback(const std::shared_ptr<rclcpp::Node> &node);
-void visualizeObj(int id, const std::shared_ptr<rclcpp::Node> &node);
+void updateCallback(const std::shared_ptr<rclcpp::Node>& node);
+void visualizeObj(int id, const std::shared_ptr<rclcpp::Node>& node);
 
 rclcpp::Node::SharedPtr global_node;
 
-int main(int argc, char **argv)
+int main(int argc, char** argv)
 {
   rclcpp::init(argc, argv);
   global_node = std::make_shared<rclcpp::Node>("dynamic_obj");
@@ -71,8 +71,7 @@ int main(int argc, char **argv)
   global_node->get_parameter_or("obj_generator/interval", _interval, 2.5);
 
   obj_pub = global_node->create_publisher<visualization_msgs::msg::Marker>("/dynamic/obj", 10);
-  for (int i = 0; i < obj_num; ++i)
-  {
+  for (int i = 0; i < obj_num; ++i) {
     auto pose_pub = global_node->create_publisher<geometry_msgs::msg::PoseStamped>("/dynamic/pose_" + to_string(i), 10);
     pose_pubs.push_back(pose_pub);
   }
@@ -92,8 +91,7 @@ int main(int argc, char **argv)
   rand_yaw_dot = uniform_real_distribution<double>(-_yaw_dot, _yaw_dot);
 
   /* ---------- give initial value of each obj ---------- */
-  for (int i = 0; i < obj_num; ++i)
-  {
+  for (int i = 0; i < obj_num; ++i) {
     LinearObjModel model;
     Eigen::Vector3d pos(rand_pos(eng), rand_pos(eng), rand_h(eng));
     Eigen::Vector3d vel(rand_vel(eng), rand_vel(eng), 0.0);
@@ -119,25 +117,22 @@ int main(int argc, char **argv)
 
   // Timer for updateCallback at 30Hz
   auto timer = global_node->create_wall_timer(
-      std::chrono::milliseconds(33),
-      [&]()
-      { updateCallback(global_node); });
+    std::chrono::milliseconds(33),
+    [&]() { updateCallback(global_node); });
 
   rclcpp::spin(global_node);
 
   return 0;
 }
 
-void updateCallback(const std::shared_ptr<rclcpp::Node> &node)
+void updateCallback(const std::shared_ptr<rclcpp::Node>& node)
 {
   rclcpp::Time time_now = node->now();
 
   /* ---------- change input ---------- */
   double dtc = (time_now - time_change).seconds();
-  if (dtc > _interval)
-  {
-    for (int i = 0; i < obj_num; ++i)
-    {
+  if (dtc > _interval) {
+    for (int i = 0; i < obj_num; ++i) {
       /* ---------- use acc input ---------- */
       // double r, t, z;
       // r = rand_acc_r(eng);
@@ -162,19 +157,16 @@ void updateCallback(const std::shared_ptr<rclcpp::Node> &node)
   /* ---------- update obj state ---------- */
   double dt = (time_now - time_update).seconds();
   time_update = time_now;
-  for (int i = 0; i < obj_num; ++i)
-  {
+  for (int i = 0; i < obj_num; ++i) {
     obj_models[i].update(dt);
     visualizeObj(i, node);
   }
 
   /* ---------- collision ---------- */
   for (int i = 0; i < obj_num; ++i)
-    for (int j = i + 1; j < obj_num; ++j)
-    {
+    for (int j = i + 1; j < obj_num; ++j) {
       bool collision = LinearObjModel::collide(obj_models[i], obj_models[j]);
-      if (collision)
-      {
+      if (collision) {
         double yd1 = rand_yaw_dot(eng);
         double yd2 = rand_yaw_dot(eng);
         obj_models[i].setYawDot(yd1);
@@ -183,7 +175,7 @@ void updateCallback(const std::shared_ptr<rclcpp::Node> &node)
     }
 }
 
-void visualizeObj(int id, const std::shared_ptr<rclcpp::Node> &node)
+void visualizeObj(int id, const std::shared_ptr<rclcpp::Node>& node)
 {
   Eigen::Vector3d pos, color, scale;
   pos = obj_models[id].getPosition();

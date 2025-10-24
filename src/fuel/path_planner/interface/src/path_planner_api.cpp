@@ -20,8 +20,7 @@ PathPlanner::PathPlanner(const utilities::AllParams& params, const std::shared_p
 bool PathPlanner::getRRTPath(const Eigen::Vector3d start_pt, const Eigen::Vector3d end_pt, std::vector<Eigen::Vector3d>& path)
 {
   path.clear(); // Clear the path vector before searching
-  if (rrtstar_ptr_->search(start_pt, end_pt) == 1)
-  {
+  if (rrtstar_ptr_->search(start_pt, end_pt) == 1) {
     path = rrtstar_ptr_->shortestPath_;
     std::cout << "getRRTPath succeed with path size: " << path.size() << std::endl;
     return true;
@@ -34,8 +33,7 @@ bool PathPlanner::getPotentialFieldPath(const Eigen::Vector3d start_pt,
                                         std::vector<Eigen::Vector3d>& path)
 {
   path.clear();
-  if (potential_field_ptr_->calcNavField(start_pt, end_pt, path))
-  {
+  if (potential_field_ptr_->calcNavField(start_pt, end_pt, path)) {
     return true;
   }
   return false;
@@ -44,8 +42,7 @@ bool PathPlanner::getPotentialFieldPath(const Eigen::Vector3d start_pt,
 bool PathPlanner::getAstarPath(const Eigen::Vector3d start_pt, const Eigen::Vector3d end_pt, std::vector<Eigen::Vector3d>& path)
 {
   astar_ptr_->reset();
-  if (astar_ptr_->search(start_pt, end_pt))
-  {
+  if (astar_ptr_->search(start_pt, end_pt)) {
     path = astar_ptr_->getPath();
     return true;
   }

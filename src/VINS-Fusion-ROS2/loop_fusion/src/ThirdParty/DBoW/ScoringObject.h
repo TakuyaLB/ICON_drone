@@ -26,7 +26,7 @@ namespace DBoW2
      * @param w (in/out)
      * @return score
      */
-    virtual double score(const BowVector &v, const BowVector &w) const = 0;
+    virtual double score(const BowVector& v, const BowVector& w) const = 0;
 
     /**
      * Returns whether a vector must be normalized before scoring according
@@ -34,7 +34,7 @@ namespace DBoW2
      * @param norm norm to use
      * @return true iff must normalize
      */
-    virtual bool mustNormalize(LNorm &norm) const = 0;
+    virtual bool mustNormalize(LNorm& norm) const = 0;
 
     /// Log of epsilon
     static const double LOG_EPS;
@@ -62,14 +62,14 @@ public                                                                       \
      * @param w                                                              \
      * @return score between v and w                                         \
      */                                                                      \
-    virtual double score(const BowVector &v, const BowVector &w) const;      \
+    virtual double score(const BowVector& v, const BowVector& w) const;      \
                                                                              \
     /**                                                                      \
      * Says if a vector must be normalized according to the scoring function \
      * @param norm (out) if true, norm to use                                \
      * @return true iff vectors must be normalized                           \
      */                                                                      \
-    virtual inline bool mustNormalize(LNorm & norm) const                    \
+    virtual inline bool mustNormalize(LNorm& norm) const                     \
     {                                                                        \
       norm = NORM;                                                           \
       return MUSTNORMALIZE;                                                  \

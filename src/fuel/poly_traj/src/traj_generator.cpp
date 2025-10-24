@@ -1,11 +1,11 @@
 #include "nav_msgs/msg/odometry.hpp"
 #include "std_msgs/msg/empty.hpp"
 #include "visualization_msgs/msg/marker.hpp"
+#include </poly_traj/polynomial_traj.h> //originally included itself?
 #include <Eigen/Eigen>
-#include <rclcpp/rclcpp.hpp>
 #include <chrono>
+#include <rclcpp/rclcpp.hpp>
 #include <swarmtal_msgs/msg/drone_onboard_command.hpp> //idk if this one should be changed
-#include </poly_traj/polynomial_traj.h>                //originally included itself?
 
 using namespace std;
 
@@ -18,7 +18,7 @@ nav_msgs::msg::Odometry odom;
 bool have_odom;
 
 void displayPathWithColor(vector<Eigen::Vector3d> path, double resolution, Eigen::Vector4d color,
-                          int id, const rclcpp::Node::SharedPtr &node)
+                          int id, const rclcpp::Node::SharedPtr& node)
 {
   visualization_msgs::msg::Marker mk;
   mk.header.frame_id = "world";
@@ -46,8 +46,7 @@ void displayPathWithColor(vector<Eigen::Vector3d> path, double resolution, Eigen
   mk.scale.z = resolution;
 
   geometry_msgs::msg::Point pt;
-  for (int i = 0; i < int(path.size()); i++)
-  {
+  for (int i = 0; i < int(path.size()); i++) {
     pt.x = path[i](0);
     pt.y = path[i](1);
     pt.z = path[i](2);
@@ -58,7 +57,7 @@ void displayPathWithColor(vector<Eigen::Vector3d> path, double resolution, Eigen
   rclcpp::sleep_for(std::chrono::milliseconds(1));
 }
 
-void drawState(Eigen::Vector3d pos, Eigen::Vector3d vec, int id, Eigen::Vector4d color, const rclcpp::Node::SharedPtr &node)
+void drawState(Eigen::Vector3d pos, Eigen::Vector3d vec, int id, Eigen::Vector4d color, const rclcpp::Node::SharedPtr& node)
 {
   visualization_msgs::msg::Marker mk_state;
   mk_state.header.frame_id = "world";
@@ -87,7 +86,7 @@ void drawState(Eigen::Vector3d pos, Eigen::Vector3d vec, int id, Eigen::Vector4d
   state_pub->publish(mk_state);
 }
 
-void odomCallbck(const nav_msgs::msg::Odometry &msg)
+void odomCallbck(const nav_msgs::msg::Odometry& msg)
 {
   if (msg.child_frame_id == "X" || msg.child_frame_id == "O")
     return;
@@ -96,7 +95,7 @@ void odomCallbck(const nav_msgs::msg::Odometry &msg)
   have_odom = true;
 }
 
-int main(int argc, char **argv)
+int main(int argc, char** argv)
 {
   /* ---------- initialize ---------- */
   // ros::init(argc, argv, "traj_generator");
@@ -124,8 +123,7 @@ int main(int argc, char **argv)
 
   /* ---------- wait for odom ready ---------- */
   have_odom = false;
-  while (!have_odom && rclcpp::ok())
-  {
+  while (!have_odom && rclcpp::ok()) {
     cout << "no odomeetry." << endl;
     // ros::Duration(0.5).sleep();
     rclcpp::sleep_for(std::chrono::milliseconds(500));
@@ -140,7 +138,7 @@ int main(int argc, char **argv)
   //     odom.pose.pose.position.z);
 
   pos.row(0) =
-      Eigen::Vector3d(odom.pose.pose.position.x, odom.pose.pose.position.y, odom.pose.pose.position.z);
+    Eigen::Vector3d(odom.pose.pose.position.x, odom.pose.pose.position.y, odom.pose.pose.position.z);
   // pos.row(0) = Eigen::Vector3d(-2, 0, 1);
   pos.row(1) = Eigen::Vector3d(-0.5, 0.5, 1);
   pos.row(2) = Eigen::Vector3d(0, 0, 1);
@@ -172,11 +170,9 @@ int main(int argc, char **argv)
 
   /* ---------- use polynomials ---------- */
   PolynomialTraj poly_traj;
-  for (int i = 0; i < poly.rows(); ++i)
-  {
+  for (int i = 0; i < poly.rows(); ++i) {
     vector<double> cx(6), cy(6), cz(6);
-    for (int j = 0; j < 6; ++j)
-    {
+    for (int j = 0; j < 6; ++j) {
       cx[j] = poly(i, j), cy[j] = poly(i, j + 6), cz[j] = poly(i, j + 12);
     }
     reverse(cx.begin(), cx.end());
@@ -210,8 +206,7 @@ int main(int argc, char **argv)
   cmd.param9 = 0;
   cmd.param10 = 0;
 
-  while (rclcpp::ok())
-  {
+  while (rclcpp::ok()) {
     time_now = node->now();
     double tn = (time_now - start_time).toSec();
     Eigen::Vector3d pt = poly_traj.evaluate(tn);

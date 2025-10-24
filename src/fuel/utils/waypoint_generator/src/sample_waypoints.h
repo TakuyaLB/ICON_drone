@@ -3,10 +3,10 @@
 
 #include <rclcpp/rclcpp.hpp>
 // #include <tf/tf.h>
-#include <tf2/LinearMath/Quaternion.hpp>
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
-#include <tf2/utils.hpp>
 #include <nav_msgs/msg/path.hpp>
+#include <tf2/LinearMath/Quaternion.hpp>
+#include <tf2/utils.hpp>
 
 nav_msgs::msg::Path point()
 {
@@ -150,8 +150,7 @@ nav_msgs::msg::Path eight()
   tf2::Quaternion q;
   q.setRPY(0, 0, 0.0);
   pt.pose.orientation = tf2::toMsg(q);
-  for (int i = 0; i < 1; ++i)
-  {
+  for (int i = 0; i < 1; ++i) {
     // First loop
     pt.pose.position.x = r + offset_x;
     pt.pose.position.y = -r + offset_y;

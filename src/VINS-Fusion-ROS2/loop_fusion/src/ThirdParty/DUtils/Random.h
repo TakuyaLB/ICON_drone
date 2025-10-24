@@ -90,8 +90,7 @@ namespace DUtils
       // Box-Muller transformation
       T x1, x2, w, y1;
 
-      do
-      {
+      do {
         x1 = (T)2. * RandomValue<T>() - (T)1.;
         x2 = (T)2. * RandomValue<T>() - (T)1.;
         w = x1 * x1 + x2 * x2;
@@ -126,13 +125,13 @@ namespace DUtils
      * Copies a randomizer
      * @param rnd
      */
-    UnrepeatedRandomizer(const UnrepeatedRandomizer &rnd);
+    UnrepeatedRandomizer(const UnrepeatedRandomizer& rnd);
 
     /**
      * Copies a randomizer
      * @param rnd
      */
-    UnrepeatedRandomizer &operator=(const UnrepeatedRandomizer &rnd);
+    UnrepeatedRandomizer& operator=(const UnrepeatedRandomizer& rnd);
 
     /**
      * Returns a random number not given before. If all the possible values
@@ -176,6 +175,6 @@ namespace DUtils
     std::vector<int> m_values;
   };
 
-}
+} // namespace DUtils
 
 #endif

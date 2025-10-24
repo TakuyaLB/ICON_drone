@@ -4,7 +4,7 @@
 
 namespace fast_planner
 {
-  PerceptionUtils::PerceptionUtils(const std::shared_ptr<rclcpp::Node> &nh)
+  PerceptionUtils::PerceptionUtils(const std::shared_ptr<rclcpp::Node>& nh)
   {
 
     nh->get_parameter("perception_utils/top_angle", top_angle_);
@@ -53,7 +53,7 @@ namespace fast_planner
     cam_vertices2_.push_back(left_up);
   }
 
-  void PerceptionUtils::setPose(const Vector3d &pos, const double &yaw)
+  void PerceptionUtils::setPose(const Vector3d& pos, const double& yaw)
   {
     pos_ = pos;
     yaw_ = yaw;
@@ -70,11 +70,11 @@ namespace fast_planner
     Eigen::Matrix3d R_wc = T_wc.block<3, 3>(0, 0);
     // Vector3d t_wc = T_wc.block<3, 1>(0, 3);
     normals_ = {n_top_, n_bottom_, n_left_, n_right_};
-    for (auto &n : normals_)
+    for (auto& n : normals_)
       n = R_wc * n;
   }
 
-  void PerceptionUtils::getFOV(vector<Vector3d> &list1, vector<Vector3d> &list2)
+  void PerceptionUtils::getFOV(vector<Vector3d>& list1, vector<Vector3d>& list2)
   {
     list1.clear();
     list2.clear();
@@ -82,8 +82,7 @@ namespace fast_planner
     // Get info for visualizing FOV at (pos, yaw)
     Eigen::Matrix3d Rwb;
     Rwb << cos(yaw_), -sin(yaw_), 0, sin(yaw_), cos(yaw_), 0, 0, 0, 1;
-    for (int i = 0; i < cam_vertices1_.size(); ++i)
-    {
+    for (int i = 0; i < cam_vertices1_.size(); ++i) {
       auto p1 = Rwb * cam_vertices1_[i] + pos_;
       auto p2 = Rwb * cam_vertices2_[i] + pos_;
       list1.push_back(p1);
@@ -91,22 +90,21 @@ namespace fast_planner
     }
   }
 
-  bool PerceptionUtils::insideFOV(const Vector3d &point)
+  bool PerceptionUtils::insideFOV(const Vector3d& point)
   {
     Eigen::Vector3d dir = point - pos_;
     if (dir.norm() > max_dist_)
       return false;
 
     dir.normalize();
-    for (auto n : normals_)
-    {
+    for (auto n : normals_) {
       if (dir.dot(n) < 0.0)
         return false;
     }
     return true;
   }
 
-  void PerceptionUtils::getFOVBoundingBox(Vector3d &bmin, Vector3d &bmax)
+  void PerceptionUtils::getFOVBoundingBox(Vector3d& bmin, Vector3d& bmax)
   {
     double left = yaw_ + left_angle_;
     double right = yaw_ - right_angle_;
@@ -123,8 +121,7 @@ namespace fast_planner
       points.push_back(pos_ + max_dist_ * Vector3d(-1, 0, 0));
 
     bmax = bmin = pos_;
-    for (auto p : points)
-    {
+    for (auto p : points) {
       bmax = bmax.array().max(p.array());
       bmin = bmin.array().min(p.array());
     }

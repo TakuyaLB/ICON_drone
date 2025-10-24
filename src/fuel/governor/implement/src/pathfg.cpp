@@ -36,8 +36,7 @@ std::pair<double, Eigen::VectorXd> PathFG::computePathFGRef(const std::vector<Ei
   int iter = 0;
 
   // bisection method
-  while (dsm_feasibility != 0 && iter < max_iter_PathFG_)
-  {
+  while (dsm_feasibility != 0 && iter < max_iter_PathFG_) {
     if (dsm_feasibility == -1)
       upper_s = s;
     else

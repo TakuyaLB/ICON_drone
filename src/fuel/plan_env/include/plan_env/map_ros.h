@@ -16,9 +16,9 @@
 #include <sensor_msgs/msg/point_cloud2.hpp>
 #include <visualization_msgs/msg/marker.hpp>
 
+#include <chrono>
 #include <memory>
 #include <random>
-#include <chrono>
 
 using std::default_random_engine;
 using std::normal_distribution;
@@ -33,14 +33,14 @@ namespace fast_planner
   public:
     MapROS();
     ~MapROS();
-    void setMap(SDFMap *map);
+    void setMap(SDFMap* map);
     void init();
 
   private:
-    void depthPoseCallback(const sensor_msgs::msg::Image::ConstSharedPtr &img,
-                           const nav_msgs::msg::Odometry::ConstSharedPtr &pose);
-    void cloudPoseCallback(const sensor_msgs::msg::PointCloud2::ConstSharedPtr &msg,
-                           const nav_msgs::msg::Odometry::ConstSharedPtr &pose);
+    void depthPoseCallback(const sensor_msgs::msg::Image::ConstSharedPtr& img,
+                           const nav_msgs::msg::Odometry::ConstSharedPtr& pose);
+    void cloudPoseCallback(const sensor_msgs::msg::PointCloud2::ConstSharedPtr& msg,
+                           const nav_msgs::msg::Odometry::ConstSharedPtr& pose);
     void updateESDFCallback();
     void visCallback();
 
@@ -53,14 +53,14 @@ namespace fast_planner
 
     void proessDepthImage();
 
-    SDFMap *map_;
+    SDFMap* map_;
     // may use ExactTime?
     typedef message_filters::sync_policies::ApproximateTime<sensor_msgs::msg::Image, nav_msgs::msg::Odometry>
-        SyncPolicyImagePose;
+      SyncPolicyImagePose;
     typedef shared_ptr<message_filters::Synchronizer<SyncPolicyImagePose>> SynchronizerImagePose;
     typedef message_filters::sync_policies::ApproximateTime<sensor_msgs::msg::PointCloud2,
                                                             nav_msgs::msg::Odometry>
-        SyncPolicyCloudPose;
+      SyncPolicyCloudPose;
     typedef shared_ptr<message_filters::Synchronizer<SyncPolicyCloudPose>> SynchronizerCloudPose;
 
     rclcpp::Node::SharedPtr node_;
@@ -107,6 +107,6 @@ namespace fast_planner
 
     friend SDFMap;
   };
-}
+} // namespace fast_planner
 
 #endif

@@ -153,8 +153,7 @@ namespace fast_planner
   void BsplineOptimizer::optimize(Eigen::MatrixXd& points, double& dt, const int& cost_function,
                                   const int& max_num_id, const int& max_time_id)
   {
-    if (start_state_.empty())
-    {
+    if (start_state_.empty()) {
       RCLCPP_ERROR(nh_->get_logger(), "Initial state undefined!");
       return;
     }
@@ -173,15 +172,13 @@ namespace fast_planner
     point_num_ = control_points_.rows();
     optimize_time_ = cost_function_ & MINTIME;
     variable_num_ = optimize_time_ ? dim_ * point_num_ + 1 : dim_ * point_num_;
-    if (variable_num_ <= 0)
-    {
+    if (variable_num_ <= 0) {
       RCLCPP_ERROR(nh_->get_logger(), "Empty varibale to optimization solver.");
       return;
     }
 
     pt_dist_ = 0.0;
-    for (int i = 0; i < control_points_.rows() - 1; ++i)
-    {
+    for (int i = 0; i < control_points_.rows() - 1; ++i) {
       pt_dist_ += (control_points_.row(i + 1) - control_points_.row(i)).norm();
     }
     pt_dist_ /= double(point_num_);
@@ -222,8 +219,7 @@ namespace fast_planner
     // Set axis aligned bounding box for optimization
     Eigen::Vector3d bmin, bmax;
     edt_environment_->sdf_map_->getBox(bmin, bmax);
-    for (int k = 0; k < 3; ++k)
-    {
+    for (int k = 0; k < 3; ++k) {
       bmin[k] += 0.1;
       bmax[k] -= 0.1;
     }
@@ -244,8 +240,7 @@ namespace fast_planner
     vector<double> q(variable_num_);
     // Variables for control points
     for (int i = 0; i < point_num_; ++i)
-      for (int j = 0; j < dim_; ++j)
-      {
+      for (int j = 0; j < dim_; ++j) {
         double cij = control_points_(i, j);
         if (dim_ != 1)
           cij = max(min(cij, bmax[j % 3]), bmin[j % 3]);
@@ -255,19 +250,16 @@ namespace fast_planner
     if (optimize_time_)
       q[variable_num_ - 1] = knot_span_;
 
-    if (dim_ != 1)
-    {
+    if (dim_ != 1) {
       vector<double> lb(variable_num_), ub(variable_num_);
       const double bound = 10.0;
-      for (int i = 0; i < 3 * point_num_; ++i)
-      {
+      for (int i = 0; i < 3 * point_num_; ++i) {
         lb[i] = q[i] - bound;
         ub[i] = q[i] + bound;
         lb[i] = max(lb[i], bmin[i % 3]);
         ub[i] = min(ub[i], bmax[i % 3]);
       }
-      if (optimize_time_)
-      {
+      if (optimize_time_) {
         lb[variable_num_ - 1] = 0.0;
         ub[variable_num_ - 1] = 5.0;
       }
@@ -276,13 +268,10 @@ namespace fast_planner
     }
 
     auto t1 = nh_->now();
-    try
-    {
+    try {
       double final_cost;
       nlopt::result result = opt.optimize(q, final_cost);
-    }
-    catch (std::exception& e)
-    {
+    } catch (std::exception& e) {
       cout << e.what() << endl;
     }
     for (int i = 0; i < point_num_; ++i)
@@ -291,8 +280,7 @@ namespace fast_planner
     if (optimize_time_)
       knot_span_ = best_variable_[variable_num_ - 1];
 
-    if (cost_function_ & MINTIME)
-    {
+    if (cost_function_ & MINTIME) {
       std::cout << "Iter num: " << iter_num_ << ", time: " << (nh_->now() - t1).seconds()
                 << ", point num: " << point_num_ << ", comb time: " << comb_time << std::endl;
     }
@@ -321,8 +309,7 @@ namespace fast_planner
     std::fill(gradient_q.begin(), gradient_q.end(), zero);
     Eigen::Vector3d jerk, temp_j;
 
-    for (int i = 0; i < q.size() - 3; i++)
-    {
+    for (int i = 0; i < q.size() - 3; i++) {
       // Test jerk cost
       Eigen::Vector3d ji = (q[i + 3] - 3 * q[i + 2] + 3 * q[i + 1] - q[i]) / pt_dist_;
       cost += ji.squaredNorm();
@@ -352,24 +339,19 @@ namespace fast_planner
 
     double dist;
     Eigen::Vector3d dist_grad, g_zero(0, 0, 0);
-    for (int i = 0; i < q.size(); i++)
-    {
-      if (!dynamic_)
-      {
+    for (int i = 0; i < q.size(); i++) {
+      if (!dynamic_) {
         edt_environment_->evaluateEDTWithGrad(q[i], -1.0, dist, dist_grad);
         // !!! for debug map
         // RCLCPP_INFO(nh_->get_logger(), "pt %d, dist: %f, dist_grad: (%.2f, %.2f, %.2f)", i, dist, dist_grad.x(), dist_grad.y(), dist_grad.z());
         if (dist_grad.norm() > 1e-4)
           dist_grad.normalize();
-      }
-      else
-      {
+      } else {
         double time = double(i + 2 - order_) * knot_span_ + start_time_;
         edt_environment_->evaluateEDTWithGrad(q[i], time, dist, dist_grad);
       }
 
-      if (dist < dist0_)
-      {
+      if (dist < dist0_) {
         cost += pow(dist - dist0_, 2);
         gradient_q[i] += 2.0 * (dist - dist0_) * dist_grad;
       }
@@ -389,16 +371,13 @@ namespace fast_planner
     const double dt_inv = 1 / dt;
     const double dt_inv2 = dt_inv * dt_inv;
 
-    for (int i = 0; i < q.size() - 1; ++i)
-    {
+    for (int i = 0; i < q.size() - 1; ++i) {
       // Control point of velocity
       Eigen::Vector3d vi = (q[i + 1] - q[i]) * dt_inv;
-      for (int k = 0; k < 3; ++k)
-      {
+      for (int k = 0; k < 3; ++k) {
         // Calculate cost for each axis
         double vd = fabs(vi[k]) - max_vel_;
-        if (vd > 0.0)
-        {
+        if (vd > 0.0) {
           cost += pow(vd, 2);
           double sign = vi[k] > 0 ? 1.0 : -1.0;
           double tmp = 2 * vd * sign * dt_inv;
@@ -411,14 +390,11 @@ namespace fast_planner
     }
 
     // Acc feasibility cost
-    for (int i = 0; i < q.size() - 2; ++i)
-    {
+    for (int i = 0; i < q.size() - 2; ++i) {
       Eigen::Vector3d ai = (q[i + 2] - 2 * q[i + 1] + q[i]) * dt_inv2;
-      for (int k = 0; k < 3; ++k)
-      {
+      for (int k = 0; k < 3; ++k) {
         double ad = fabs(ai[k]) - max_acc_;
-        if (ad > 0.0)
-        {
+        if (ad > 0.0) {
           cost += pow(ad, 2);
           double sign = ai[k] > 0 ? 1.0 : -1.0;
           double tmp = 2 * ad * sign * dt_inv2;
@@ -495,8 +471,7 @@ namespace fast_planner
     gradient_q[q.size() - 2] += 2 * dq * (4 / 6.0);
     gradient_q[q.size() - 3] += 2 * dq * (1 / 6.0);
 
-    if (end_state_.size() >= 2)
-    {
+    if (end_state_.size() >= 2) {
       // End velocity
       dq = 1 / (2 * dt) * (q_1 - q_3) - end_state_[1];
       cost += dq.squaredNorm();
@@ -505,8 +480,7 @@ namespace fast_planner
       if (optimize_time_)
         gt += dq.dot(q_1 - q_3) / (-dt * dt);
     }
-    if (end_state_.size() == 3)
-    {
+    if (end_state_.size() == 3) {
       // End acceleration
       dq = 1 / (dt * dt) * (q_1 - 2 * q_2 + q_3) - end_state_[2];
       cost += dq.squaredNorm();
@@ -528,8 +502,7 @@ namespace fast_planner
     Eigen::Vector3d q1, q2, q3, dq;
 
     // for (auto wp : waypoints_) {
-    for (int i = 0; i < waypoints_.size(); ++i)
-    {
+    for (int i = 0; i < waypoints_.size(); ++i) {
       Eigen::Vector3d waypt = waypoints_[i];
       int idx = waypt_idx_[i];
 
@@ -558,8 +531,7 @@ namespace fast_planner
 
     int end_idx = q.size() - order_;
 
-    for (int i = order_; i < end_idx; i++)
-    {
+    for (int i = order_; i < end_idx; i++) {
       Eigen::Vector3d gpt = guide_pts_[i - order_];
       cost += (q[i] - gpt).squaredNorm();
       gradient_q[i] += 2 * (q[i] - gpt);
@@ -588,8 +560,7 @@ namespace fast_planner
     Eigen::Vector3d dl = ((q[i] - p).dot(v)) * v;
     double norm_dl = dl.norm();
     double safe_dist = view_cons_.dir_.norm();
-    if (norm_dl < safe_dist)
-    {
+    if (norm_dl < safe_dist) {
       cost += wnl_ * pow(norm_dl - safe_dist, 2);
       gradient_q[i] += wnl_ * 2 * (norm_dl - safe_dist) * vvT * dl / norm_dl;
     }
@@ -603,8 +574,7 @@ namespace fast_planner
     gt = double(point_num_ - order_);
 
     // Time lower bound
-    if (time_lb_ > 0 && duration < time_lb_)
-    {
+    if (time_lb_ > 0 && duration < time_lb_) {
       static const double w_lb = 10;
       cost += w_lb * pow(duration - time_lb_, 2);
       gt += w_lb * 2 * (duration - time_lb_) * (point_num_ - order_);
@@ -653,8 +623,7 @@ namespace fast_planner
 
     auto t1 = nh_->now();
 
-    for (int i = 0; i < point_num_; ++i)
-    {
+    for (int i = 0; i < point_num_; ++i) {
       for (int j = 0; j < dim_; ++j)
         g_q_[i][j] = x[dim_ * i + j];
       for (int j = dim_; j < 3; ++j)
@@ -666,8 +635,7 @@ namespace fast_planner
     grad.resize(variable_num_);
     fill(grad.begin(), grad.end(), 0.0);
 
-    if (cost_function_ & SMOOTHNESS)
-    {
+    if (cost_function_ & SMOOTHNESS) {
       double f_smoothness = 0.0, gt_smoothness = 0.0;
       calcSmoothnessCost(g_q_, dt, f_smoothness, g_smoothness_, gt_smoothness);
       f_combine += ld_smooth_ * f_smoothness;
@@ -677,8 +645,7 @@ namespace fast_planner
       if (optimize_time_)
         grad[variable_num_ - 1] += ld_smooth_ * gt_smoothness;
     }
-    if (cost_function_ & DISTANCE)
-    {
+    if (cost_function_ & DISTANCE) {
       double f_distance = 0.0;
       calcDistanceCost(g_q_, f_distance, g_distance_);
       f_combine += ld_dist_ * f_distance;
@@ -686,8 +653,7 @@ namespace fast_planner
         for (int j = 0; j < dim_; j++)
           grad[dim_ * i + j] += ld_dist_ * g_distance_[i](j);
     }
-    if (cost_function_ & FEASIBILITY)
-    {
+    if (cost_function_ & FEASIBILITY) {
       double f_feasibility = 0.0, gt_feasibility = 0.0;
       calcFeasibilityCost(g_q_, dt, f_feasibility, g_feasibility_, gt_feasibility);
       f_combine += ld_feasi_ * f_feasibility;
@@ -697,8 +663,7 @@ namespace fast_planner
       if (optimize_time_)
         grad[variable_num_ - 1] += ld_feasi_ * gt_feasibility;
     }
-    if (cost_function_ & START)
-    {
+    if (cost_function_ & START) {
       double f_start = 0.0, gt_start = 0.0;
       calcStartCost(g_q_, dt, f_start, g_start_, gt_start);
       f_combine += ld_start_ * f_start;
@@ -708,8 +673,7 @@ namespace fast_planner
       if (optimize_time_)
         grad[variable_num_ - 1] += ld_start_ * gt_start;
     }
-    if (cost_function_ & END)
-    {
+    if (cost_function_ & END) {
       double f_end = 0.0, gt_end = 0.0;
       calcEndCost(g_q_, dt, f_end, g_end_, gt_end);
       f_combine += ld_end_ * f_end;
@@ -719,8 +683,7 @@ namespace fast_planner
       if (optimize_time_)
         grad[variable_num_ - 1] += ld_end_ * gt_end;
     }
-    if (cost_function_ & GUIDE)
-    {
+    if (cost_function_ & GUIDE) {
       double f_guide = 0.0;
       calcGuideCost(g_q_, f_guide, g_guide_);
       f_combine += ld_guide_ * f_guide;
@@ -728,8 +691,7 @@ namespace fast_planner
         for (int j = 0; j < dim_; j++)
           grad[dim_ * i + j] += ld_guide_ * g_guide_[i](j);
     }
-    if (cost_function_ & WAYPOINTS)
-    {
+    if (cost_function_ & WAYPOINTS) {
       double f_waypoints = 0.0;
       calcWaypointsCost(g_q_, f_waypoints, g_waypoints_);
       f_combine += ld_waypt_ * f_waypoints;
@@ -737,8 +699,7 @@ namespace fast_planner
         for (int j = 0; j < dim_; j++)
           grad[dim_ * i + j] += ld_waypt_ * g_waypoints_[i](j);
     }
-    if (cost_function_ & VIEWCONS)
-    {
+    if (cost_function_ & VIEWCONS) {
       double f_view = 0.0;
       calcViewCost(g_q_, f_view, g_view_);
       f_combine += ld_view_ * f_view;
@@ -746,8 +707,7 @@ namespace fast_planner
         for (int j = 0; j < dim_; j++)
           grad[dim_ * i + j] += ld_view_ * g_view_[i](j);
     }
-    if (cost_function_ & MINTIME)
-    {
+    if (cost_function_ & MINTIME) {
       double f_time = 0.0, gt_time = 0.0;
       calcTimeCost(dt, f_time, gt_time);
       f_combine += ld_time_ * f_time;
@@ -810,8 +770,7 @@ namespace fast_planner
     opt->iter_num_++;
 
     /* save the min cost result */
-    if (cost < opt->min_cost_)
-    {
+    if (cost < opt->min_cost_) {
       opt->min_cost_ = cost;
       opt->best_variable_ = x;
       // std::cout << cost << ", ";
@@ -839,8 +798,7 @@ namespace fast_planner
   vector<Eigen::Vector3d> BsplineOptimizer::matrixToVectors(const Eigen::MatrixXd& ctrl_pts)
   {
     vector<Eigen::Vector3d> ctrl_q;
-    for (int i = 0; i < ctrl_pts.rows(); ++i)
-    {
+    for (int i = 0; i < ctrl_pts.rows(); ++i) {
       ctrl_q.push_back(ctrl_pts.row(i));
     }
     return ctrl_q;
@@ -853,16 +811,11 @@ namespace fast_planner
 
   bool BsplineOptimizer::isQuadratic()
   {
-    if (cost_function_ == GUIDE_PHASE)
-    {
+    if (cost_function_ == GUIDE_PHASE) {
       return true;
-    }
-    else if (cost_function_ == SMOOTHNESS)
-    {
+    } else if (cost_function_ == SMOOTHNESS) {
       return true;
-    }
-    else if (cost_function_ == (SMOOTHNESS | WAYPOINTS))
-    {
+    } else if (cost_function_ == (SMOOTHNESS | WAYPOINTS)) {
       return true;
     }
     return false;

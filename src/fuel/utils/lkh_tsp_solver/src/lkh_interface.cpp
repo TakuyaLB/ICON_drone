@@ -1,6 +1,6 @@
 #include <lkh_tsp_solver/lkh_interface.h>
 
-int solveTSPLKH(const char *input_file)
+int solveTSPLKH(const char* input_file)
 {
   GainType Cost, OldOptimum;
   double Time, LastTime = GetTime();
@@ -8,14 +8,13 @@ int solveTSPLKH(const char *input_file)
   /* Read the specification of the problem */
   // ParameterFileName =
   // "/home/boboyu/workspaces/plan_ws/src/fast_planner/utils/lkh_tsp_solver/resource/test.par";
-  ParameterFileName = const_cast<char *>(input_file);
+  ParameterFileName = const_cast<char*>(input_file);
   ReadParameters();
   MaxMatrixDimension = 20000;
   MergeWithTour = Recombination == IPT ? MergeWithTourIPT : MergeWithTourGPX2;
   ReadProblem();
 
-  if (SubproblemSize > 0)
-  {
+  if (SubproblemSize > 0) {
     if (DelaunayPartitioning)
       SolveDelaunaySubproblems();
     else if (KarpPartitioning)
@@ -38,8 +37,7 @@ int solveTSPLKH(const char *input_file)
 
   if (Norm != 0)
     BestCost = PLUS_INFINITY;
-  else
-  {
+  else {
     /* The ascent has solved the problem! */
     Optimum = BestCost = (GainType)LowerBound;
     UpdateStatistics(Optimum, GetTime() - LastTime);
@@ -51,47 +49,37 @@ int solveTSPLKH(const char *input_file)
   }
 
   /* Find a specified number (Runs) of local optima */
-  for (Run = 1; Run <= Runs; Run++)
-  {
+  for (Run = 1; Run <= Runs; Run++) {
     LastTime = GetTime();
     Cost = FindTour(); /* using the Lin-Kernighan heuristic */
-    if (MaxPopulationSize > 1)
-    {
+    if (MaxPopulationSize > 1) {
       /* Genetic algorithm */
       int i;
-      for (i = 0; i < PopulationSize; i++)
-      {
+      for (i = 0; i < PopulationSize; i++) {
         GainType OldCost = Cost;
         Cost = MergeTourWithIndividual(i);
-        if (TraceLevel >= 1 && Cost < OldCost)
-        {
+        if (TraceLevel >= 1 && Cost < OldCost) {
           printff("  Merged with %d: Cost = " GainFormat, i + 1, Cost);
           if (Optimum != MINUS_INFINITY && Optimum != 0)
             printff(", Gap = %0.4f%%", 100.0 * (Cost - Optimum) / Optimum);
           printff("\n");
         }
       }
-      if (!HasFitness(Cost))
-      {
-        if (PopulationSize < MaxPopulationSize)
-        {
+      if (!HasFitness(Cost)) {
+        if (PopulationSize < MaxPopulationSize) {
           AddToPopulation(Cost);
           if (TraceLevel >= 1)
             PrintPopulation();
-        }
-        else if (Cost < Fitness[PopulationSize - 1])
-        {
+        } else if (Cost < Fitness[PopulationSize - 1]) {
           i = ReplacementIndividual(Cost);
           ReplaceIndividualWithTour(i, Cost);
           if (TraceLevel >= 1)
             PrintPopulation();
         }
       }
-    }
-    else if (Run > 1)
+    } else if (Run > 1)
       Cost = MergeTourWithBestTour();
-    if (Cost < BestCost)
-    {
+    if (Cost < BestCost) {
       BestCost = Cost;
       RecordBetterTour();
       RecordBestTour();
@@ -99,11 +87,9 @@ int solveTSPLKH(const char *input_file)
       WriteTour(TourFileName, BestTour, BestCost);
     }
     OldOptimum = Optimum;
-    if (Cost < Optimum)
-    {
-      if (FirstNode->InputSuc)
-      {
-        Node *N = FirstNode;
+    if (Cost < Optimum) {
+      if (FirstNode->InputSuc) {
+        Node* N = FirstNode;
         while ((N = N->InputSuc = N->Suc) != FirstNode)
           ;
       }
@@ -112,23 +98,20 @@ int solveTSPLKH(const char *input_file)
     }
     Time = fabs(GetTime() - LastTime);
     UpdateStatistics(Cost, Time);
-    if (TraceLevel >= 1 && Cost != PLUS_INFINITY)
-    {
+    if (TraceLevel >= 1 && Cost != PLUS_INFINITY) {
       // printff("Run %d: Cost = " GainFormat, Run, Cost);
       // if (Optimum != MINUS_INFINITY && Optimum != 0)
       //   printff(", Gap = %0.4f%%", 100.0 * (Cost - Optimum) / Optimum);
       // printff(", Time = %0.2f sec. %s\n\n", Time,
       //         Cost < Optimum ? "<" : Cost == Optimum ? "=" : "");
     }
-    if (StopAtOptimum && Cost == OldOptimum && MaxPopulationSize >= 1)
-    {
+    if (StopAtOptimum && Cost == OldOptimum && MaxPopulationSize >= 1) {
       Runs = Run;
       break;
     }
     if (PopulationSize >= 2 && (PopulationSize == MaxPopulationSize || Run >= 2 * MaxPopulationSize) &&
-        Run < Runs)
-    {
-      Node *N;
+        Run < Runs) {
+      Node* N;
       int Parent1, Parent2;
       Parent1 = LinearSelection(PopulationSize, 1.25);
       do
@@ -136,10 +119,8 @@ int solveTSPLKH(const char *input_file)
       while (Parent2 == Parent1);
       ApplyCrossover(Parent1, Parent2);
       N = FirstNode;
-      do
-      {
-        if (ProblemType != HCP && ProblemType != HPP)
-        {
+      do {
+        if (ProblemType != HCP && ProblemType != HPP) {
           int d = C(N, N->Suc);
           AddCandidate(N, N->Suc, d, INT_MAX);
           AddCandidate(N->Suc, N, d, INT_MAX);

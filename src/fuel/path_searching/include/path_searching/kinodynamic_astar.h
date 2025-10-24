@@ -2,13 +2,13 @@
 #define _KINODYNAMIC_ASTAR_H
 
 #include <Eigen/Eigen>
+#include <cmath>
 #include <iostream>
 #include <map>
 #include <memory>
+#include <queue>
 #include <string>
 #include <unordered_map>
-#include <queue>
-#include <cmath>
 
 #include "plan_env/edt_environment.h"
 #include <boost/functional/hash.hpp>
@@ -38,7 +38,7 @@ namespace fast_planner
     double duration;
     double time; // dyn
     int time_idx;
-    PathNode *parent;
+    PathNode* parent;
     char node_state;
 
     /* -------------------- */
@@ -47,10 +47,10 @@ namespace fast_planner
       parent = nullptr;
       node_state = NOT_EXPAND;
     }
-    ~PathNode() {};
+    ~PathNode(){};
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   };
-  typedef PathNode *PathNodePtr;
+  typedef PathNode* PathNodePtr;
 
   class NodeComparator
   {
@@ -141,18 +141,17 @@ namespace fast_planner
     std::vector<double> cubic(double a, double b, double c, double d);
     std::vector<double> quartic(double a, double b, double c, double d, double e);
     bool computeShotTraj(Eigen::VectorXd state1, Eigen::VectorXd state2, double time_to_goal);
-    double estimateHeuristic(Eigen::VectorXd x1, Eigen::VectorXd x2, double &optimal_time);
+    double estimateHeuristic(Eigen::VectorXd x1, Eigen::VectorXd x2, double& optimal_time);
 
     /* state propagation */
-    void stateTransit(Eigen::Matrix<double, 6, 1> &state0, Eigen::Matrix<double, 6, 1> &state1,
+    void stateTransit(Eigen::Matrix<double, 6, 1>& state0, Eigen::Matrix<double, 6, 1>& state1,
                       Eigen::Vector3d um, double tau);
 
   public:
-    KinodynamicAstar() {};
+    KinodynamicAstar(){};
     ~KinodynamicAstar();
 
-    enum
-    {
+    enum {
       REACH_HORIZON = 1,
       REACH_END = 2,
       NO_PATH = 3,
@@ -160,19 +159,19 @@ namespace fast_planner
     };
 
     /* main API */
-    void setParam(const std::shared_ptr<rclcpp::Node> &node);
+    void setParam(const std::shared_ptr<rclcpp::Node>& node);
     void init();
     void reset();
     int search(Eigen::Vector3d start_pt, Eigen::Vector3d start_vel, Eigen::Vector3d start_acc,
                Eigen::Vector3d end_pt, Eigen::Vector3d end_vel, bool init, bool dynamic = false,
                double time_start = -1.0);
 
-    void setEnvironment(const EDTEnvironment::Ptr &env);
+    void setEnvironment(const EDTEnvironment::Ptr& env);
 
     std::vector<Eigen::Vector3d> getKinoTraj(double delta_t);
 
-    void getSamples(double &ts, std::vector<Eigen::Vector3d> &point_set,
-                    std::vector<Eigen::Vector3d> &start_end_derivatives);
+    void getSamples(double& ts, std::vector<Eigen::Vector3d>& point_set,
+                    std::vector<Eigen::Vector3d>& start_end_derivatives);
 
     std::vector<PathNodePtr> getVisitedNodes();
 

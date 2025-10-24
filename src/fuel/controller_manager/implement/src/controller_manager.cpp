@@ -65,15 +65,13 @@ namespace ctrl_manager
     rclcpp::Rate rate(ctrl_freq_);
     map_flag_ = service_manager_ptr_->syncUpdateMapData(voxel_map_ptr_);
 
-    while (running_flag_ && rclcpp::ok())
-    {
+    while (running_flag_ && rclcpp::ok()) {
       auto loop_start = std::chrono::steady_clock::now();
       current_state_ = topic_manager_ptr_->getOdom();
       if (topic_manager_ptr_->getNewTargetFlag())
         current_status_ = ctrl_manager::NEW_TARGET;
 
-      switch (current_status_.load())
-      {
+      switch (current_status_.load()) {
       case ctrl_manager::IDLE:
         handleIdleState();
         break;
@@ -94,8 +92,7 @@ namespace ctrl_manager
       }
 
       // Check if map is valid
-      if (!map_flag_)
-      {
+      if (!map_flag_) {
         RCLCPP_WARN_NODE("[FSM] No valid map, hover at current position");
         hover();
         rate.sleep();
@@ -106,14 +103,11 @@ namespace ctrl_manager
 
       // compute local path (choose getAstarPath or getPotentialFieldPath)
       local_planner_flag_ = path_planner_ptr_->getAstarPath(current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_);
-      if (local_planner_flag_)
-      {
+      if (local_planner_flag_) {
         prior_local_path_ = local_path_;
         prior_s_ = 0.0;
-      }
-      else
-      {
-        RCLCPP_WARN_NODE("Local path planning failed, use prior local path and replan next iteration");
+      } else {
+        RCLCPP_WARN_NODE("Local path planning failed at %.1f, %.1f, %.1f, %.1f, use prior local path and replan next iteration", current_state_(0), current_state_(1), current_state_(2), current_state_(8));
         local_path_ = prior_local_path_;
       }
       path9d_ = pathTo9D(local_path_, current_state_(8), next_pos_and_yaw_(3)); // add yaw to path by interpolation
@@ -126,9 +120,8 @@ namespace ctrl_manager
       // MPC to get control command
       std::tie(ctrl_cmd_, predicted_poses_, MPC_flag_) = controller_ptr_->getMPCCommand(current_state_, ref_state_);
       controller_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_timer).count() * 1000.0 - path_planning_timer_ - governor_timer_;
-      if (!MPC_flag_)
-      {
-        RCLCPP_WARN_NODE("[FSM] MPC failed, switching to hover");
+      if (!MPC_flag_) {
+        RCLCPP_WARN_NODE("[FSM] MPC failed at %.1f, %.1f, %.1f, %.1f, switching to hover", current_state_(0), current_state_(1), current_state_(2), current_state_(8));
         hover();
       }
 
@@ -145,12 +138,10 @@ namespace ctrl_manager
   {
     RCLCPP_INFO_NODE("[Map update thread] Started at %.1fHz", map_update_freq_);
     rclcpp::Rate rate(map_update_freq_);
-    while (running_flag_ && rclcpp::ok())
-    {
+    while (running_flag_ && rclcpp::ok()) {
       auto loop_start = std::chrono::steady_clock::now();
       map_flag_ = service_manager_ptr_->syncUpdateMapData(voxel_map_ptr_);
-      if (service_manager_ptr_->hasNewMap(last_used_map_version_))
-      {
+      if (service_manager_ptr_->hasNewMap(last_used_map_version_)) {
         last_used_map_version_ = service_manager_ptr_->currentVersion();
       }
       checkLoopTiming(loop_start, map_update_freq_);
@@ -164,8 +155,7 @@ namespace ctrl_manager
     next_pos_and_yaw_ = topic_manager_ptr_->getNewTarget();
     checkInsideMap(next_pos_and_yaw_.head<3>());
     bool global_planner_flag = true; // TODO add global planner later
-    if (global_planner_flag)
-    {
+    if (global_planner_flag) {
       topic_manager_ptr_->setNewTargetFlag(false);
       return true;
     }
@@ -208,8 +198,7 @@ namespace ctrl_manager
   {
     Eigen::Vector3i idx;
     voxel_map_ptr_->posToIndex(pos, idx);
-    if (!voxel_map_ptr_->isInMap(idx))
-    {
+    if (!voxel_map_ptr_->isInMap(idx)) {
       RCLCPP_WARN_NODE("[FSM] The position is outside map, pos: (%.2f, %.2f, %.2f), idx: [%d, %d, %d]", pos(0), pos(1), pos(2), idx(0), idx(1), idx(2));
       return false;
     }
@@ -218,8 +207,7 @@ namespace ctrl_manager
 
   void ControllerManager::checkLoopTiming(const std::chrono::time_point<std::chrono::steady_clock>& loop_start, double control_freq)
   {
-    if (path_planning_timer_ > timeout_threshold_ || governor_timer_ > timeout_threshold_ || controller_timer_ > timeout_threshold_)
-    {
+    if (path_planning_timer_ > timeout_threshold_ || governor_timer_ > timeout_threshold_ || controller_timer_ > timeout_threshold_) {
       RCLCPP_WARN_NODE("[FSM] Loop component OVERRUN: path planning %.3fms, governor %.3fms, controller %.3fms",
                        path_planning_timer_,
                        governor_timer_,
@@ -230,12 +218,9 @@ namespace ctrl_manager
     const double loop_time_s = std::chrono::duration<double>(loop_end - loop_start).count();
     const double utilization = loop_time_s / period_s;
 
-    if (utilization >= 1.0)
-    {
+    if (utilization >= 1.0) {
       RCLCPP_WARN_NODE("[FSM] Loop OVERRUN, took %.3fms (period %.3fms)", loop_time_s * 1000.0, period_s * 1000.0);
-    }
-    else
-    {
+    } else {
       // RCLCPP_WARN_NODE("[FSM] Loop OK, took %.3fms (period %.3fms, %.1f%%)", loop_time_s * 1000.0, period_s * 1000.0, utilization * 100.0);
     }
   }
@@ -268,8 +253,7 @@ namespace ctrl_manager
     while (delta_yaw > M_PI)
       delta_yaw -= 2 * M_PI;
 
-    for (size_t i = 0; i < N; ++i)
-    {
+    for (size_t i = 0; i < N; ++i) {
       double t = (N == 1) ? 0.0 : static_cast<double>(i) / (N - 1);
       double yaw_i = yaw_start + t * delta_yaw;
 

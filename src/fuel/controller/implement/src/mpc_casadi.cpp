@@ -76,8 +76,7 @@ MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
   // solver_args_["x0"] = POSS(current_state_casadi, ref_state_casadi); // !!! NOT POSS
   std::vector<casadi::DM> init_guess_vec;
   init_guess_vec.reserve(2 * N_ + 1);
-  for (int i = 0; i < N_; i++)
-  {
+  for (int i = 0; i < N_; i++) {
     init_guess_vec.push_back(current_state_casadi);
     init_guess_vec.push_back(casadi::DM::zeros(ctrl_input_dim_));
   }
@@ -131,8 +130,7 @@ void MPCCasadi::initSys(const utilities::AllParams& params)
 {
   A_.reserve(params.sys_params.A_matrices.size());
   B_.reserve(params.sys_params.B_matrices.size());
-  for (size_t i = 0; i < params.sys_params.A_matrices.size(); i++)
-  {
+  for (size_t i = 0; i < params.sys_params.A_matrices.size(); i++) {
     A_.push_back(eigenToCasadi(params.sys_params.A_matrices[i]));
     B_.push_back(eigenToCasadi(params.sys_params.B_matrices[i]));
   }
@@ -148,11 +146,9 @@ void MPCCasadi::initConstr(const casadi::SX& current_state, const casadi::SX& re
   // specify the grid layout (computed from the provided voxel map)
   // format: {{x_1,..., x_L}, {y_1,..., y_M}, {z_1,..., z_N}} (nested vector)
   Eigen::Vector3i SDF_dims = voxel_map_ptr_->map_params_.map_voxel_num_;
-  for (int dim = 0; dim < 3; dim++)
-  {
+  for (int dim = 0; dim < 3; dim++) {
     SDF_layout_[dim].reserve(SDF_dims(dim));
-    for (int i = 0; i < SDF_dims(dim); i++)
-    {
+    for (int i = 0; i < SDF_dims(dim); i++) {
       double pos = voxel_map_ptr_->map_params_.map_min_boundary_(dim) +
                    i * voxel_map_ptr_->map_params_.resolution_;
       SDF_layout_[dim].push_back(pos);
@@ -171,8 +167,7 @@ void MPCCasadi::initConstr(const casadi::SX& current_state, const casadi::SX& re
   constraint_vec.push_back(initial_state - current_state);
 
   // placeholder for state-space model constraints
-  for (int i = 0; i < N_; i++)
-  {
+  for (int i = 0; i < N_; i++) {
     casadi::SX next_predicted_state =
       casadi::SX::mtimes(A_[0], predicted_states_(casadi::Slice(), i)) +
       casadi::SX::mtimes(B_[0], predicted_ctrl_inputs_(casadi::Slice(), i));
@@ -223,8 +218,7 @@ casadi::SX MPCCasadi::getDecisionVar()
 {
   std::vector<casadi::SX> decision_var_vec;
   decision_var_vec.reserve(2 * N_ + 1); // N + 1 states, N control inputs
-  for (int i = 0; i < N_; i++)
-  {
+  for (int i = 0; i < N_; i++) {
     // non-terminal predicted states and predicted control inputs
     decision_var_vec.push_back(predicted_states_(casadi::Slice(), i));
     decision_var_vec.push_back(predicted_ctrl_inputs_(casadi::Slice(), i));
@@ -238,8 +232,7 @@ casadi::SX MPCCasadi::getDecisionVar()
 casadi::SX MPCCasadi::getCost(const casadi::SX& ref_state)
 {
   casadi::SX cost = 0.0;
-  for (int i = 0; i < N_; i++)
-  {
+  for (int i = 0; i < N_; i++) {
     casadi::SX predicted_state = predicted_states_(casadi::Slice(), i);
     casadi::SX state_err = predicted_state - ref_state;
     casadi::SX ctrl_input_err = predicted_ctrl_inputs_(casadi::Slice(), i);
@@ -259,8 +252,7 @@ void MPCCasadi::setObstacleAvoidanceConstr()
   std::vector<double> SDF_map =
     voxel_map_ptr_->rowMajorToColumnMajor(voxel_map_ptr_->getRawSDFMap(), voxel_map_ptr_);
   casadi::Function SDF = casadi::interpolant("SDF", "linear", SDF_layout_, SDF_map);
-  for (int i = 0; i < N_; i++)
-  {
+  for (int i = 0; i < N_; i++) {
     casadi::SX pos = predicted_states_(casadi::Slice(0, 3), i);
     constraints_(i) = SDF(pos)[0]; // SDF(pos) returns a std::vector<casadi::SX>
   }
@@ -281,8 +273,7 @@ void MPCCasadi::setStateSpaceConstr(const Eigen::VectorXd& current_state,
 
   // main loop
   double current_equilib_yaw = current_state(8); // the yaw of the current predicted timestep
-  for (int i = 0; i < N_; i++)
-  {
+  for (int i = 0; i < N_; i++) {
     size_t sys_matrix_idx = selectSystemMatrices(current_equilib_yaw);
     constraints_(casadi::Slice(SSC_start_idx_ + state_dim_ * i, SSC_start_idx_ + state_dim_ * (i + 1))) =
       predicted_states_(casadi::Slice(), i + 1) -

@@ -26,8 +26,7 @@ namespace fast_planner
   struct ExplorationParam;
   struct ExplorationData;
 
-  enum EXPL_RESULT
-  {
+  enum EXPL_RESULT {
     NO_FRONTIER,
     FAIL,
     SUCCEED

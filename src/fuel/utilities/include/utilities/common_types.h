@@ -5,8 +5,7 @@
 
 namespace utilities
 {
-  struct SysParams
-  {
+  struct SysParams {
     double g;          // gravitational acceleration
     double agent_mass; // [kg]
     double agent_size; // [m]
@@ -29,8 +28,7 @@ namespace utilities
     std::vector<Eigen::MatrixXd> B_matrices;
   };
 
-  struct Constraints
-  {
+  struct Constraints {
     Eigen::VectorXd ctrl_input_min; // [thrust, omega_x, omega_y, omega_z]
     Eigen::VectorXd ctrl_input_max;
     Eigen::VectorXd state_min; // [x, y, z, x_dot, y_dot, z_dot, roll, pitch, yaw]
@@ -40,8 +38,7 @@ namespace utilities
     int num_constraints;
   };
 
-  struct MPCParams
-  {
+  struct MPCParams {
     int N;                             // prediction horizon
     int decision_var_dim;              // N * (ctrl_input_dim + state_dim) + state_dim;
     Eigen::VectorXd decision_var_init; // initial decision varaible for the first time step
@@ -63,8 +60,7 @@ namespace utilities
     Eigen::VectorXd decision_var_upper_bound;
   };
 
-  struct GovernorParams
-  {
+  struct GovernorParams {
     double scale_factor_thrust;
     double scale_factor_obstacle;
     double scale_factor_angular_rate;
@@ -74,8 +70,7 @@ namespace utilities
     double upper_dsm_bound_PathFG;
   };
 
-  struct PathPlannerParams
-  {
+  struct PathPlannerParams {
     double pot_field_step_size;
     double pot_field_smoothing_radius;
     double pot_field_influence_margin;
@@ -88,8 +83,7 @@ namespace utilities
     int astar_allocate_num;
   };
 
-  struct TunningParams
-  {
+  struct TunningParams {
     double zero_threshold;           // if |num| < zero_threshold, then num is considered to be 0
     double ctrl_freq;                // control frequency
     double map_update_freq;          // map update frequency
@@ -99,8 +93,7 @@ namespace utilities
     double timeout_map_init;         // for initialization of map (s); the map update timeout is inverse of map_update_freq
   };
 
-  struct AllParams
-  {
+  struct AllParams {
     SysParams sys_params;
     Constraints constraints;
     MPCParams MPC_params;

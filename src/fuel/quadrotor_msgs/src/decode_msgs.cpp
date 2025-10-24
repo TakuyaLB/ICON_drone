@@ -1,12 +1,12 @@
 #include "quadrotor_msgs/decode_msgs.h"
-#include <quadrotor_msgs/comm_types.h>
 #include <Eigen/Geometry>
+#include <quadrotor_msgs/comm_types.h>
 
 namespace quadrotor_msgs
 {
 
-  bool decodeOutputData(const std::vector<uint8_t> &data,
-                        quadrotor_msgs::OutputData &output)
+  bool decodeOutputData(const std::vector<uint8_t>& data,
+                        quadrotor_msgs::OutputData& output)
   {
     struct OUTPUT_DATA output_data;
     if (data.size() != sizeof(output_data))
@@ -43,8 +43,7 @@ namespace quadrotor_msgs
     output.magnetic_field.y = output_data.mag[1] / 2500.0;
     output.magnetic_field.z = output_data.mag[2] / 2500.0;
 
-    for (int i = 0; i < 8; i++)
-    {
+    for (int i = 0; i < 8; i++) {
       output.radio_channel[i] = output_data.radio[i];
     }
     // for(int i = 0; i < 4; i++)
@@ -55,8 +54,8 @@ namespace quadrotor_msgs
     return true;
   }
 
-  bool decodeStatusData(const std::vector<uint8_t> &data,
-                        quadrotor_msgs::StatusData &status)
+  bool decodeStatusData(const std::vector<uint8_t>& data,
+                        quadrotor_msgs::StatusData& status)
   {
     struct STATUS_DATA status_data;
     if (data.size() != sizeof(status_data))
@@ -70,8 +69,8 @@ namespace quadrotor_msgs
     return true;
   }
 
-  bool decodePPROutputData(const std::vector<uint8_t> &data,
-                           quadrotor_msgs::PPROutputData &output)
+  bool decodePPROutputData(const std::vector<uint8_t>& data,
+                           quadrotor_msgs::PPROutputData& output)
   {
     struct PPR_OUTPUT_DATA output_data;
     if (data.size() != sizeof(output_data))
@@ -100,4 +99,4 @@ namespace quadrotor_msgs
     return true;
   }
 
-}
+} // namespace quadrotor_msgs

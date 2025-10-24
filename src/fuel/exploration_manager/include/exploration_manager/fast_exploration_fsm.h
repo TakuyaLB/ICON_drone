@@ -34,8 +34,7 @@ namespace fast_planner
   struct FSMParam;
   struct FSMData;
 
-  enum EXPL_STATE
-  {
+  enum EXPL_STATE {
     INIT,
     WAIT_TRIGGER,
     PLAN_TRAJ,

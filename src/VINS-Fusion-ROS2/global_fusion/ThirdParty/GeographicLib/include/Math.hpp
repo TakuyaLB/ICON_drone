@@ -25,23 +25,23 @@
 // might define __ANDROID__ or ANDROID; so need to check both.  With OSX the
 // version is GNUC version 4.2 and __cplusplus is set to 201103, so remove the
 // version check on GNUC.
-#  if defined(__GNUC__) && __cplusplus >= 201103 && \
+#if defined(__GNUC__) && __cplusplus >= 201103 && \
   !(defined(__ANDROID__) || defined(ANDROID) || defined(__CYGWIN__))
-#    define GEOGRAPHICLIB_CXX11_MATH 1
+#define GEOGRAPHICLIB_CXX11_MATH 1
 // Visual C++ 12 supports these functions
-#  elif defined(_MSC_VER) && _MSC_VER >= 1800
-#    define GEOGRAPHICLIB_CXX11_MATH 1
-#  else
-#    define GEOGRAPHICLIB_CXX11_MATH 0
-#  endif
+#elif defined(_MSC_VER) && _MSC_VER >= 1800
+#define GEOGRAPHICLIB_CXX11_MATH 1
+#else
+#define GEOGRAPHICLIB_CXX11_MATH 0
+#endif
 #endif
 
 #if !defined(GEOGRAPHICLIB_WORDS_BIGENDIAN)
-#  define GEOGRAPHICLIB_WORDS_BIGENDIAN 0
+#define GEOGRAPHICLIB_WORDS_BIGENDIAN 0
 #endif
 
 #if !defined(GEOGRAPHICLIB_HAVE_LONG_DOUBLE)
-#  define GEOGRAPHICLIB_HAVE_LONG_DOUBLE 0
+#define GEOGRAPHICLIB_HAVE_LONG_DOUBLE 0
 #endif
 
 #if !defined(GEOGRAPHICLIB_PRECISION)
@@ -54,11 +54,11 @@
  * defined.  Note that with Microsoft Visual Studio, long double is the same as
  * double.
  **********************************************************************/
-#  define GEOGRAPHICLIB_PRECISION 2
+#define GEOGRAPHICLIB_PRECISION 2
 #endif
 
-#include <cmath>
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 #if GEOGRAPHICLIB_PRECISION == 4
@@ -66,8 +66,8 @@
 #if BOOST_VERSION >= 105600
 #include <boost/cstdfloat.hpp>
 #endif
-#include <boost/multiprecision/float128.hpp>
 #include <boost/math/special_functions.hpp>
+#include <boost/multiprecision/float128.hpp>
 __float128 fmaq(__float128, __float128, __float128);
 #elif GEOGRAPHICLIB_PRECISION == 5
 #include <mpreal.h>
@@ -87,7 +87,8 @@ __float128 fmaq(__float128, __float128, __float128);
 #define GEOGRAPHICLIB_PANIC false
 #endif
 
-namespace GeographicLib {
+namespace GeographicLib
+{
 
   /**
    * \brief Mathematical functions needed by %GeographicLib
@@ -99,16 +100,17 @@ namespace GeographicLib {
    * Example of use:
    * \include example-Math.cpp
    **********************************************************************/
-  class GEOGRAPHICLIB_EXPORT Math {
+  class GEOGRAPHICLIB_EXPORT Math
+  {
   private:
-    void dummy() {
+    void dummy()
+    {
       GEOGRAPHICLIB_STATIC_ASSERT(GEOGRAPHICLIB_PRECISION >= 1 &&
-                                  GEOGRAPHICLIB_PRECISION <= 5,
+                                    GEOGRAPHICLIB_PRECISION <= 5,
                                   "Bad value of precision");
     }
-    Math();                     // Disable constructor
+    Math(); // Disable constructor
   public:
-
 #if GEOGRAPHICLIB_HAVE_LONG_DOUBLE
     /**
      * The extended precision type for real numbers, used for some testing.
@@ -142,7 +144,8 @@ namespace GeographicLib {
     /**
      * @return the number of bits of precision in a real number.
      **********************************************************************/
-    static int digits() {
+    static int digits()
+    {
 #if GEOGRAPHICLIB_PRECISION != 5
       return std::numeric_limits<real>::digits;
 #else
@@ -160,7 +163,8 @@ namespace GeographicLib {
      * Utility::set_digits for caveats about when this routine should be
      * called.
      **********************************************************************/
-    static int set_digits(int ndigits) {
+    static int set_digits(int ndigits)
+    {
 #if GEOGRAPHICLIB_PRECISION != 5
       (void)ndigits;
 #else
@@ -172,7 +176,8 @@ namespace GeographicLib {
     /**
      * @return the number of decimal digits of precision in a real number.
      **********************************************************************/
-    static int digits10() {
+    static int digits10()
+    {
 #if GEOGRAPHICLIB_PRECISION != 5
       return std::numeric_limits<real>::digits10;
 #else
@@ -184,10 +189,9 @@ namespace GeographicLib {
      * Number of additional decimal digits of precision for real relative to
      * double (0 for float).
      **********************************************************************/
-    static int extra_digits() {
-      return
-        digits10() > std::numeric_limits<double>::digits10 ?
-        digits10() - std::numeric_limits<double>::digits10 : 0;
+    static int extra_digits()
+    {
+      return digits10() > std::numeric_limits<double>::digits10 ? digits10() - std::numeric_limits<double>::digits10 : 0;
     }
 
     /**
@@ -199,7 +203,9 @@ namespace GeographicLib {
      * @tparam T the type of the returned value.
      * @return &pi;.
      **********************************************************************/
-    template<typename T> static T pi() {
+    template <typename T>
+    static T pi()
+    {
       using std::atan2;
       static const T pi = atan2(T(0), T(-1));
       return pi;
@@ -213,7 +219,9 @@ namespace GeographicLib {
      * @tparam T the type of the returned value.
      * @return the number of radians in a degree.
      **********************************************************************/
-    template<typename T> static T degree() {
+    template <typename T>
+    static T degree()
+    {
       static const T degree = pi<T>() / 180;
       return degree;
     }
@@ -229,8 +237,11 @@ namespace GeographicLib {
      * @param[in] x
      * @return <i>x</i><sup>2</sup>.
      **********************************************************************/
-    template<typename T> static T sq(T x)
-    { return x * x; }
+    template <typename T>
+    static T sq(T x)
+    {
+      return x * x;
+    }
 
     /**
      * The hypotenuse function avoiding underflow and overflow.
@@ -240,12 +251,17 @@ namespace GeographicLib {
      * @param[in] y
      * @return sqrt(<i>x</i><sup>2</sup> + <i>y</i><sup>2</sup>).
      **********************************************************************/
-    template<typename T> static T hypot(T x, T y) {
+    template <typename T>
+    static T hypot(T x, T y)
+    {
 #if GEOGRAPHICLIB_CXX11_MATH
-      using std::hypot; return hypot(x, y);
+      using std::hypot;
+      return hypot(x, y);
 #else
-      using std::abs; using std::sqrt;
-      x = abs(x); y = abs(y);
+      using std::abs;
+      using std::sqrt;
+      x = abs(x);
+      y = abs(y);
       if (x < y) std::swap(x, y); // Now x >= y >= 0
       y /= (x ? x : 1);
       return x * sqrt(1 + y * y);
@@ -262,11 +278,16 @@ namespace GeographicLib {
      * @param[in] x
      * @return exp(\e x) &minus; 1.
      **********************************************************************/
-    template<typename T> static T expm1(T x) {
+    template <typename T>
+    static T expm1(T x)
+    {
 #if GEOGRAPHICLIB_CXX11_MATH
-      using std::expm1; return expm1(x);
+      using std::expm1;
+      return expm1(x);
 #else
-      using std::exp; using std::abs; using std::log;
+      using std::abs;
+      using std::exp;
+      using std::log;
       GEOGRAPHICLIB_VOLATILE T
         y = exp(x),
         z = y - 1;
@@ -285,9 +306,12 @@ namespace GeographicLib {
      * @param[in] x
      * @return log(1 + \e x).
      **********************************************************************/
-    template<typename T> static T log1p(T x) {
+    template <typename T>
+    static T log1p(T x)
+    {
 #if GEOGRAPHICLIB_CXX11_MATH
-      using std::log1p; return log1p(x);
+      using std::log1p;
+      return log1p(x);
 #else
       using std::log;
       GEOGRAPHICLIB_VOLATILE T
@@ -308,12 +332,16 @@ namespace GeographicLib {
      * @param[in] x
      * @return asinh(\e x).
      **********************************************************************/
-    template<typename T> static T asinh(T x) {
+    template <typename T>
+    static T asinh(T x)
+    {
 #if GEOGRAPHICLIB_CXX11_MATH
-      using std::asinh; return asinh(x);
+      using std::asinh;
+      return asinh(x);
 #else
-      using std::abs; T y = abs(x); // Enforce odd parity
-      y = log1p(y * (1 + y/(hypot(T(1), y) + 1)));
+      using std::abs;
+      T y = abs(x); // Enforce odd parity
+      y = log1p(y * (1 + y / (hypot(T(1), y) + 1)));
       return x < 0 ? -y : y;
 #endif
     }
@@ -325,12 +353,16 @@ namespace GeographicLib {
      * @param[in] x
      * @return atanh(\e x).
      **********************************************************************/
-    template<typename T> static T atanh(T x) {
+    template <typename T>
+    static T atanh(T x)
+    {
 #if GEOGRAPHICLIB_CXX11_MATH
-      using std::atanh; return atanh(x);
+      using std::atanh;
+      return atanh(x);
 #else
-      using std::abs; T y = abs(x); // Enforce odd parity
-      y = log1p(2 * y/(1 - y))/2;
+      using std::abs;
+      T y = abs(x); // Enforce odd parity
+      y = log1p(2 * y / (1 - y)) / 2;
       return x < 0 ? -y : y;
 #endif
     }
@@ -342,12 +374,16 @@ namespace GeographicLib {
      * @param[in] x
      * @return the real cube root of \e x.
      **********************************************************************/
-    template<typename T> static T cbrt(T x) {
+    template <typename T>
+    static T cbrt(T x)
+    {
 #if GEOGRAPHICLIB_CXX11_MATH
-      using std::cbrt; return cbrt(x);
+      using std::cbrt;
+      return cbrt(x);
 #else
-      using std::abs; using std::pow;
-      T y = pow(abs(x), 1/T(3)); // Return the real cube root
+      using std::abs;
+      using std::pow;
+      T y = pow(abs(x), 1 / T(3)); // Return the real cube root
       return x < 0 ? -y : y;
 #endif
     }
@@ -366,9 +402,12 @@ namespace GeographicLib {
      * made to improve on the result of a rounded multiplication followed by a
      * rounded addition.
      **********************************************************************/
-    template<typename T> static T fma(T x, T y, T z) {
+    template <typename T>
+    static T fma(T x, T y, T z)
+    {
 #if GEOGRAPHICLIB_CXX11_MATH
-      using std::fma; return fma(x, y, z);
+      using std::fma;
+      return fma(x, y, z);
 #else
       return x * y + z;
 #endif
@@ -381,8 +420,13 @@ namespace GeographicLib {
      * @param[in,out] x on output set to <i>x</i>/hypot(<i>x</i>, <i>y</i>).
      * @param[in,out] y on output set to <i>y</i>/hypot(<i>x</i>, <i>y</i>).
      **********************************************************************/
-    template<typename T> static void norm(T& x, T& y)
-    { T h = hypot(x, y); x /= h; y /= h; }
+    template <typename T>
+    static void norm(T& x, T& y)
+    {
+      T h = hypot(x, y);
+      x /= h;
+      y /= h;
+    }
 
     /**
      * The error-free sum of two numbers.
@@ -396,7 +440,9 @@ namespace GeographicLib {
      * See D. E. Knuth, TAOCP, Vol 2, 4.2.2, Theorem B.  (Note that \e t can be
      * the same as one of the first two arguments.)
      **********************************************************************/
-    template<typename T> static T sum(T u, T v, T& t) {
+    template <typename T>
+    static T sum(T u, T v, T& t)
+    {
       GEOGRAPHICLIB_VOLATILE T s = u + v;
       GEOGRAPHICLIB_VOLATILE T up = s - v;
       GEOGRAPHICLIB_VOLATILE T vpp = s - up;
@@ -422,11 +468,17 @@ namespace GeographicLib {
      * Return 0 if \e N &lt; 0.  Return <i>p</i><sub>0</sub>, if \e N = 0 (even
      * if \e x is infinite or a nan).  The evaluation uses Horner's method.
      **********************************************************************/
-    template<typename T> static T polyval(int N, const T p[], T x)
+    template <typename T>
+    static T polyval(int N, const T p[], T x)
     // This used to employ Math::fma; but that's too slow and it seemed not to
     // improve the accuracy noticeably.  This might change when there's direct
     // hardware support for fma.
-    { T y = N < 0 ? 0 : *p++; while (--N >= 0) y = y * x + *p++; return y; }
+    {
+      T y = N < 0 ? 0 : *p++;
+      while (--N >= 0)
+        y = y * x + *p++;
+      return y;
+    }
 
     /**
      * Normalize an angle.
@@ -437,10 +489,13 @@ namespace GeographicLib {
      *
      * The range of \e x is unrestricted.
      **********************************************************************/
-    template<typename T> static T AngNormalize(T x) {
+    template <typename T>
+    static T AngNormalize(T x)
+    {
 #if GEOGRAPHICLIB_CXX11_MATH && GEOGRAPHICLIB_PRECISION != 4
       using std::remainder;
-      x = remainder(x, T(360)); return x != -180 ? x : 180;
+      x = remainder(x, T(360));
+      return x != -180 ? x : 180;
 #else
       using std::fmod;
       T y = fmod(x, T(360));
@@ -464,8 +519,12 @@ namespace GeographicLib {
      * @return x if it is in the range [&minus;90&deg;, 90&deg;], otherwise
      *   return NaN.
      **********************************************************************/
-    template<typename T> static T LatFix(T x)
-    { using std::abs; return abs(x) > 90 ? NaN<T>() : x; }
+    template <typename T>
+    static T LatFix(T x)
+    {
+      using std::abs;
+      return abs(x) > 90 ? NaN<T>() : x;
+    }
 
     /**
      * The exact difference of two angles reduced to
@@ -483,11 +542,13 @@ namespace GeographicLib {
      * error.  If \e d = &minus;180, then \e e &gt; 0; If \e d = 180, then \e e
      * &le; 0.
      **********************************************************************/
-    template<typename T> static T AngDiff(T x, T y, T& e) {
+    template <typename T>
+    static T AngDiff(T x, T y, T& e)
+    {
 #if GEOGRAPHICLIB_CXX11_MATH && GEOGRAPHICLIB_PRECISION != 4
       using std::remainder;
       T t, d = AngNormalize(sum(remainder(-x, T(360)),
-                                remainder( y, T(360)), t));
+                                remainder(y, T(360)), t));
 #else
       T t, d = AngNormalize(sum(AngNormalize(-x), AngNormalize(y), t));
 #endif
@@ -514,8 +575,12 @@ namespace GeographicLib {
      * this prescription allows &minus;180&deg; to be returned (e.g., if \e x
      * is tiny and negative and \e y = 180&deg;).
      **********************************************************************/
-    template<typename T> static T AngDiff(T x, T y)
-    { T e; return AngDiff(x, y, e); }
+    template <typename T>
+    static T AngDiff(T x, T y)
+    {
+      T e;
+      return AngDiff(x, y, e);
+    }
 
     /**
      * Coarsen a value close to zero.
@@ -532,9 +597,11 @@ namespace GeographicLib {
      * 10<sup>&minus;200</sup>).  This converts -0 to +0; however tiny negative
      * numbers get converted to -0.
      **********************************************************************/
-    template<typename T> static T AngRound(T x) {
+    template <typename T>
+    static T AngRound(T x)
+    {
       using std::abs;
-      static const T z = 1/T(16);
+      static const T z = 1 / T(16);
       if (x == 0) return 0;
       GEOGRAPHICLIB_VOLATILE T y = abs(x);
       // The compiler mustn't "simplify" z - (z - y) to y
@@ -555,11 +622,15 @@ namespace GeographicLib {
      * If x = &minus;0, then \e sinx = &minus;0; this is the only case where
      * &minus;0 is returned.
      **********************************************************************/
-    template<typename T> static void sincosd(T x, T& sinx, T& cosx) {
+    template <typename T>
+    static void sincosd(T x, T& sinx, T& cosx)
+    {
       // In order to minimize round-off errors, this function exactly reduces
       // the argument to the range [-45, 45] before converting it to radians.
-      using std::sin; using std::cos;
-      T r; int q;
+      using std::cos;
+      using std::sin;
+      T r;
+      int q;
 #if GEOGRAPHICLIB_CXX11_MATH && GEOGRAPHICLIB_PRECISION <= 3 && \
   !defined(__GNUC__)
       // Disable for gcc because of bug in glibc version < 2.22, see
@@ -571,7 +642,8 @@ namespace GeographicLib {
       using std::remquo;
       r = remquo(x, T(90), &q);
 #else
-      using std::fmod; using std::floor;
+      using std::floor;
+      using std::fmod;
       r = fmod(x, T(360));
       q = int(floor(r / 90 + T(0.5)));
       r -= 90 * q;
@@ -590,13 +662,28 @@ namespace GeographicLib {
       if (x == 0) s = x;
 #endif
       switch (unsigned(q) & 3U) {
-      case 0U: sinx =  s; cosx =  c; break;
-      case 1U: sinx =  c; cosx = -s; break;
-      case 2U: sinx = -s; cosx = -c; break;
-      default: sinx = -c; cosx =  s; break; // case 3U
+      case 0U:
+        sinx = s;
+        cosx = c;
+        break;
+      case 1U:
+        sinx = c;
+        cosx = -s;
+        break;
+      case 2U:
+        sinx = -s;
+        cosx = -c;
+        break;
+      default:
+        sinx = -c;
+        cosx = s;
+        break; // case 3U
       }
       // Set sign of 0 results.  -0 only produced for sin(-0)
-      if (x != 0) { sinx += T(0); cosx += T(0); }
+      if (x != 0) {
+        sinx += T(0);
+        cosx += T(0);
+      }
     }
 
     /**
@@ -606,16 +693,21 @@ namespace GeographicLib {
      * @param[in] x in degrees.
      * @return sin(<i>x</i>).
      **********************************************************************/
-    template<typename T> static T sind(T x) {
+    template <typename T>
+    static T sind(T x)
+    {
       // See sincosd
-      using std::sin; using std::cos;
-      T r; int q;
+      using std::cos;
+      using std::sin;
+      T r;
+      int q;
 #if GEOGRAPHICLIB_CXX11_MATH && GEOGRAPHICLIB_PRECISION <= 3 && \
   !defined(__GNUC__)
       using std::remquo;
       r = remquo(x, T(90), &q);
 #else
-      using std::fmod; using std::floor;
+      using std::floor;
+      using std::fmod;
       r = fmod(x, T(360));
       q = int(floor(r / 90 + T(0.5)));
       r -= 90 * q;
@@ -636,16 +728,21 @@ namespace GeographicLib {
      * @param[in] x in degrees.
      * @return cos(<i>x</i>).
      **********************************************************************/
-    template<typename T> static T cosd(T x) {
+    template <typename T>
+    static T cosd(T x)
+    {
       // See sincosd
-      using std::sin; using std::cos;
-      T r; int q;
+      using std::cos;
+      using std::sin;
+      T r;
+      int q;
 #if GEOGRAPHICLIB_CXX11_MATH && GEOGRAPHICLIB_PRECISION <= 3 && \
   !defined(__GNUC__)
       using std::remquo;
       r = remquo(x, T(90), &q);
 #else
-      using std::fmod; using std::floor;
+      using std::floor;
+      using std::fmod;
       r = fmod(x, T(360));
       q = int(floor(r / 90 + T(0.5)));
       r -= 90 * q;
@@ -668,7 +765,9 @@ namespace GeographicLib {
      * If \e x = &plusmn;90&deg;, then a suitably large (but finite) value is
      * returned.
      **********************************************************************/
-    template<typename T> static T tand(T x) {
+    template <typename T>
+    static T tand(T x)
+    {
       static const T overflow = 1 / sq(std::numeric_limits<T>::epsilon());
       T s, c;
       sincosd(x, s, c);
@@ -688,15 +787,24 @@ namespace GeographicLib {
      * &minus;1) = &minus;180&deg;, for &epsilon; positive and tiny;
      * atan2d(&plusmn;0, +1) = &plusmn;0&deg;.
      **********************************************************************/
-    template<typename T> static T atan2d(T y, T x) {
+    template <typename T>
+    static T atan2d(T y, T x)
+    {
       // In order to minimize round-off errors, this function rearranges the
       // arguments so that result of atan2 is in the range [-pi/4, pi/4] before
       // converting it to degrees and mapping the result to the correct
       // quadrant.
-      using std::atan2; using std::abs;
+      using std::abs;
+      using std::atan2;
       int q = 0;
-      if (abs(y) > abs(x)) { std::swap(x, y); q = 2; }
-      if (x < 0) { x = -x; ++q; }
+      if (abs(y) > abs(x)) {
+        std::swap(x, y);
+        q = 2;
+      }
+      if (x < 0) {
+        x = -x;
+        ++q;
+      }
       // here x >= 0 and x >= abs(y), so angle is in [-pi/4, pi/4]
       T ang = atan2(y, x) / degree();
       switch (q) {
@@ -706,9 +814,15 @@ namespace GeographicLib {
         //   case 0: ang = 0 + ang; break;
         //
         // and handle mpfr as in AngRound.
-      case 1: ang = (y >= 0 ? 180 : -180) - ang; break;
-      case 2: ang =  90 - ang; break;
-      case 3: ang = -90 + ang; break;
+      case 1:
+        ang = (y >= 0 ? 180 : -180) - ang;
+        break;
+      case 2:
+        ang = 90 - ang;
+        break;
+      case 3:
+        ang = -90 + ang;
+        break;
       }
       return ang;
     }
@@ -720,8 +834,11 @@ namespace GeographicLib {
      * @param[in] x
      * @return atan(<i>x</i>) in degrees.
      **********************************************************************/
-    template<typename T> static T atand(T x)
-    { return atan2d(x, T(1)); }
+    template <typename T>
+    static T atand(T x)
+    {
+      return atan2d(x, T(1));
+    }
 
     /**
      * Evaluate <i>e</i> atanh(<i>e x</i>)
@@ -735,7 +852,8 @@ namespace GeographicLib {
      * If <i>e</i><sup>2</sup> is negative (<i>e</i> is imaginary), the
      * expression is evaluated in terms of atan.
      **********************************************************************/
-    template<typename T> static T eatanhe(T x, T es);
+    template <typename T>
+    static T eatanhe(T x, T es);
 
     /**
      * Copy the sign.
@@ -748,13 +866,16 @@ namespace GeographicLib {
      * This routine correctly handles the case \e y = &minus;0, returning
      * &minus|<i>x</i>|.
      **********************************************************************/
-    template<typename T> static T copysign(T x, T y) {
+    template <typename T>
+    static T copysign(T x, T y)
+    {
 #if GEOGRAPHICLIB_CXX11_MATH
-      using std::copysign; return copysign(x, y);
+      using std::copysign;
+      return copysign(x, y);
 #else
       using std::abs;
       // NaN counts as positive
-      return abs(x) * (y < 0 || (y == 0 && 1/y < 0) ? -1 : 1);
+      return abs(x) * (y < 0 || (y == 0 && 1 / y < 0) ? -1 : 1);
 #endif
     }
 
@@ -775,7 +896,8 @@ namespace GeographicLib {
      * (preprint
      * <a href="https://arxiv.org/abs/1002.1417">arXiv:1002.1417</a>).
      **********************************************************************/
-    template<typename T> static T taupf(T tau, T es);
+    template <typename T>
+    static T taupf(T tau, T es);
 
     /**
      * tan&phi; in terms of tan&chi;
@@ -794,7 +916,8 @@ namespace GeographicLib {
      * (preprint
      * <a href="https://arxiv.org/abs/1002.1417">arXiv:1002.1417</a>).
      **********************************************************************/
-    template<typename T> static T tauf(T taup, T es);
+    template <typename T>
+    static T tauf(T taup, T es);
 
     /**
      * Test for finiteness.
@@ -803,9 +926,12 @@ namespace GeographicLib {
      * @param[in] x
      * @return true if number is finite, false if NaN or infinite.
      **********************************************************************/
-    template<typename T> static bool isfinite(T x) {
+    template <typename T>
+    static bool isfinite(T x)
+    {
 #if GEOGRAPHICLIB_CXX11_MATH
-      using std::isfinite; return isfinite(x);
+      using std::isfinite;
+      return isfinite(x);
 #else
       using std::abs;
 #if defined(_MSC_VER)
@@ -827,15 +953,13 @@ namespace GeographicLib {
      * @tparam T the type of the returned value.
      * @return NaN if available, otherwise return the max real of type T.
      **********************************************************************/
-    template<typename T> static T NaN() {
+    template <typename T>
+    static T NaN()
+    {
 #if defined(_MSC_VER)
-      return std::numeric_limits<T>::has_quiet_NaN ?
-        std::numeric_limits<T>::quiet_NaN() :
-        (std::numeric_limits<T>::max)();
+      return std::numeric_limits<T>::has_quiet_NaN ? std::numeric_limits<T>::quiet_NaN() : (std::numeric_limits<T>::max)();
 #else
-      return std::numeric_limits<T>::has_quiet_NaN ?
-        std::numeric_limits<T>::quiet_NaN() :
-        std::numeric_limits<T>::max();
+      return std::numeric_limits<T>::has_quiet_NaN ? std::numeric_limits<T>::quiet_NaN() : std::numeric_limits<T>::max();
 #endif
     }
     /**
@@ -850,9 +974,12 @@ namespace GeographicLib {
      * @param[in] x
      * @return true if argument is a NaN.
      **********************************************************************/
-    template<typename T> static bool isnan(T x) {
+    template <typename T>
+    static bool isnan(T x)
+    {
 #if GEOGRAPHICLIB_CXX11_MATH
-      using std::isnan; return isnan(x);
+      using std::isnan;
+      return isnan(x);
 #else
       return x != x;
 #endif
@@ -864,15 +991,13 @@ namespace GeographicLib {
      * @tparam T the type of the returned value.
      * @return infinity if available, otherwise return the max real.
      **********************************************************************/
-    template<typename T> static T infinity() {
+    template <typename T>
+    static T infinity()
+    {
 #if defined(_MSC_VER)
-      return std::numeric_limits<T>::has_infinity ?
-        std::numeric_limits<T>::infinity() :
-        (std::numeric_limits<T>::max)();
+      return std::numeric_limits<T>::has_infinity ? std::numeric_limits<T>::infinity() : (std::numeric_limits<T>::max)();
 #else
-      return std::numeric_limits<T>::has_infinity ?
-        std::numeric_limits<T>::infinity() :
-        std::numeric_limits<T>::max();
+      return std::numeric_limits<T>::has_infinity ? std::numeric_limits<T>::infinity() : std::numeric_limits<T>::max();
 #endif
     }
     /**
@@ -887,52 +1012,65 @@ namespace GeographicLib {
      * @param[in] x
      * @return x with its bytes swapped.
      **********************************************************************/
-    template<typename T> static T swab(T x) {
+    template <typename T>
+    static T swab(T x)
+    {
       union {
         T r;
         unsigned char c[sizeof(T)];
       } b;
       b.r = x;
-      for (int i = sizeof(T)/2; i--; )
+      for (int i = sizeof(T) / 2; i--;)
         std::swap(b.c[i], b.c[sizeof(T) - 1 - i]);
       return b.r;
     }
 
 #if GEOGRAPHICLIB_PRECISION == 4
-    typedef boost::math::policies::policy
-      < boost::math::policies::domain_error
-        <boost::math::policies::errno_on_error>,
-        boost::math::policies::pole_error
-        <boost::math::policies::errno_on_error>,
-        boost::math::policies::overflow_error
-        <boost::math::policies::errno_on_error>,
-        boost::math::policies::evaluation_error
-        <boost::math::policies::errno_on_error> >
+    typedef boost::math::policies::policy<boost::math::policies::domain_error<boost::math::policies::errno_on_error>,
+                                          boost::math::policies::pole_error<boost::math::policies::errno_on_error>,
+                                          boost::math::policies::overflow_error<boost::math::policies::errno_on_error>,
+                                          boost::math::policies::evaluation_error<boost::math::policies::errno_on_error>>
       boost_special_functions_policy;
 
     static real hypot(real x, real y)
-    { return boost::math::hypot(x, y, boost_special_functions_policy()); }
+    {
+      return boost::math::hypot(x, y, boost_special_functions_policy());
+    }
 
     static real expm1(real x)
-    { return boost::math::expm1(x, boost_special_functions_policy()); }
+    {
+      return boost::math::expm1(x, boost_special_functions_policy());
+    }
 
     static real log1p(real x)
-    { return boost::math::log1p(x, boost_special_functions_policy()); }
+    {
+      return boost::math::log1p(x, boost_special_functions_policy());
+    }
 
     static real asinh(real x)
-    { return boost::math::asinh(x, boost_special_functions_policy()); }
+    {
+      return boost::math::asinh(x, boost_special_functions_policy());
+    }
 
     static real atanh(real x)
-    { return boost::math::atanh(x, boost_special_functions_policy()); }
+    {
+      return boost::math::atanh(x, boost_special_functions_policy());
+    }
 
     static real cbrt(real x)
-    { return boost::math::cbrt(x, boost_special_functions_policy()); }
+    {
+      return boost::math::cbrt(x, boost_special_functions_policy());
+    }
 
     static real fma(real x, real y, real z)
-    { return fmaq(__float128(x), __float128(y), __float128(z)); }
+    {
+      return fmaq(__float128(x), __float128(y), __float128(z));
+    }
 
     static real copysign(real x, real y)
-    { return boost::math::copysign(x, y); }
+    {
+      return boost::math::copysign(x, y);
+    }
 
     static bool isnan(real x) { return boost::math::isnan(x); }
 
@@ -942,4 +1080,4 @@ namespace GeographicLib {
 
 } // namespace GeographicLib
 
-#endif  // GEOGRAPHICLIB_MATH_HPP
+#endif // GEOGRAPHICLIB_MATH_HPP

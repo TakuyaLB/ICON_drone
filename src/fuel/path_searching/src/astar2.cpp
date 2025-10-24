@@ -37,8 +37,7 @@ namespace fast_planner
     // cout << "map size: " << map_size_3d_.transpose() << endl;
 
     path_node_pool_.resize(allocate_num_);
-    for (int i = 0; i < allocate_num_; i++)
-    {
+    for (int i = 0; i < allocate_num_; i++) {
       path_node_pool_[i] = new Node;
     }
     use_node_num_ = 0;
@@ -72,20 +71,17 @@ namespace fast_planner
     const auto t1 = rclcpp::Clock(RCL_ROS_TIME).now();
 
     /* ---------- search loop ---------- */
-    while (!open_set_.empty())
-    {
+    while (!open_set_.empty()) {
       cur_node = open_set_.top();
       bool reach_end = abs(cur_node->index(0) - end_index(0)) <= 1 &&
                        abs(cur_node->index(1) - end_index(1)) <= 1 && abs(cur_node->index(2) - end_index(2)) <= 1;
-      if (reach_end)
-      {
+      if (reach_end) {
         backtrack(cur_node, end_pt);
         return REACH_END;
       }
 
       // Early termination if time up
-      if ((rclcpp::Clock(RCL_ROS_TIME).now() - t1).seconds() > max_search_time_)
-      {
+      if ((rclcpp::Clock(RCL_ROS_TIME).now() - t1).seconds() > max_search_time_) {
         // std::cout << "early";
         early_terminate_cost_ = cur_node->g_score + getDiagHeu(cur_node->position, end_pt);
         return NO_PATH;
@@ -102,8 +98,7 @@ namespace fast_planner
 
       for (double dx = -resolution_; dx <= resolution_ + 1e-3; dx += resolution_)
         for (double dy = -resolution_; dy <= resolution_ + 1e-3; dy += resolution_)
-          for (double dz = -resolution_; dz <= resolution_ + 1e-3; dz += resolution_)
-          {
+          for (double dz = -resolution_; dz <= resolution_ + 1e-3; dz += resolution_) {
             step << dx, dy, dz;
             if (step.norm() < 1e-3)
               continue;
@@ -119,12 +114,10 @@ namespace fast_planner
             Vector3d dir = nbr_pos - cur_pos;
             double len = dir.norm();
             dir.normalize();
-            for (double l = 0.1; l < len; l += 0.1)
-            {
+            for (double l = 0.1; l < len; l += 0.1) {
               Vector3d ckpt = cur_pos + l * dir;
               if (edt_env_->sdf_map_->getInflateOccupancy(ckpt) == 1 ||
-                  edt_env_->sdf_map_->getOccupancy(ckpt) == SDFMap::UNKNOWN)
-              {
+                  edt_env_->sdf_map_->getOccupancy(ckpt) == SDFMap::UNKNOWN) {
                 safe = false;
                 break;
               }
@@ -141,23 +134,18 @@ namespace fast_planner
             NodePtr neighbor;
             double tmp_g_score = step.norm() + cur_node->g_score;
             auto node_iter = open_set_map_.find(nbr_idx);
-            if (node_iter == open_set_map_.end())
-            {
+            if (node_iter == open_set_map_.end()) {
               neighbor = path_node_pool_[use_node_num_];
               use_node_num_ += 1;
-              if (use_node_num_ == allocate_num_)
-              {
+              if (use_node_num_ == allocate_num_) {
                 cout << "run out of node pool." << endl;
                 return NO_PATH;
               }
               neighbor->index = nbr_idx;
               neighbor->position = nbr_pos;
-            }
-            else if (tmp_g_score < node_iter->second->g_score)
-            {
+            } else if (tmp_g_score < node_iter->second->g_score) {
               neighbor = node_iter->second;
-            }
-            else
+            } else
               continue;
 
             neighbor->parent = cur_node;
@@ -186,8 +174,7 @@ namespace fast_planner
 
     std::priority_queue<NodePtr, std::vector<NodePtr>, NodeComparator0> empty_queue;
     open_set_.swap(empty_queue);
-    for (int i = 0; i < use_node_num_; i++)
-    {
+    for (int i = 0; i < use_node_num_; i++) {
       path_node_pool_[i]->parent = NULL;
     }
     use_node_num_ = 0;
@@ -209,8 +196,7 @@ namespace fast_planner
     path_nodes_.push_back(end);
     path_nodes_.push_back(end_node->position);
     NodePtr cur_node = end_node;
-    while (cur_node->parent != NULL)
-    {
+    while (cur_node->parent != NULL) {
       cur_node = cur_node->parent;
       path_nodes_.push_back(cur_node->position);
     }
@@ -233,16 +219,13 @@ namespace fast_planner
     dy -= diag;
     dz -= diag;
 
-    if (dx < 1e-4)
-    {
+    if (dx < 1e-4) {
       h = 1.0 * sqrt(3.0) * diag + sqrt(2.0) * min(dy, dz) + 1.0 * abs(dy - dz);
     }
-    if (dy < 1e-4)
-    {
+    if (dy < 1e-4) {
       h = 1.0 * sqrt(3.0) * diag + sqrt(2.0) * min(dx, dz) + 1.0 * abs(dx - dz);
     }
-    if (dz < 1e-4)
-    {
+    if (dz < 1e-4) {
       h = 1.0 * sqrt(3.0) * diag + sqrt(2.0) * min(dx, dy) + 1.0 * abs(dx - dy);
     }
     return tie_breaker_ * h;

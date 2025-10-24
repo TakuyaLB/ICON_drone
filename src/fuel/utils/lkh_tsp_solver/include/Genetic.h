@@ -1,6 +1,8 @@
 #ifndef _GENETIC_H
 #define _GENETIC_H
 
+#include "LKH.h" // we noticed that LKH is always included before Genetic.h
+
 /*
  * This header specifies the interface for the genetic algorithm part of LKH.
  */
@@ -12,8 +14,8 @@ extern int PopulationSize;    /* The current size of the population */
 
 extern CrossoverFunction Crossover;
 
-extern int **Population;  /* Array of individuals (solution tours) */
-extern GainType *Fitness; /* The fitness (tour cost) of each individual */
+extern int** Population;  /* Array of individuals (solution tours) */
+extern GainType* Fitness; /* The fitness (tour cost) of each individual */
 
 extern void AddToPopulation(GainType Cost);
 extern void ApplyCrossover(int i, int j);

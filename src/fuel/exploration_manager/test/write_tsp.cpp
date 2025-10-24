@@ -1,11 +1,11 @@
-#include <iostream>
 #include <fstream>
+#include <iostream>
 // #include <ros/ros.h>
 #include <rclcpp/rclcpp.hpp>
 
 using namespace std;
 
-int main(int argc, char **argv)
+int main(int argc, char** argv)
 {
   // ros::init(argc, argv, "write_tsp");
   // ros::NodeHandle node("~");
@@ -64,12 +64,9 @@ int main(int argc, char **argv)
   string res;
   vector<int> tour;
 
-  while (getline(res_file, res))
-  {
-    if (res.compare("TOUR_SECTION") == 0)
-    {
-      while (getline(res_file, res))
-      {
+  while (getline(res_file, res)) {
+    if (res.compare("TOUR_SECTION") == 0) {
+      while (getline(res_file, res)) {
         int id = stoi(res);
         if (id == -1)
           break;
@@ -78,8 +75,7 @@ int main(int argc, char **argv)
       break;
     }
   }
-  for (auto id : tour)
-  {
+  for (auto id : tour) {
     std::cout << id << std::endl;
   }
 

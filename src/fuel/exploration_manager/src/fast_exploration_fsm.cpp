@@ -73,13 +73,11 @@ namespace fast_planner
   void FastExplorationFSM::FSMCallback()
   {
 
-    if (!node)
-    {
+    if (!node) {
       std::cerr << "[CRITICAL] node is null in FSMCallback" << std::endl;
       return;
     }
-    if (!fd_)
-    {
+    if (!fd_) {
       std::cerr << "[CRITICAL] fd_ is null in FSMCallback" << std::endl;
       return;
     }
@@ -89,13 +87,10 @@ namespace fast_planner
     //   RCLCPP_INFO_THROTTLE(node->get_logger(), *node->get_clock(), 1000, "[FSM]: state: %s", fd_->state_str_[static_cast<int>(state_)].c_str());
     // }
 
-    switch (state_)
-    {
-    case INIT:
-    {
+    switch (state_) {
+    case INIT: {
       // Wait for odometry ready
-      if (!fd_->have_odom_)
-      {
+      if (!fd_->have_odom_) {
         RCLCPP_WARN_THROTTLE(node->get_logger(), *node->get_clock(), 5000, "no odom.");
         return;
       }
@@ -104,22 +99,18 @@ namespace fast_planner
       break;
     }
 
-    case WAIT_TRIGGER:
-    {
+    case WAIT_TRIGGER: {
       RCLCPP_INFO_THROTTLE(node->get_logger(), *node->get_clock(), 1000, "Waiting for trigger.");
       break;
     }
 
-    case FINISH:
-    {
+    case FINISH: {
       RCLCPP_INFO_THROTTLE(node->get_logger(), *node->get_clock(), 1000, "finish exploration.");
       break;
     }
-    case PLAN_TRAJ:
-    {
+    case PLAN_TRAJ: {
       RCLCPP_INFO(node->get_logger(), "PLAN_TRAJ begins");
-      if (fd_->static_state_)
-      {
+      if (fd_->static_state_) {
         RCLCPP_INFO(node->get_logger(), "PLAN_TRAJ 1");
         // Plan from static state (hover)
         fd_->start_pt_ = fd_->odom_pos_;
@@ -128,9 +119,7 @@ namespace fast_planner
 
         fd_->start_yaw_(0) = fd_->odom_yaw_;
         fd_->start_yaw_(1) = fd_->start_yaw_(2) = 0.0;
-      }
-      else
-      {
+      } else {
         RCLCPP_INFO(node->get_logger(), "PLAN_TRAJ 2");
         // Replan from non-static state, starting from 'replan_time' seconds later
         LocalTrajData* info = &planner_manager_->local_data_;
@@ -153,18 +142,13 @@ namespace fast_planner
       // Inform traj_server the replanning
       replan_pub_->publish(std_msgs::msg::Empty());
       int res = callExplorationPlanner();
-      if (res == SUCCEED)
-      {
+      if (res == SUCCEED) {
         transitState(PUB_TRAJ, "FSM");
-      }
-      else if (res == NO_FRONTIER)
-      {
+      } else if (res == NO_FRONTIER) {
         transitState(FINISH, "FSM");
         fd_->static_state_ = true;
         clearVisMarker();
-      }
-      else if (res == FAIL)
-      {
+      } else if (res == FAIL) {
         // Still in PLAN_TRAJ state, keep replanning
         RCLCPP_WARN(node->get_logger(), "plan fail");
         fd_->static_state_ = true;
@@ -172,11 +156,9 @@ namespace fast_planner
       break;
     }
 
-    case PUB_TRAJ:
-    {
+    case PUB_TRAJ: {
       double dt = (node->now() - fd_->newest_traj_.start_time).seconds();
-      if (dt > 0)
-      {
+      if (dt > 0) {
         cout << "before B-spline trajectory published" << endl;
         cout << "DEBUG: B-spline trajectory data:" << endl;
         cout << "  order: " << fd_->newest_traj_.order << endl;
@@ -186,16 +168,14 @@ namespace fast_planner
         cout << "  yaw_dt: " << fd_->newest_traj_.yaw_dt << endl;
 
         // Check if we have enough control points
-        if (fd_->newest_traj_.pos_pts.size() < fd_->newest_traj_.order + 1)
-        {
+        if (fd_->newest_traj_.pos_pts.size() < fd_->newest_traj_.order + 1) {
           RCLCPP_ERROR(node->get_logger(), "Not enough position control points! Need at least %d, got %zu",
                        fd_->newest_traj_.order + 1, fd_->newest_traj_.pos_pts.size());
           transitState(PLAN_TRAJ, "FSM");
           return;
         }
 
-        if (fd_->newest_traj_.yaw_pts.size() < fd_->newest_traj_.order + 1)
-        {
+        if (fd_->newest_traj_.yaw_pts.size() < fd_->newest_traj_.order + 1) {
           RCLCPP_ERROR(node->get_logger(), "Not enough yaw control points! Need at least %d, got %zu",
                        fd_->newest_traj_.order + 1, fd_->newest_traj_.yaw_pts.size());
           transitState(PLAN_TRAJ, "FSM");
@@ -211,29 +191,25 @@ namespace fast_planner
       break;
     }
 
-    case EXEC_TRAJ:
-    {
+    case EXEC_TRAJ: {
       LocalTrajData* info = &planner_manager_->local_data_;
       double t_cur = (node->now() - info->start_time_).seconds();
 
       // Replan if traj is almost fully executed
       double time_to_end = info->duration_ - t_cur;
-      if (time_to_end < fp_->replan_thresh1_)
-      {
+      if (time_to_end < fp_->replan_thresh1_) {
         transitState(PLAN_TRAJ, "FSM");
         RCLCPP_WARN(node->get_logger(), "Replan: traj fully executed=================================");
         return;
       }
       // Replan if next frontier to be visited is covered
-      if (t_cur > fp_->replan_thresh2_ && expl_manager_->frontier_finder_->isFrontierCovered())
-      {
+      if (t_cur > fp_->replan_thresh2_ && expl_manager_->frontier_finder_->isFrontierCovered()) {
         transitState(PLAN_TRAJ, "FSM");
         RCLCPP_WARN(node->get_logger(), "Replan: cluster covered=====================================");
         return;
       }
       // Replan after some time
-      if (t_cur > fp_->replan_thresh3_ && !classic_)
-      {
+      if (t_cur > fp_->replan_thresh3_ && !classic_) {
         transitState(PLAN_TRAJ, "FSM");
         RCLCPP_WARN(node->get_logger(), "Replan: periodic call=======================================");
       }
@@ -254,8 +230,7 @@ namespace fast_planner
 
     // int res = expl_manager_->rapidFrontier(fd_->start_pt_, fd_->start_vel_, fd_->start_yaw_[0],
     // classic_);
-    if (res == SUCCEED)
-    {
+    if (res == SUCCEED) {
       auto info = &planner_manager_->local_data_;
       info->start_time_ = (node->now() - time_r).seconds() > 0 ? node->now() : time_r;
 
@@ -269,15 +244,13 @@ namespace fast_planner
            << ", pos_pts.rows(): " << pos_pts.rows() << endl;
 
       // Check if we have enough control points for the given order
-      if (pos_pts.rows() < bspline.order + 1)
-      {
+      if (pos_pts.rows() < bspline.order + 1) {
         cout << "ERROR: Not enough control points for B-spline! Need at least "
              << (bspline.order + 1) << " but got " << pos_pts.rows() << endl;
         return FAIL;
       }
 
-      for (int i = 0; i < pos_pts.rows(); ++i)
-      {
+      for (int i = 0; i < pos_pts.rows(); ++i) {
         geometry_msgs::msg::Point pt;
         pt.x = pos_pts(i, 0);
         pt.y = pos_pts(i, 1);
@@ -286,14 +259,12 @@ namespace fast_planner
       }
       Eigen::VectorXd knots = info->position_traj_.getKnot();
       cout << "DEBUG: knots.rows(): " << knots.rows() << endl;
-      for (int i = 0; i < knots.rows(); ++i)
-      {
+      for (int i = 0; i < knots.rows(); ++i) {
         bspline.knots.push_back(knots(i));
       }
       Eigen::MatrixXd yaw_pts = info->yaw_traj_.getControlPoint();
       cout << "DEBUG: yaw_pts.rows(): " << yaw_pts.rows() << endl;
-      for (int i = 0; i < yaw_pts.rows(); ++i)
-      {
+      for (int i = 0; i < yaw_pts.rows(); ++i) {
         double yaw = yaw_pts(i, 0);
         bspline.yaw_pts.push_back(yaw);
       }
@@ -317,8 +288,7 @@ namespace fast_planner
 
     // Draw frontier
     static int last_ftr_num = 0;
-    for (int i = 0; i < ed_ptr->frontiers_.size(); ++i)
-    {
+    for (int i = 0; i < ed_ptr->frontiers_.size(); ++i) {
       visualization_->drawCubes(ed_ptr->frontiers_[i], 0.1,
                                 visualization_->getColor(double(i) / ed_ptr->frontiers_.size(), 0.4),
                                 "frontier", i, 4);
@@ -326,8 +296,7 @@ namespace fast_planner
       //                         Vector4d(0.5, 0, 1, 0.3), "frontier_boxes", i, 4);
     }
 
-    for (int i = ed_ptr->frontiers_.size(); i < last_ftr_num; ++i)
-    {
+    for (int i = ed_ptr->frontiers_.size(); i < last_ftr_num; ++i) {
       visualization_->drawCubes({}, 0.1, Vector4d(0, 0, 0, 1), "frontier", i, 4);
       // visualization_->drawBox(Vector3d(0, 0, 0), Vector3d(0, 0, 0), Vector4d(1, 0, 0, 0.3),
       // "frontier_boxes", i, 4);
@@ -391,8 +360,7 @@ namespace fast_planner
     if (++delay < 5)
       return;
 
-    if (state_ == WAIT_TRIGGER || state_ == FINISH)
-    {
+    if (state_ == WAIT_TRIGGER || state_ == FINISH) {
       auto ft = expl_manager_->frontier_finder_;
       auto ed = expl_manager_->ed_;
       ft->searchFrontiers();
@@ -403,8 +371,7 @@ namespace fast_planner
       ft->getFrontierBoxes(ed->frontier_boxes_);
 
       // Draw frontier and bounding box
-      for (int i = 0; i < ed->frontiers_.size(); ++i)
-      {
+      for (int i = 0; i < ed->frontiers_.size(); ++i) {
         visualization_->drawCubes(ed->frontiers_[i], 0.1,
                                   visualization_->getColor(double(i) / ed->frontiers_.size(), 0.4),
                                   "frontier", i, 4);
@@ -412,8 +379,7 @@ namespace fast_planner
         // Vector4d(0.5, 0, 1, 0.3),
         //                         "frontier_boxes", i, 4);
       }
-      for (int i = ed->frontiers_.size(); i < 50; ++i)
-      {
+      for (int i = ed->frontiers_.size(); i < 50; ++i) {
         visualization_->drawCubes({}, 0.1, Vector4d(0, 0, 0, 1), "frontier", i, 4);
         // visualization_->drawBox(Vector3d(0, 0, 0), Vector3d(0, 0, 0), Vector4d(1, 0, 0, 0.3),
         // "frontier_boxes", i, 4);
@@ -454,13 +420,11 @@ namespace fast_planner
 
   void FastExplorationFSM::safetyCallback()
   {
-    if (state_ == EXPL_STATE::EXEC_TRAJ)
-    {
+    if (state_ == EXPL_STATE::EXEC_TRAJ) {
       // Check safety and trigger replan if necessary
       double dist;
       bool safe = planner_manager_->checkTrajCollision(dist);
-      if (!safe)
-      {
+      if (!safe) {
         RCLCPP_WARN(node->get_logger(), "Replan: collision detected==================================");
         transitState(PLAN_TRAJ, "safetyCallback");
       }

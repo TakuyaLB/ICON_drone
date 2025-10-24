@@ -1,5 +1,5 @@
-#include "LKH.h"
 #include "Heap.h"
+#include "LKH.h"
 
 /*
  * A binary heap is used to implement a priority queue.
@@ -19,9 +19,9 @@ static int HeapCapacity; /* Its capacity */
 
 void MakeHeap(int Size)
 {
-    Heap = (Node **)malloc((Size + 1) * sizeof(Node *));
-    HeapCapacity = Size;
-    HeapCount = 0;
+  Heap = (Node**)malloc((Size + 1) * sizeof(Node*));
+  HeapCapacity = Size;
+  HeapCount = 0;
 }
 
 /*
@@ -32,19 +32,18 @@ void MakeHeap(int Size)
  * When calling HeapSiftUp(N), node N must belong to the heap.
  */
 
-void HeapSiftUp(Node *N)
+void HeapSiftUp(Node* N)
 {
-    int Loc = N->Loc, Parent = Loc / 2;
+  int Loc = N->Loc, Parent = Loc / 2;
 
-    while (Parent && N->Rank < Heap[Parent]->Rank)
-    {
-        Heap[Loc] = Heap[Parent];
-        Heap[Loc]->Loc = Loc;
-        Loc = Parent;
-        Parent /= 2;
-    }
-    Heap[Loc] = N;
-    N->Loc = Loc;
+  while (Parent && N->Rank < Heap[Parent]->Rank) {
+    Heap[Loc] = Heap[Parent];
+    Heap[Loc]->Loc = Loc;
+    Loc = Parent;
+    Parent /= 2;
+  }
+  Heap[Loc] = N;
+  N->Loc = Loc;
 }
 
 /*
@@ -54,23 +53,22 @@ void HeapSiftUp(Node *N)
  * When calling HeapSiftDown(N), node N must belong to the heap.
  */
 
-void HeapSiftDown(Node *N)
+void HeapSiftDown(Node* N)
 {
-    int Loc = N->Loc, Child;
+  int Loc = N->Loc, Child;
 
-    while (Loc <= HeapCount / 2)
-    {
-        Child = 2 * Loc;
-        if (Child < HeapCount && Heap[Child + 1]->Rank < Heap[Child]->Rank)
-            Child++;
-        if (N->Rank <= Heap[Child]->Rank)
-            break;
-        Heap[Loc] = Heap[Child];
-        Heap[Loc]->Loc = Loc;
-        Loc = Child;
-    }
-    Heap[Loc] = N;
-    N->Loc = Loc;
+  while (Loc <= HeapCount / 2) {
+    Child = 2 * Loc;
+    if (Child < HeapCount && Heap[Child + 1]->Rank < Heap[Child]->Rank)
+      Child++;
+    if (N->Rank <= Heap[Child]->Rank)
+      break;
+    Heap[Loc] = Heap[Child];
+    Heap[Loc]->Loc = Loc;
+    Loc = Child;
+  }
+  Heap[Loc] = N;
+  N->Loc = Loc;
 }
 
 /*
@@ -79,18 +77,18 @@ void HeapSiftDown(Node *N)
  * is empty).
  */
 
-Node *HeapDeleteMin()
+Node* HeapDeleteMin()
 {
-    Node *Remove;
+  Node* Remove;
 
-    if (!HeapCount)
-        return 0;
-    Remove = Heap[1];
-    Heap[1] = Heap[HeapCount--];
-    Heap[1]->Loc = 1;
-    HeapSiftDown(Heap[1]);
-    Remove->Loc = 0;
-    return Remove;
+  if (!HeapCount)
+    return 0;
+  Remove = Heap[1];
+  Heap[1] = Heap[HeapCount--];
+  Heap[1]->Loc = 1;
+  HeapSiftDown(Heap[1]);
+  Remove->Loc = 0;
+  return Remove;
 }
 
 /*
@@ -98,28 +96,28 @@ Node *HeapDeleteMin()
  * When calling HeapInsert(N), node N must not belong to the heap.
  */
 
-void HeapInsert(Node *N)
+void HeapInsert(Node* N)
 {
-    HeapLazyInsert(N);
-    HeapSiftUp(N);
+  HeapLazyInsert(N);
+  HeapSiftUp(N);
 }
 
 /*
  * The HeapDelete function deletes a node N from the heap.
  */
 
-void HeapDelete(Node *N)
+void HeapDelete(Node* N)
 {
-    int Loc = N->Loc;
-    if (!Loc)
-        return;
-    Heap[Loc] = Heap[HeapCount--];
-    Heap[Loc]->Loc = Loc;
-    if (Heap[Loc]->Rank > N->Rank)
-        HeapSiftDown(Heap[Loc]);
-    else
-        HeapSiftUp(Heap[Loc]);
-    N->Loc = 0;
+  int Loc = N->Loc;
+  if (!Loc)
+    return;
+  Heap[Loc] = Heap[HeapCount--];
+  Heap[Loc]->Loc = Loc;
+  if (Heap[Loc]->Rank > N->Rank)
+    HeapSiftDown(Heap[Loc]);
+  else
+    HeapSiftUp(Heap[Loc]);
+  N->Loc = 0;
 }
 
 /*
@@ -129,11 +127,11 @@ void HeapDelete(Node *N)
  * When calling HeapLazyInsert(N), node N must not belong to the heap.
  */
 
-void HeapLazyInsert(Node *N)
+void HeapLazyInsert(Node* N)
 {
-    assert(HeapCount < HeapCapacity);
-    Heap[++HeapCount] = N;
-    N->Loc = HeapCount;
+  assert(HeapCount < HeapCapacity);
+  Heap[++HeapCount] = N;
+  N->Loc = HeapCount;
 }
 
 /*
@@ -142,7 +140,7 @@ void HeapLazyInsert(Node *N)
 
 void Heapify()
 {
-    int Loc;
-    for (Loc = HeapCount / 2; Loc >= 1; Loc--)
-        HeapSiftDown(Heap[Loc]);
+  int Loc;
+  for (Loc = HeapCount / 2; Loc >= 1; Loc--)
+    HeapSiftDown(Heap[Loc]);
 }

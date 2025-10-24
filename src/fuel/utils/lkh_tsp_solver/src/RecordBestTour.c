@@ -12,8 +12,8 @@
 
 void RecordBestTour()
 {
-    int i;
+  int i;
 
-    for (i = 0; i <= DimensionSaved; i++)
-        BestTour[i] = BetterTour[i];
+  for (i = 0; i <= DimensionSaved; i++)
+    BestTour[i] = BetterTour[i];
 }

@@ -15,14 +15,14 @@
  */
 
 #ifdef HAVE_GETRUSAGE
-#include <sys/time.h>
 #include <sys/resource.h>
+#include <sys/time.h>
 
 double GetTime()
 {
-    struct rusage ru;
-    getrusage(RUSAGE_SELF, &ru);
-    return ru.ru_utime.tv_sec + ru.ru_utime.tv_usec / 1000000.0;
+  struct rusage ru;
+  getrusage(RUSAGE_SELF, &ru);
+  return ru.ru_utime.tv_sec + ru.ru_utime.tv_usec / 1000000.0;
 }
 
 #else
@@ -31,7 +31,7 @@ double GetTime()
 
 double GetTime()
 {
-    return (double)clock() / CLOCKS_PER_SEC;
+  return (double)clock() / CLOCKS_PER_SEC;
 }
 
 #endif

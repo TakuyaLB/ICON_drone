@@ -7,9 +7,9 @@
  *
  */
 
-#include <vector>
-#include <string>
 #include <sstream>
+#include <string>
+#include <vector>
 
 #include "FBrief.h"
 
@@ -20,8 +20,8 @@ namespace DBoW2
 
   // --------------------------------------------------------------------------
 
-  void FBrief::meanValue(const std::vector<FBrief::pDescriptor> &descriptors,
-                         FBrief::TDescriptor &mean)
+  void FBrief::meanValue(const std::vector<FBrief::pDescriptor>& descriptors,
+                         FBrief::TDescriptor& mean)
   {
     mean.reset();
 
@@ -34,18 +34,15 @@ namespace DBoW2
     vector<int> counters(L, 0);
 
     vector<FBrief::pDescriptor>::const_iterator it;
-    for (it = descriptors.begin(); it != descriptors.end(); ++it)
-    {
-      const FBrief::TDescriptor &desc = **it;
-      for (int i = 0; i < L; ++i)
-      {
+    for (it = descriptors.begin(); it != descriptors.end(); ++it) {
+      const FBrief::TDescriptor& desc = **it;
+      for (int i = 0; i < L; ++i) {
         if (desc[i])
           counters[i]++;
       }
     }
 
-    for (int i = 0; i < L; ++i)
-    {
+    for (int i = 0; i < L; ++i) {
       if (counters[i] > N2)
         mean.set(i);
     }
@@ -53,15 +50,15 @@ namespace DBoW2
 
   // --------------------------------------------------------------------------
 
-  double FBrief::distance(const FBrief::TDescriptor &a,
-                          const FBrief::TDescriptor &b)
+  double FBrief::distance(const FBrief::TDescriptor& a,
+                          const FBrief::TDescriptor& b)
   {
     return (double)DVision::BRIEF::distance(a, b);
   }
 
   // --------------------------------------------------------------------------
 
-  std::string FBrief::toString(const FBrief::TDescriptor &a)
+  std::string FBrief::toString(const FBrief::TDescriptor& a)
   {
     // from boost::bitset
     string s;
@@ -71,7 +68,7 @@ namespace DBoW2
 
   // --------------------------------------------------------------------------
 
-  void FBrief::fromString(FBrief::TDescriptor &a, const std::string &s)
+  void FBrief::fromString(FBrief::TDescriptor& a, const std::string& s)
   {
     // from boost::bitset
     stringstream ss(s);
@@ -80,11 +77,10 @@ namespace DBoW2
 
   // --------------------------------------------------------------------------
 
-  void FBrief::toMat32F(const std::vector<TDescriptor> &descriptors,
-                        cv::Mat &mat)
+  void FBrief::toMat32F(const std::vector<TDescriptor>& descriptors,
+                        cv::Mat& mat)
   {
-    if (descriptors.empty())
-    {
+    if (descriptors.empty()) {
       mat.release();
       return;
     }
@@ -94,12 +90,10 @@ namespace DBoW2
 
     mat.create(N, L, CV_32F);
 
-    for (int i = 0; i < N; ++i)
-    {
-      const TDescriptor &desc = descriptors[i];
-      float *p = mat.ptr<float>(i);
-      for (int j = 0; j < L; ++j, ++p)
-      {
+    for (int i = 0; i < N; ++i) {
+      const TDescriptor& desc = descriptors[i];
+      float* p = mat.ptr<float>(i);
+      for (int j = 0; j < L; ++j, ++p) {
         *p = (desc[j] ? 1 : 0);
       }
     }

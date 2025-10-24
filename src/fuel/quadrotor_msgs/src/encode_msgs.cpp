@@ -4,8 +4,8 @@
 namespace quadrotor_msgs
 {
 
-  void encodeSO3Command(const quadrotor_msgs::SO3Command &so3_command,
-                        std::vector<uint8_t> &output)
+  void encodeSO3Command(const quadrotor_msgs::SO3Command& so3_command,
+                        std::vector<uint8_t>& output)
   {
     struct SO3_CMD_INPUT so3_cmd_input;
 
@@ -41,8 +41,8 @@ namespace quadrotor_msgs
     memcpy(&output[0], &so3_cmd_input, sizeof(so3_cmd_input));
   }
 
-  void encodeTRPYCommand(const quadrotor_msgs::TRPYCommand &trpy_command,
-                         std::vector<uint8_t> &output)
+  void encodeTRPYCommand(const quadrotor_msgs::TRPYCommand& trpy_command,
+                         std::vector<uint8_t>& output)
   {
     struct TRPY_CMD trpy_cmd_input;
     trpy_cmd_input.thrust = trpy_command.thrust * 1e4;
@@ -57,8 +57,8 @@ namespace quadrotor_msgs
     memcpy(&output[0], &trpy_cmd_input, sizeof(trpy_cmd_input));
   }
 
-  void encodePPRGains(const quadrotor_msgs::Gains &gains,
-                      std::vector<uint8_t> &output)
+  void encodePPRGains(const quadrotor_msgs::Gains& gains,
+                      std::vector<uint8_t>& output)
   {
     struct PPR_GAINS ppr_gains;
     ppr_gains.Kp = gains.Kp;
@@ -70,4 +70,4 @@ namespace quadrotor_msgs
     memcpy(&output[0], &ppr_gains, sizeof(ppr_gains));
   }
 
-}
+} // namespace quadrotor_msgs

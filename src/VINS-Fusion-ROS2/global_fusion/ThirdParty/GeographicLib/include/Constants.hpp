@@ -18,7 +18,7 @@
  * this particular packing of the components of the version number; see the
  * documentation for GEOGRAPHICLIB_VERSION, below.
  **********************************************************************/
-#define GEOGRAPHICLIB_VERSION_NUM(a, b, c) ((((a) * 10000 + (b)) * 100) + (c))
+#define GEOGRAPHICLIB_VERSION_NUM(a, b, c) ((((a)*10000 + (b)) * 100) + (c))
 
 /**
  * @relates GeographicLib::Constants
@@ -75,8 +75,7 @@
 #else
 #define GEOGRAPHICLIB_STATIC_ASSERT(cond, reason)      \
   {                                                    \
-    enum                                               \
-    {                                                  \
+    enum {                                             \
       GEOGRAPHICLIB_STATIC_ASSERT_ENUM = 1 / int(cond) \
     };                                                 \
   }
@@ -84,7 +83,7 @@
 #endif
 
 #if defined(_MSC_VER) && defined(GEOGRAPHICLIB_SHARED_LIB) && \
-    GEOGRAPHICLIB_SHARED_LIB
+  GEOGRAPHICLIB_SHARED_LIB
 #if GEOGRAPHICLIB_SHARED_LIB > 1
 #error GEOGRAPHICLIB_SHARED_LIB must be 0 or 1
 #elif defined(GeographicLib_EXPORTS)
@@ -111,9 +110,9 @@
 #define GEOGRAPHICLIB_DEPRECATED(msg)
 #endif
 
+#include "Math.hpp"
 #include <stdexcept>
 #include <string>
-#include "Math.hpp"
 
 /**
  * \brief Namespace for %GeographicLib
@@ -455,7 +454,7 @@ namespace GeographicLib
      * @param[in] msg a string message, which is accessible in the catch
      *   clause via what().
      **********************************************************************/
-    GeographicErr(const std::string &msg) : std::runtime_error(msg) {}
+    GeographicErr(const std::string& msg) : std::runtime_error(msg) {}
   };
 
 } // namespace GeographicLib

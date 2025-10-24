@@ -9,7 +9,7 @@ namespace fast_planner
   {
   }
 
-  void EDTEnvironment::setMap(shared_ptr<SDFMap> &map)
+  void EDTEnvironment::setMap(shared_ptr<SDFMap>& map)
   {
     this->sdf_map_ = map;
     resolution_inv_ = 1 / sdf_map_->getResolution();
@@ -25,7 +25,7 @@ namespace fast_planner
     this->obj_scale_ = scale;
   }
 
-  double EDTEnvironment::distToBox(int idx, const Eigen::Vector3d &pos, const double &time)
+  double EDTEnvironment::distToBox(int idx, const Eigen::Vector3d& pos, const double& time)
   {
     // Eigen::Vector3d pos_box = obj_prediction_->at(idx).evaluate(time);
     Eigen::Vector3d pos_box = obj_prediction_->at(idx).evaluateConstVel(time);
@@ -35,19 +35,17 @@ namespace fast_planner
 
     Eigen::Vector3d dist;
 
-    for (int i = 0; i < 3; i++)
-    {
+    for (int i = 0; i < 3; i++) {
       dist(i) = pos(i) >= box_min(i) && pos(i) <= box_max(i) ? 0.0 : std::min(fabs(pos(i) - box_min(i)), fabs(pos(i) - box_max(i)));
     }
 
     return dist.norm();
   }
 
-  double EDTEnvironment::minDistToAllBox(const Eigen::Vector3d &pos, const double &time)
+  double EDTEnvironment::minDistToAllBox(const Eigen::Vector3d& pos, const double& time)
   {
     double dist = 10000000.0;
-    for (int i = 0; i < obj_prediction_->size(); i++)
-    {
+    for (int i = 0; i < obj_prediction_->size(); i++) {
       double di = distToBox(i, pos, time);
       if (di < dist)
         dist = di;
@@ -64,8 +62,8 @@ namespace fast_planner
           dists[x][y][z] = sdf_map_->getDistance(pts[x][y][z]);
   }
 
-  void EDTEnvironment::interpolateTrilinear(double values[2][2][2], const Eigen::Vector3d &diff,
-                                            double &value, Eigen::Vector3d &grad)
+  void EDTEnvironment::interpolateTrilinear(double values[2][2][2], const Eigen::Vector3d& diff,
+                                            double& value, Eigen::Vector3d& grad)
   {
     // trilinear interpolation
     double v00 = (1 - diff(0)) * values[0][0][0] + diff(0) * values[1][0][0];
@@ -86,8 +84,8 @@ namespace fast_planner
     grad[0] *= resolution_inv_;
   }
 
-  void EDTEnvironment::evaluateEDTWithGrad(const Eigen::Vector3d &pos, double time, double &dist,
-                                           Eigen::Vector3d &grad)
+  void EDTEnvironment::evaluateEDTWithGrad(const Eigen::Vector3d& pos, double time, double& dist,
+                                           Eigen::Vector3d& grad)
   {
     // Eigen::Vector3d diff;
     // Eigen::Vector3d sur_pts[2][2][2];
@@ -98,15 +96,12 @@ namespace fast_planner
     dist = sdf_map_->getDistWithGrad(pos, grad);
   }
 
-  double EDTEnvironment::evaluateCoarseEDT(Eigen::Vector3d &pos, double time)
+  double EDTEnvironment::evaluateCoarseEDT(Eigen::Vector3d& pos, double time)
   {
     double d1 = sdf_map_->getDistance(pos);
-    if (time < 0.0)
-    {
+    if (time < 0.0) {
       return d1;
-    }
-    else
-    {
+    } else {
       double d2 = minDistToAllBox(pos, time);
       return std::min(d1, d2);
     }

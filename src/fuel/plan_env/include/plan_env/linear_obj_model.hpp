@@ -20,7 +20,7 @@ public:
 
   void update(double dt); // linear trippler integrator model
 
-  static bool collide(LinearObjModel &obj1, LinearObjModel &obj2);
+  static bool collide(LinearObjModel& obj1, LinearObjModel& obj2);
 
   // void setInput(Eigen::Vector3d acc) { acc_ = acc; }
   void setInput(Eigen::Vector3d vel)
@@ -129,8 +129,7 @@ void LinearObjModel::update(double dt)
 
   /* ---------- use vel as input ---------- */
   pos_ = p0 + v0 * dt;
-  for (int i = 0; i < 2; ++i)
-  {
+  for (int i = 0; i < 2; ++i) {
     pos_(i) = std::min(pos_(i), bound_(i));
     pos_(i) = std::max(pos_(i), -bound_(i));
   }
@@ -145,41 +144,35 @@ void LinearObjModel::update(double dt)
 
   /* ---------- reflect when collide with bound ---------- */
   const double tol = 0.1;
-  if (pos_(0) > bound_(0) - tol)
-  {
+  if (pos_(0) > bound_(0) - tol) {
     pos_(0) = bound_(0) - tol;
     vel_(0) = -vel_(0);
   }
-  if (pos_(0) < -bound_(0) + tol)
-  {
+  if (pos_(0) < -bound_(0) + tol) {
     pos_(0) = -bound_(0) + tol;
     vel_(0) = -vel_(0);
   }
 
-  if (pos_(1) > bound_(1) - tol)
-  {
+  if (pos_(1) > bound_(1) - tol) {
     pos_(1) = bound_(1) - tol;
     vel_(1) = -vel_(1);
   }
-  if (pos_(1) < -bound_(1) + tol)
-  {
+  if (pos_(1) < -bound_(1) + tol) {
     pos_(1) = -bound_(1) + tol;
     vel_(1) = -vel_(1);
   }
 
-  if (pos_(2) > bound_(2) - tol)
-  {
+  if (pos_(2) > bound_(2) - tol) {
     pos_(2) = bound_(2) - tol;
     vel_(2) = -vel_(2);
   }
-  if (pos_(2) < tol)
-  {
+  if (pos_(2) < tol) {
     pos_(2) = tol;
     vel_(2) = -vel_(2);
   }
 }
 
-bool LinearObjModel::collide(LinearObjModel &obj1, LinearObjModel &obj2)
+bool LinearObjModel::collide(LinearObjModel& obj1, LinearObjModel& obj2)
 {
   Eigen::Vector3d pos1, pos2, vel1, vel2, scale1, scale2;
   pos1 = obj1.getPosition();
@@ -195,29 +188,23 @@ bool LinearObjModel::collide(LinearObjModel &obj1, LinearObjModel &obj2)
                  fabs(pos1(1) - pos2(1)) < 0.5 * (scale1(1) + scale2(1)) &&
                  fabs(pos1(2) - pos2(2)) < 0.5 * (scale1(2) + scale2(2));
 
-  if (collide)
-  {
+  if (collide) {
     double tol[3];
     tol[0] = 0.5 * (scale1(0) + scale2(0)) - fabs(pos1(0) - pos2(0));
     tol[1] = 0.5 * (scale1(1) + scale2(1)) - fabs(pos1(1) - pos2(1));
     tol[2] = 0.5 * (scale1(2) + scale2(2)) - fabs(pos1(2) - pos2(2));
 
-    for (int i = 0; i < 3; ++i)
-    {
-      if (tol[i] < tol[(i + 1) % 3] && tol[i] < tol[(i + 2) % 3])
-      {
+    for (int i = 0; i < 3; ++i) {
+      if (tol[i] < tol[(i + 1) % 3] && tol[i] < tol[(i + 2) % 3]) {
         vel1(i) = -vel1(i);
         vel2(i) = -vel2(i);
         obj1.setVelocity(vel1(0), vel1(1), vel1(2));
         obj2.setVelocity(vel2(0), vel2(1), vel2(2));
 
-        if (pos1(i) >= pos2(i))
-        {
+        if (pos1(i) >= pos2(i)) {
           pos1(i) += tol[i];
           pos2(i) -= tol[i];
-        }
-        else
-        {
+        } else {
           pos1(i) -= tol[i];
           pos2(i) += tol[i];
         }
@@ -229,9 +216,7 @@ bool LinearObjModel::collide(LinearObjModel &obj1, LinearObjModel &obj2)
     }
 
     return true;
-  }
-  else
-  {
+  } else {
     return false;
   }
 }

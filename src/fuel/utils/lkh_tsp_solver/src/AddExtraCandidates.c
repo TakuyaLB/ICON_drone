@@ -14,41 +14,36 @@
 
 void AddExtraCandidates(int K, int CandidateSetType, int Symmetric)
 {
-    Candidate *Nt, *ExtraCandidateSet, **SavedCandidateSet;
-    Node *t;
+  Candidate *Nt, *ExtraCandidateSet, **SavedCandidateSet;
+  Node* t;
 
-    SavedCandidateSet =
-        (Candidate **)malloc((1 + DimensionSaved) *
-                             sizeof(Candidate *));
-    t = FirstNode;
-    do
-    {
-        SavedCandidateSet[t->Id] = t->CandidateSet;
-        t->CandidateSet = 0;
-    } while ((t = t->Suc) != FirstNode);
-    AddTourCandidates();
-    if (CandidateSetType == NN)
-    {
-        if ((CoordType == TWOD_COORDS && Distance != Distance_TOR_2D) ||
-            (CoordType == THREED_COORDS && Distance != Distance_TOR_3D))
-            CreateNearestNeighborCandidateSet(K);
-        else
-            CreateNNCandidateSet(K);
+  SavedCandidateSet =
+    (Candidate**)malloc((1 + DimensionSaved) *
+                        sizeof(Candidate*));
+  t = FirstNode;
+  do {
+    SavedCandidateSet[t->Id] = t->CandidateSet;
+    t->CandidateSet = 0;
+  } while ((t = t->Suc) != FirstNode);
+  AddTourCandidates();
+  if (CandidateSetType == NN) {
+    if ((CoordType == TWOD_COORDS && Distance != Distance_TOR_2D) ||
+        (CoordType == THREED_COORDS && Distance != Distance_TOR_3D))
+      CreateNearestNeighborCandidateSet(K);
+    else
+      CreateNNCandidateSet(K);
+  } else if (CandidateSetType == QUADRANT)
+    CreateQuadrantCandidateSet(K);
+  t = FirstNode;
+  do {
+    ExtraCandidateSet = t->CandidateSet;
+    t->CandidateSet = SavedCandidateSet[t->Id];
+    for (Nt = ExtraCandidateSet; Nt && Nt->To; Nt++) {
+      AddCandidate(t, Nt->To, Nt->Cost, Nt->Alpha);
+      if (Symmetric)
+        AddCandidate(Nt->To, t, Nt->Cost, Nt->Alpha);
     }
-    else if (CandidateSetType == QUADRANT)
-        CreateQuadrantCandidateSet(K);
-    t = FirstNode;
-    do
-    {
-        ExtraCandidateSet = t->CandidateSet;
-        t->CandidateSet = SavedCandidateSet[t->Id];
-        for (Nt = ExtraCandidateSet; Nt && Nt->To; Nt++)
-        {
-            AddCandidate(t, Nt->To, Nt->Cost, Nt->Alpha);
-            if (Symmetric)
-                AddCandidate(Nt->To, t, Nt->Cost, Nt->Alpha);
-        }
-        free(ExtraCandidateSet);
-    } while ((t = t->Suc) != FirstNode);
-    free(SavedCandidateSet);
+    free(ExtraCandidateSet);
+  } while ((t = t->Suc) != FirstNode);
+  free(SavedCandidateSet);
 }

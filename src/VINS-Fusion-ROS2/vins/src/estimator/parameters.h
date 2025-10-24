@@ -9,14 +9,14 @@
 
 #pragma once
 
-#include <rclcpp/rclcpp.hpp>
-#include <vector>
-#include <eigen3/Eigen/Dense>
 #include "../utility/utility.h"
-#include <opencv2/opencv.hpp>
-#include <opencv2/core/eigen.hpp>
+#include <eigen3/Eigen/Dense>
 #include <fstream>
 #include <map>
+#include <opencv2/core/eigen.hpp>
+#include <opencv2/opencv.hpp>
+#include <rclcpp/rclcpp.hpp>
+#include <vector>
 
 using namespace std;
 
@@ -74,26 +74,23 @@ extern int FLOW_BACK;
 
 void readParameters(std::string config_file);
 
-enum SIZE_PARAMETERIZATION
-{
-    SIZE_POSE = 7,
-    SIZE_SPEEDBIAS = 9,
-    SIZE_FEATURE = 1
+enum SIZE_PARAMETERIZATION {
+  SIZE_POSE = 7,
+  SIZE_SPEEDBIAS = 9,
+  SIZE_FEATURE = 1
 };
 
-enum StateOrder
-{
-    O_P = 0,
-    O_R = 3,
-    O_V = 6,
-    O_BA = 9,
-    O_BG = 12
+enum StateOrder {
+  O_P = 0,
+  O_R = 3,
+  O_V = 6,
+  O_BA = 9,
+  O_BG = 12
 };
 
-enum NoiseOrder
-{
-    O_AN = 0,
-    O_GN = 3,
-    O_AW = 6,
-    O_GW = 9
+enum NoiseOrder {
+  O_AN = 0,
+  O_GN = 3,
+  O_AW = 6,
+  O_GW = 9
 };

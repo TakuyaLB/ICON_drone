@@ -35,31 +35,25 @@ BRIEF::~BRIEF()
 
 // ---------------------------------------------------------------------------
 
-void BRIEF::compute(const cv::Mat &image,
-                    const std::vector<cv::KeyPoint> &points,
-                    vector<bitset> &descriptors,
+void BRIEF::compute(const cv::Mat& image,
+                    const std::vector<cv::KeyPoint>& points,
+                    vector<bitset>& descriptors,
                     bool treat_image) const
 {
   const float sigma = 2.f;
   const cv::Size ksize(9, 9);
 
   cv::Mat im;
-  if (treat_image)
-  {
+  if (treat_image) {
     cv::Mat aux;
-    if (image.depth() == 3)
-    {
+    if (image.depth() == 3) {
       cv::cvtColor(image, aux, cv::COLOR_RGB2GRAY);
-    }
-    else
-    {
+    } else {
       aux = image;
     }
 
     cv::GaussianBlur(aux, im, ksize, sigma, sigma);
-  }
-  else
-  {
+  } else {
     im = image;
   }
 
@@ -78,28 +72,24 @@ void BRIEF::compute(const cv::Mat &image,
   int x1, y1, x2, y2;
 
   dit = descriptors.begin();
-  for (kit = points.begin(); kit != points.end(); ++kit, ++dit)
-  {
+  for (kit = points.begin(); kit != points.end(); ++kit, ++dit) {
     dit->resize(m_bit_length);
     dit->reset();
 
-    for (unsigned int i = 0; i < m_x1.size(); ++i)
-    {
+    for (unsigned int i = 0; i < m_x1.size(); ++i) {
       x1 = (int)(kit->pt.x + m_x1[i]);
       y1 = (int)(kit->pt.y + m_y1[i]);
       x2 = (int)(kit->pt.x + m_x2[i]);
       y2 = (int)(kit->pt.y + m_y2[i]);
 
-      if (x1 >= 0 && x1 < W && y1 >= 0 && y1 < H && x2 >= 0 && x2 < W && y2 >= 0 && y2 < H)
-      {
-        if (im.ptr<unsigned char>(y1)[x1] < im.ptr<unsigned char>(y2)[x2])
-        {
+      if (x1 >= 0 && x1 < W && y1 >= 0 && y1 < H && x2 >= 0 && x2 < W && y2 >= 0 && y2 < H) {
+        if (im.ptr<unsigned char>(y1)[x1] < im.ptr<unsigned char>(y2)[x2]) {
           dit->set(i);
         }
       } // if (x,y)_1 and (x,y)_2 are in the image
 
     } // for each (x,y)
-  } // for each keypoint
+  }   // for each keypoint
 }
 
 // ---------------------------------------------------------------------------
@@ -125,36 +115,30 @@ void BRIEF::generateTestPoints()
 
   DUtils::Random::SeedRandOnce();
 
-  for (int i = 0; i < m_bit_length; ++i)
-  {
+  for (int i = 0; i < m_bit_length; ++i) {
     int x1, y1, x2, y2;
 
-    do
-    {
+    do {
       x1 = DUtils::Random::RandomGaussianValue(g_mean, g_sigma);
     } while (x1 > max_v || x1 < -max_v);
 
-    do
-    {
+    do {
       y1 = DUtils::Random::RandomGaussianValue(g_mean, g_sigma);
     } while (y1 > max_v || y1 < -max_v);
 
     float meanx, meany;
     if (m_type == RANDOM)
       meanx = meany = g_mean;
-    else
-    {
+    else {
       meanx = x1;
       meany = y1;
     }
 
-    do
-    {
+    do {
       x2 = DUtils::Random::RandomGaussianValue(meanx, sigma2);
     } while (x2 > max_v || x2 < -max_v);
 
-    do
-    {
+    do {
       y2 = DUtils::Random::RandomGaussianValue(meany, sigma2);
     } while (y2 > max_v || y2 < -max_v);
 

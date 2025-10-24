@@ -7,8 +7,8 @@
 #include <pcl_conversions/pcl_conversions.h>
 
 #include <Eigen/Core>
-#include <vector>
 #include <cmath>
+#include <vector>
 
 class CloudProcessor : public rclcpp::Node
 {
@@ -20,16 +20,16 @@ public:
 
     // Create publisher and subscriber
     cloud_pub_ = this->create_publisher<sensor_msgs::msg::PointCloud2>(
-        "/process_msg/global_cloud", 10);
+      "/process_msg/global_cloud", 10);
     cloud_sub_ = this->create_subscription<sensor_msgs::msg::PointCloud2>(
-        "/map_generator/global_cloud", 10,
-        std::bind(&CloudProcessor::cloudCallback, this, std::placeholders::_1));
+      "/map_generator/global_cloud", 10,
+      std::bind(&CloudProcessor::cloudCallback, this, std::placeholders::_1));
 
     RCLCPP_WARN(this->get_logger(), "[process_msg]: ready.");
   }
 
 private:
-  void inflatePoint(const Eigen::Vector3d &pt, int step, std::vector<Eigen::Vector3d> &pts)
+  void inflatePoint(const Eigen::Vector3d& pt, int step, std::vector<Eigen::Vector3d>& pts)
   {
     const double res = 0.1;
     for (int x = -step; x <= step; ++x)
@@ -41,8 +41,7 @@ private:
   void cloudCallback(const sensor_msgs::msg::PointCloud2::SharedPtr msg)
   {
     auto tn = this->now();
-    if ((tn - last_cloud_time_).seconds() < 5.0)
-    {
+    if ((tn - last_cloud_time_).seconds() < 5.0) {
       return;
     }
     last_cloud_time_ = tn;
@@ -51,8 +50,7 @@ private:
     pcl::PointCloud<pcl::PointXYZ> inflated_pts;
     pcl::fromROSMsg(*msg, pts);
 
-    for (const auto &p : pts.points)
-    {
+    for (const auto& p : pts.points) {
       Eigen::Vector3d pt(p.x, p.y, p.z);
 
       // Grid snapping to resolution 0.1
@@ -64,7 +62,7 @@ private:
       std::vector<Eigen::Vector3d> inflated;
       inflatePoint(pt, 1, inflated);
 
-      for (const auto &pi : inflated)
+      for (const auto& pi : inflated)
         inflated_pts.emplace_back(pcl::PointXYZ(pi.x(), pi.y(), pi.z()));
     }
 
@@ -84,7 +82,7 @@ private:
   rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr cloud_sub_;
 };
 
-int main(int argc, char **argv)
+int main(int argc, char** argv)
 {
   rclcpp::init(argc, argv);
   rclcpp::spin(std::make_shared<CloudProcessor>());

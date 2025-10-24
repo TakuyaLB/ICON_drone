@@ -11,9 +11,9 @@
 #define __D_T_FEATURE_VECTOR__
 
 #include "BowVector.h"
+#include <iostream>
 #include <map>
 #include <vector>
-#include <iostream>
 
 namespace DBoW2
 {
@@ -45,7 +45,7 @@ namespace DBoW2
      * @param out stream
      * @param v feature vector
      */
-    friend std::ostream &operator<<(std::ostream &out, const FeatureVector &v);
+    friend std::ostream& operator<<(std::ostream& out, const FeatureVector& v);
   };
 
 } // namespace DBoW2

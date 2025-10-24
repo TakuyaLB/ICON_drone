@@ -2,12 +2,12 @@
 #define _PLAN_CONTAINER_H_
 
 #include <Eigen/Eigen>
-#include <vector>
-#include <rclcpp/rclcpp.hpp>
-#include <bspline/non_uniform_bspline.h>
-#include <poly_traj/polynomial_traj.h>
-#include <path_searching/topo_prm.h>
 #include <active_perception/traj_visibility.h>
+#include <bspline/non_uniform_bspline.h>
+#include <path_searching/topo_prm.h>
+#include <poly_traj/polynomial_traj.h>
+#include <rclcpp/rclcpp.hpp>
+#include <vector>
 
 using std::vector;
 
@@ -39,7 +39,7 @@ namespace fast_planner
       return fabs(local_end_time_ - global_duration_) < 1e-3;
     }
 
-    void setGlobalTraj(const PolynomialTraj &traj, const rclcpp::Time &time)
+    void setGlobalTraj(const PolynomialTraj& traj, const rclcpp::Time& time)
     {
       global_traj_ = traj;
       global_duration_ = global_traj_.getTotalTime();
@@ -52,8 +52,8 @@ namespace fast_planner
       last_time_inc_ = 0.0;
     }
 
-    void setLocalTraj(const NonUniformBspline &traj, const double &local_ts, const double &local_te,
-                      const double &time_change)
+    void setLocalTraj(const NonUniformBspline& traj, const double& local_ts, const double& local_te,
+                      const double& time_change)
     {
       local_traj_.resize(3);
       local_traj_[0] = traj;
@@ -67,7 +67,7 @@ namespace fast_planner
       last_time_inc_ = time_change;
     }
 
-    Eigen::Vector3d getState(const double &t, const int &k)
+    Eigen::Vector3d getState(const double& t, const int& k)
     {
       if (t >= -1e-3 && t <= local_start_time_)
         return global_traj_.evaluate(t - time_change_ + last_time_inc_, k);
@@ -78,12 +78,11 @@ namespace fast_planner
     }
 
     // Get data required to parameterize a Bspline within a duration
-    void getTrajInfoInDuration(const double &start_t, const double &duration, const double &dt,
-                               vector<Eigen::Vector3d> &point_set,
-                               vector<Eigen::Vector3d> &start_end_derivative)
+    void getTrajInfoInDuration(const double& start_t, const double& duration, const double& dt,
+                               vector<Eigen::Vector3d>& point_set,
+                               vector<Eigen::Vector3d>& start_end_derivative)
     {
-      for (double tp = 0.0; tp <= duration + 1e-4; tp += dt)
-      {
+      for (double tp = 0.0; tp <= duration + 1e-4; tp += dt) {
         auto cur_pt = getState(start_t + tp, 0);
         point_set.push_back(cur_pt);
       }
@@ -94,9 +93,9 @@ namespace fast_planner
     }
 
     // Get data required to parameterize a Bspline within a sphere
-    void getTrajInfoInSphere(const double &start_t, const double &radius, const double &dist_pt,
-                             vector<Eigen::Vector3d> &point_set,
-                             vector<Eigen::Vector3d> &start_end_derivative, double &dt, double &duration)
+    void getTrajInfoInSphere(const double& start_t, const double& radius, const double& dist_pt,
+                             vector<Eigen::Vector3d>& point_set,
+                             vector<Eigen::Vector3d>& start_end_derivative, double& dt, double& duration)
     {
       double segment_len = 0.0;                        // Length of the truncated segment
       double segment_time = 0.0;                       // Duration of the truncated segment
@@ -106,8 +105,7 @@ namespace fast_planner
 
       // Search the time at which distance to current position is larger than a threshold
       const double delta_t = 0.2;
-      while ((cur_pt - first_pt).norm() < radius && start_t + segment_time < global_duration_ - 1e-3)
-      {
+      while ((cur_pt - first_pt).norm() < radius && start_t + segment_time < global_duration_ - 1e-3) {
         segment_time = min(segment_time + delta_t, global_duration_ - start_t);
         cur_pt = getState(start_t + segment_time, 0);
         segment_len += (cur_pt - prev_pt).norm();
@@ -123,8 +121,7 @@ namespace fast_planner
     }
   };
 
-  struct PlanParameters
-  {
+  struct PlanParameters {
     /* planning algorithm parameters */
     double max_vel_, max_acc_, max_jerk_; // physical limits
     double accept_vel_, accept_acc_;
@@ -143,8 +140,7 @@ namespace fast_planner
     double time_adjust_ = 0.0;
   };
 
-  struct LocalTrajData
-  {
+  struct LocalTrajData {
     /* info of generated traj */
 
     int traj_id_;
@@ -152,12 +148,11 @@ namespace fast_planner
     rclcpp::Time start_time_;
     Eigen::Vector3d start_pos_;
     NonUniformBspline position_traj_, velocity_traj_, acceleration_traj_, yaw_traj_, yawdot_traj_,
-        yawdotdot_traj_;
+      yawdotdot_traj_;
   };
 
   // structure of trajectory info
-  struct LocalTrajState
-  {
+  struct LocalTrajState {
     Eigen::Vector3d pos, vel, acc;
     double yaw, yawdot;
     int id;
@@ -178,42 +173,34 @@ namespace fast_planner
     {
     }
 
-    void addTraj(const LocalTrajData &traj)
+    void addTraj(const LocalTrajData& traj)
     {
-      if (traj1_.traj_id_ == 0)
-      {
+      if (traj1_.traj_id_ == 0) {
         // receive the first traj, save in traj1
         traj1_ = traj;
-      }
-      else
-      {
+      } else {
         traj2_ = traj;
       }
     }
 
-    bool evaluate(const rclcpp::Time &time, LocalTrajState &traj_state)
+    bool evaluate(const rclcpp::Time& time, LocalTrajState& traj_state)
     {
-      if (traj1_.traj_id_ == 0)
-      {
+      if (traj1_.traj_id_ == 0) {
         // not receive traj yet
         return false;
       }
 
-      if (traj2_.traj_id_ != 0 && time > traj2_.start_time_)
-      {
+      if (traj2_.traj_id_ != 0 && time > traj2_.start_time_) {
         // have traj2 AND time within range of traj2. should use traj2 now
         traj1_ = traj2_;
         traj2_.traj_id_ = 0;
       }
 
       double t_cur = (time - traj1_.start_time_).seconds();
-      if (t_cur < 0)
-      {
+      if (t_cur < 0) {
         cout << "[Traj server]: invalid time." << endl;
         return false;
-      }
-      else if (t_cur < traj1_.duration_)
-      {
+      } else if (t_cur < traj1_.duration_) {
         // time within range of traj 1
         traj_state.pos = traj1_.position_traj_.evaluateDeBoorT(t_cur);
         traj_state.vel = traj1_.velocity_traj_.evaluateDeBoorT(t_cur);
@@ -222,9 +209,7 @@ namespace fast_planner
         traj_state.yawdot = traj1_.yawdot_traj_.evaluateDeBoorT(t_cur)[0];
         traj_state.id = traj1_.traj_id_;
         return true;
-      }
-      else
-      {
+      } else {
         traj_state.pos = traj1_.position_traj_.evaluateDeBoorT(traj1_.duration_);
         traj_state.vel.setZero();
         traj_state.acc.setZero();
@@ -238,13 +223,11 @@ namespace fast_planner
     void resetDuration()
     {
       auto now = rclcpp::Clock(RCL_ROS_TIME).now();
-      if (traj1_.traj_id_ != 0)
-      {
+      if (traj1_.traj_id_ != 0) {
         double t_stop = (now - traj1_.start_time_).seconds();
         traj1_.duration_ = min(t_stop, traj1_.duration_);
       }
-      if (traj2_.traj_id_ != 0)
-      {
+      if (traj2_.traj_id_ != 0) {
         double t_stop = (now - traj2_.start_time_).seconds();
         traj2_.duration_ = min(t_stop, traj2_.duration_);
       }
@@ -304,9 +287,9 @@ namespace fast_planner
       topo_select_paths_.clear();
     }
 
-    void addTopoPaths(list<GraphNode::Ptr> &graph, vector<vector<Eigen::Vector3d>> &paths,
-                      vector<vector<Eigen::Vector3d>> &filtered_paths,
-                      vector<vector<Eigen::Vector3d>> &selected_paths)
+    void addTopoPaths(list<GraphNode::Ptr>& graph, vector<vector<Eigen::Vector3d>>& paths,
+                      vector<vector<Eigen::Vector3d>>& filtered_paths,
+                      vector<vector<Eigen::Vector3d>>& selected_paths)
     {
       topo_graph_ = graph;
       topo_paths_ = paths;

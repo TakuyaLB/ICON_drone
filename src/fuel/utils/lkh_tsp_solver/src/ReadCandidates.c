@@ -22,57 +22,54 @@
 
 int ReadCandidates(int MaxCandidates)
 {
-    FILE *CandidateFile = 0;
-    Node *From, *To;
-    int Dimension, i, f, Id, Alpha, Count;
+  FILE* CandidateFile = 0;
+  Node *From, *To;
+  int Dimension, i, f, Id, Alpha, Count;
 
-    if (CandidateFiles == 0 ||
-        (CandidateFiles == 1 &&
-         !(CandidateFile = fopen(CandidateFileName[0], "r"))))
-        return 0;
-    Dimension = ProblemType != ATSP ? DimensionSaved : 2 * DimensionSaved;
-    for (f = 0; f < CandidateFiles; f++)
-    {
-        if (CandidateFiles >= 2 &&
-            !(CandidateFile = fopen(CandidateFileName[f], "r")))
-            eprintf("Cannot open CANDIDATE_FILE: \"%s\"",
-                    CandidateFileName[f]);
-        if (TraceLevel >= 1)
-            printff("Reading CANDIDATE_FILE: \"%s\" ... ",
-                    CandidateFileName[f]);
-        fscanint(CandidateFile, &i);
-        if (i != Dimension)
-            eprintf("CANDIDATE_FILE \"%s\" does not match problem",
-                    CandidateFileName[f]);
-        while (fscanint(CandidateFile, &Id) == 1 && Id != -1)
-        {
-            assert(Id >= 1 && Id <= Dimension);
-            From = &NodeSet[Id];
-            fscanint(CandidateFile, &Id);
-            assert(Id >= 0 && Id <= Dimension);
-            if (Id > 0)
-                From->Dad = &NodeSet[Id];
-            assert(From != From->Dad);
-            fscanint(CandidateFile, &Count);
-            assert(Count >= 0 && Count < Dimension);
-            if (!From->CandidateSet)
-                From->CandidateSet =
-                    (Candidate *)calloc(Count + 1, sizeof(Candidate));
-            for (i = 0; i < Count; i++)
-            {
-                fscanint(CandidateFile, &Id);
-                assert(Id >= 1 && Id <= Dimension);
-                To = &NodeSet[Id];
-                fscanint(CandidateFile, &Alpha);
-                AddCandidate(From, To, D(From, To), Alpha);
-            }
-        }
-        fclose(CandidateFile);
-        if (TraceLevel >= 1)
-            ;
+  if (CandidateFiles == 0 ||
+      (CandidateFiles == 1 &&
+       !(CandidateFile = fopen(CandidateFileName[0], "r"))))
+    return 0;
+  Dimension = ProblemType != ATSP ? DimensionSaved : 2 * DimensionSaved;
+  for (f = 0; f < CandidateFiles; f++) {
+    if (CandidateFiles >= 2 &&
+        !(CandidateFile = fopen(CandidateFileName[f], "r")))
+      eprintf("Cannot open CANDIDATE_FILE: \"%s\"",
+              CandidateFileName[f]);
+    if (TraceLevel >= 1)
+      printff("Reading CANDIDATE_FILE: \"%s\" ... ",
+              CandidateFileName[f]);
+    fscanint(CandidateFile, &i);
+    if (i != Dimension)
+      eprintf("CANDIDATE_FILE \"%s\" does not match problem",
+              CandidateFileName[f]);
+    while (fscanint(CandidateFile, &Id) == 1 && Id != -1) {
+      assert(Id >= 1 && Id <= Dimension);
+      From = &NodeSet[Id];
+      fscanint(CandidateFile, &Id);
+      assert(Id >= 0 && Id <= Dimension);
+      if (Id > 0)
+        From->Dad = &NodeSet[Id];
+      assert(From != From->Dad);
+      fscanint(CandidateFile, &Count);
+      assert(Count >= 0 && Count < Dimension);
+      if (!From->CandidateSet)
+        From->CandidateSet =
+          (Candidate*)calloc(Count + 1, sizeof(Candidate));
+      for (i = 0; i < Count; i++) {
+        fscanint(CandidateFile, &Id);
+        assert(Id >= 1 && Id <= Dimension);
+        To = &NodeSet[Id];
+        fscanint(CandidateFile, &Alpha);
+        AddCandidate(From, To, D(From, To), Alpha);
+      }
     }
-    ResetCandidateSet();
-    if (MaxCandidates > 0)
-        TrimCandidateSet(MaxCandidates);
-    return 1;
+    fclose(CandidateFile);
+    if (TraceLevel >= 1)
+      ;
+  }
+  ResetCandidateSet();
+  if (MaxCandidates > 0)
+    TrimCandidateSet(MaxCandidates);
+  return 1;
 }

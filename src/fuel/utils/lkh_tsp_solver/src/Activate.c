@@ -20,23 +20,23 @@ int AscentCandidates;
 int BackboneTrials;
 int Backtracking;
 GainType BestCost;
-int *BestTour;
+int* BestTour;
 GainType BetterCost;
-int *BetterTour;
+int* BetterTour;
 int CacheMask;
-int *CacheVal;
-int *CacheSig;
+int* CacheVal;
+int* CacheSig;
 int CandidateFiles;
-int *CostMatrix;
+int* CostMatrix;
 int Dimension;
 int DimensionSaved;
 int EdgeFiles;
 double Excess;
 int ExtraCandidates;
 Node *FirstActive, *LastActive;
-Node *FirstNode;
-Segment *FirstSegment;
-SSegment *FirstSSegment;
+Node* FirstNode;
+Segment* FirstSegment;
+SSegment* FirstSSegment;
 int Gain23Used;
 int GainCriterionUsed;
 double GridSize;
@@ -45,12 +45,12 @@ int SGroupSize;
 int Groups;
 int SGroups;
 unsigned Hash;
-Node **Heap;
-HashTable *HTable;
+Node** Heap;
+HashTable* HTable;
 int InitialPeriod;
 int InitialStepSize;
 double InitialTourFraction;
-char *LastLine;
+char* LastLine;
 double LowerBound;
 int Kicks;
 int KickType;
@@ -62,7 +62,7 @@ int MaxSwaps;
 int MaxTrials;
 int MergeTourFiles;
 int MoveType;
-Node *NodeSet;
+Node* NodeSet;
 int Norm;
 int NonsequentialMoveType;
 GainType Optimum;
@@ -75,7 +75,7 @@ int POPMUSIC_MaxNeighbors;
 int POPMUSIC_SampleSize;
 int POPMUSIC_Solutions;
 int POPMUSIC_Trials;
-unsigned *Rand;
+unsigned* Rand;
 int Recombination;
 int RestrictedSearch;
 short Reversed;
@@ -87,34 +87,34 @@ int Subgradient;
 int SubproblemSize;
 int SubsequentMoveType;
 int SubsequentPatching;
-SwapRecord *SwapStack;
+SwapRecord* SwapStack;
 int Swaps;
 double TimeLimit;
 int TraceLevel;
 int Trial;
 char *ParameterFileName, *ProblemFileName, *PiFileName, *TourFileName, *OutputTourFileName,
-    *InputTourFileName, **CandidateFileName, **EdgeFileName, *InitialTourFileName,
-    *SubproblemTourFileName, **MergeTourFileName;
+  *InputTourFileName, **CandidateFileName, **EdgeFileName, *InitialTourFileName,
+  *SubproblemTourFileName, **MergeTourFileName;
 char *Name, *Type, *EdgeWeightType, *EdgeWeightFormat, *EdgeDataFormat, *NodeCoordType, *DisplayDataType;
 int CandidateSetSymmetric, CandidateSetType, CoordType, DelaunayPartitioning, DelaunayPure,
-    ExtraCandidateSetSymmetric, ExtraCandidateSetType, InitialTourAlgorithm, KarpPartitioning,
-    KCenterPartitioning, KMeansPartitioning, MoorePartitioning, PatchingAExtended, PatchingARestricted,
-    PatchingCExtended, PatchingCRestricted, ProblemType, RohePartitioning, SierpinskiPartitioning,
-    SubproblemBorders, SubproblemsCompressed, WeightType, WeightFormat;
+  ExtraCandidateSetSymmetric, ExtraCandidateSetType, InitialTourAlgorithm, KarpPartitioning,
+  KCenterPartitioning, KMeansPartitioning, MoorePartitioning, PatchingAExtended, PatchingARestricted,
+  PatchingCExtended, PatchingCRestricted, ProblemType, RohePartitioning, SierpinskiPartitioning,
+  SubproblemBorders, SubproblemsCompressed, WeightType, WeightFormat;
 
 FILE *ParameterFile, *ProblemFile, *PiFile, *InputTourFile, *TourFile, *InitialTourFile,
-    *SubproblemTourFile, **MergeTourFile;
+  *SubproblemTourFile, **MergeTourFile;
 CostFunction Distance, D, C, c;
 MoveFunction BestMove, BacktrackMove, BestSubsequentMove;
 MergeTourFunction MergeWithTour;
 
-void Activate(Node *N)
+void Activate(Node* N)
 {
-    if (N->Next != 0)
-        return;
-    if (FirstActive == 0)
-        FirstActive = LastActive = N;
-    else
-        LastActive = LastActive->Next = N;
-    LastActive->Next = FirstActive;
+  if (N->Next != 0)
+    return;
+  if (FirstActive == 0)
+    FirstActive = LastActive = N;
+  else
+    LastActive = LastActive->Next = N;
+  LastActive->Next = FirstActive;
 }

@@ -110,8 +110,7 @@ int VoxelMap::getOccupancy(const Eigen::Vector3d& pos)
 // similar to getOccupancy, but with inflation
 int VoxelMap::getInflateOccupancy(const Eigen::Vector3i& idx)
 {
-  if (!isInMap(idx))
-  {
+  if (!isInMap(idx)) {
     Eigen::Vector3d pos;
     indexToPos(idx, pos);
     RCLCPP_INFO(logger_, "Checking inflated occupancy of a voxel outside the map, pos: [%f, %f, %f], idx: [%d, %d, %d]", pos(0), pos(1), pos(2), idx(0), idx(1), idx(2));
@@ -131,8 +130,7 @@ int VoxelMap::getInflateOccupancy(const Eigen::Vector3d& pos)
 double VoxelMap::getDistance(const Eigen::Vector3i& id)
 {
   std::lock_guard<std::mutex> g(mtx_);
-  if (!isInMap(id))
-  {
+  if (!isInMap(id)) {
     Eigen::Vector3d pos;
     indexToPos(id, pos);
     RCLCPP_INFO(logger_, "Checking getDistance of a voxel outside the map, pos: [%f, %f, %f], idx: [%d, %d, %d]", pos(0), pos(1), pos(2), id(0), id(1), id(2));
@@ -154,8 +152,7 @@ double VoxelMap::getDistance(const Eigen::Vector3d& pos)
 // returns the signed distance field and assigns the gradient to grad using trilinear interpolation;
 void VoxelMap::getDistWithGrad(const Eigen::Vector3d& pos, Eigen::Vector3d& grad, double& dist_to_obs)
 {
-  if (!isInMap(pos))
-  {
+  if (!isInMap(pos)) {
     grad.setZero(); // if pos is out of the map, grad is set to zero and 0 is returned
     dist_to_obs = 0.0;
   }
@@ -173,8 +170,7 @@ void VoxelMap::getDistWithGrad(const Eigen::Vector3d& pos, Eigen::Vector3d& grad
   double values[2][2][2];
   for (int x = 0; x < 2; x++)
     for (int y = 0; y < 2; y++)
-      for (int z = 0; z < 2; z++)
-      {
+      for (int z = 0; z < 2; z++) {
         Eigen::Vector3i current_idx = idx + Eigen::Vector3i(x, y, z);
         if (isInMap(current_idx))
           values[x][y][z] = distance_buffer_[toAddress(current_idx)];

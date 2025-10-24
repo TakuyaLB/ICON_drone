@@ -13,8 +13,7 @@
 
 namespace ctrl_manager
 {
-  enum Status
-  {
+  enum Status {
     IDLE,
     NEW_TARGET,
     EXECUTING,
@@ -22,8 +21,7 @@ namespace ctrl_manager
     LANDING
   };
 
-  struct OdomWorld
-  {
+  struct OdomWorld {
     Eigen::Vector3d odom_pos = Eigen::Vector3d::Zero();
     Eigen::Vector3d odom_vel = Eigen::Vector3d::Zero();
     Eigen::Quaterniond odom_orient = Eigen::Quaterniond::Identity();

@@ -6,10 +6,10 @@
 #include <geometry_msgs/msg/pose_stamped.hpp>
 #include <iostream>
 #include <list>
-#include <rclcpp/rclcpp.hpp>
-#include <visualization_msgs/msg/marker.hpp>
 #include <memory>
+#include <rclcpp/rclcpp.hpp>
 #include <vector>
+#include <visualization_msgs/msg/marker.hpp>
 
 using std::cout;
 using std::endl;
@@ -35,7 +35,7 @@ namespace fast_planner
     PolynomialPrediction() {}
     ~PolynomialPrediction() {}
 
-    void setPolynomial(const vector<Eigen::Matrix<double, 6, 1>> &pls)
+    void setPolynomial(const vector<Eigen::Matrix<double, 6, 1>>& pls)
     {
       polys = pls;
     }
@@ -94,7 +94,7 @@ namespace fast_planner
       history_.clear();
     }
 
-    void getHistory(list<Eigen::Vector4d> &his)
+    void getHistory(list<Eigen::Vector4d>& his)
     {
       his = history_;
     }

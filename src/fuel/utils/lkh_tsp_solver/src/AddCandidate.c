@@ -14,33 +14,32 @@
  * OrderCandidateSet.
  */
 
-int AddCandidate(Node *From, Node *To, int Cost, int Alpha)
+int AddCandidate(Node* From, Node* To, int Cost, int Alpha)
 {
-    int Count;
-    Candidate *NFrom;
+  int Count;
+  Candidate* NFrom;
 
-    if (From->Subproblem != FirstNode->Subproblem)
-        return 0;
-    if (From->CandidateSet == 0)
-        From->CandidateSet = (Candidate *)calloc(3, sizeof(Candidate));
-    if (From == To || To->Subproblem != FirstNode->Subproblem ||
-        !IsPossibleCandidate(From, To))
-        return 0;
-    Count = 0;
-    for (NFrom = From->CandidateSet; NFrom->To && NFrom->To != To; NFrom++)
-        Count++;
-    if (NFrom->To)
-    {
-        if (NFrom->Alpha == INT_MAX)
-            NFrom->Alpha = Alpha;
-        return 0;
-    }
-    NFrom->Cost = Cost;
-    NFrom->Alpha = Alpha;
-    NFrom->To = To;
-    From->CandidateSet =
-        (Candidate *)realloc(From->CandidateSet,
-                             (Count + 2) * sizeof(Candidate));
-    From->CandidateSet[Count + 1].To = 0;
-    return 1;
+  if (From->Subproblem != FirstNode->Subproblem)
+    return 0;
+  if (From->CandidateSet == 0)
+    From->CandidateSet = (Candidate*)calloc(3, sizeof(Candidate));
+  if (From == To || To->Subproblem != FirstNode->Subproblem ||
+      !IsPossibleCandidate(From, To))
+    return 0;
+  Count = 0;
+  for (NFrom = From->CandidateSet; NFrom->To && NFrom->To != To; NFrom++)
+    Count++;
+  if (NFrom->To) {
+    if (NFrom->Alpha == INT_MAX)
+      NFrom->Alpha = Alpha;
+    return 0;
+  }
+  NFrom->Cost = Cost;
+  NFrom->Alpha = Alpha;
+  NFrom->To = To;
+  From->CandidateSet =
+    (Candidate*)realloc(From->CandidateSet,
+                        (Count + 2) * sizeof(Candidate));
+  From->CandidateSet[Count + 1].To = 0;
+  return 1;
 }

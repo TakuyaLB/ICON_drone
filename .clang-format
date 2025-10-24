@@ -9,7 +9,7 @@ IndentWidth: 2
 TabWidth: 2
 ContinuationIndentWidth: 2 # for indenting multiple lines
 ConstructorInitializerIndentWidth: 0 # same as above, but for initializer lists in constructors
-BreakBeforeBraces: Allman # break before braces except for function, class and namespace definitions
+BreakBeforeBraces: Linux # break before braces except for function, class and namespace definitions
 AllowShortIfStatementsOnASingleLine: true
 IndentCaseLabels: false
 ColumnLimit: 0 # i.e., no column limit

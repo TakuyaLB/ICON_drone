@@ -23,8 +23,7 @@ Astar::Astar(const utilities::AllParams& params, const std::shared_ptr<VoxelMap>
   RCLCPP_INFO(logger_, "Astar map size: %f, %f, %f", map_size_3d_(0), map_size_3d_(1), map_size_3d_(2));
 
   path_node_pool_.resize(allocate_num_);
-  for (int i = 0; i < allocate_num_; i++)
-  {
+  for (int i = 0; i < allocate_num_; i++) {
     path_node_pool_[i] = new Node;
   }
   use_node_num_ = 0;
@@ -64,21 +63,18 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
   const auto t1 = rclcpp::Clock(RCL_ROS_TIME).now();
 
   /* ---------- search loop ---------- */
-  while (!open_set_.empty())
-  {
+  while (!open_set_.empty()) {
     cur_node = open_set_.top();
     bool reach_end = abs(cur_node->index(0) - end_index(0)) <= 1 &&
                      abs(cur_node->index(1) - end_index(1)) <= 1 && abs(cur_node->index(2) - end_index(2)) <= 1;
-    if (reach_end)
-    {
+    if (reach_end) {
       backtrack(cur_node, end_pt);
       // RCLCPP_INFO(logger_, "Astar success, path size: %d", static_cast<int>(path_nodes_.size()));
       return REACH_END;
     }
 
     // Early termination if time up
-    if ((rclcpp::Clock(RCL_ROS_TIME).now() - t1).seconds() > max_search_time_)
-    {
+    if ((rclcpp::Clock(RCL_ROS_TIME).now() - t1).seconds() > max_search_time_) {
       early_terminate_cost_ = cur_node->g_score + getDiagHeu(cur_node->position, end_pt);
       RCLCPP_INFO(logger_, "Astar failed, time up");
       return NO_PATH;
@@ -95,8 +91,7 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
 
     for (double dx = -resolution_; dx <= resolution_ + 1e-3; dx += resolution_)
       for (double dy = -resolution_; dy <= resolution_ + 1e-3; dy += resolution_)
-        for (double dz = -resolution_; dz <= resolution_ + 1e-3; dz += resolution_)
-        {
+        for (double dz = -resolution_; dz <= resolution_ + 1e-3; dz += resolution_) {
           step << dx, dy, dz;
           if (step.norm() < 1e-3)
             continue;
@@ -112,12 +107,10 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
           Vector3d dir = nbr_pos - cur_pos;
           double len = dir.norm();
           dir.normalize();
-          for (double l = 0.1; l < len; l += 0.1)
-          {
+          for (double l = 0.1; l < len; l += 0.1) {
             Vector3d ckpt = cur_pos + l * dir;
             if (map_->getInflateOccupancy(ckpt) == 1 ||
-                map_->getOccupancy(ckpt) == VoxelMap::UNKNOWN)
-            {
+                map_->getOccupancy(ckpt) == VoxelMap::UNKNOWN) {
               safe = false;
               break;
             }
@@ -134,23 +127,18 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
           NodePtr neighbor;
           double tmp_g_score = step.norm() + cur_node->g_score;
           auto node_iter = open_set_map_.find(nbr_idx);
-          if (node_iter == open_set_map_.end())
-          {
+          if (node_iter == open_set_map_.end()) {
             neighbor = path_node_pool_[use_node_num_];
             use_node_num_ += 1;
-            if (use_node_num_ == allocate_num_)
-            {
+            if (use_node_num_ == allocate_num_) {
               RCLCPP_INFO(logger_, "Astar failed, run out of node pool");
               return NO_PATH;
             }
             neighbor->index = nbr_idx;
             neighbor->position = nbr_pos;
-          }
-          else if (tmp_g_score < node_iter->second->g_score)
-          {
+          } else if (tmp_g_score < node_iter->second->g_score) {
             neighbor = node_iter->second;
-          }
-          else
+          } else
             continue;
 
           neighbor->parent = cur_node;
@@ -180,8 +168,7 @@ void Astar::reset()
 
   std::priority_queue<NodePtr, std::vector<NodePtr>, NodeComparator0> empty_queue;
   open_set_.swap(empty_queue);
-  for (int i = 0; i < use_node_num_; i++)
-  {
+  for (int i = 0; i < use_node_num_; i++) {
     path_node_pool_[i]->parent = NULL;
   }
   use_node_num_ = 0;
@@ -203,8 +190,7 @@ void Astar::backtrack(const NodePtr& end_node, const Eigen::Vector3d& end)
   path_nodes_.push_back(end);
   path_nodes_.push_back(end_node->position);
   NodePtr cur_node = end_node;
-  while (cur_node->parent != NULL)
-  {
+  while (cur_node->parent != NULL) {
     cur_node = cur_node->parent;
     path_nodes_.push_back(cur_node->position);
   }
@@ -227,16 +213,13 @@ double Astar::getDiagHeu(const Eigen::Vector3d& x1, const Eigen::Vector3d& x2)
   dy -= diag;
   dz -= diag;
 
-  if (dx < 1e-4)
-  {
+  if (dx < 1e-4) {
     h = 1.0 * sqrt(3.0) * diag + sqrt(2.0) * min(dy, dz) + 1.0 * abs(dy - dz);
   }
-  if (dy < 1e-4)
-  {
+  if (dy < 1e-4) {
     h = 1.0 * sqrt(3.0) * diag + sqrt(2.0) * min(dx, dz) + 1.0 * abs(dx - dz);
   }
-  if (dz < 1e-4)
-  {
+  if (dz < 1e-4) {
     h = 1.0 * sqrt(3.0) * diag + sqrt(2.0) * min(dx, dy) + 1.0 * abs(dx - dy);
   }
   return tie_breaker_ * h;

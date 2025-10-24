@@ -1,9 +1,9 @@
 #ifndef _PLANNER_MANAGER_H_
 #define _PLANNER_MANAGER_H_
 
-#include <bspline_opt/bspline_optimizer.h>
-#include <bspline/non_uniform_bspline.h>
 #include "quadrotor_msgs/msg/next_pos_and_yaw.hpp"
+#include <bspline/non_uniform_bspline.h>
+#include <bspline_opt/bspline_optimizer.h>
 
 #include <path_searching/astar2.h>
 #include <path_searching/kinodynamic_astar.h>
@@ -31,23 +31,23 @@ namespace fast_planner
     ~FastPlannerManager();
 
     /* main planning interface */
-    bool kinodynamicReplan(const Eigen::Vector3d &start_pt, const Eigen::Vector3d &start_vel,
-                           const Eigen::Vector3d &start_acc, const Eigen::Vector3d &end_pt,
-                           const Eigen::Vector3d &end_vel, const double &time_lb = -1);
-    void planExploreTraj(const vector<Eigen::Vector3d> &tour, const Eigen::Vector3d &cur_vel,
-                         const Eigen::Vector3d &cur_acc, const double &time_lb = -1);
-    bool planGlobalTraj(const Eigen::Vector3d &start_pos);
+    bool kinodynamicReplan(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& start_vel,
+                           const Eigen::Vector3d& start_acc, const Eigen::Vector3d& end_pt,
+                           const Eigen::Vector3d& end_vel, const double& time_lb = -1);
+    void planExploreTraj(const vector<Eigen::Vector3d>& tour, const Eigen::Vector3d& cur_vel,
+                         const Eigen::Vector3d& cur_acc, const double& time_lb = -1);
+    bool planGlobalTraj(const Eigen::Vector3d& start_pos);
     bool topoReplan(bool collide);
 
-    void planYaw(const Eigen::Vector3d &start_yaw);
-    void planYawExplore(const Eigen::Vector3d &start_yaw, const double &end_yaw, bool lookfwd,
-                        const double &relax_time);
+    void planYaw(const Eigen::Vector3d& start_yaw);
+    void planYawExplore(const Eigen::Vector3d& start_yaw, const double& end_yaw, bool lookfwd,
+                        const double& relax_time);
 
-    void initPlanModules(const rclcpp::Node::SharedPtr &nh);
-    void setGlobalWaypoints(vector<Eigen::Vector3d> &waypoints);
+    void initPlanModules(const rclcpp::Node::SharedPtr& nh);
+    void setGlobalWaypoints(vector<Eigen::Vector3d>& waypoints);
 
-    bool checkTrajCollision(double &distance);
-    void calcNextYaw(const double &last_yaw, double &yaw);
+    bool checkTrajCollision(double& distance);
+    void calcNextYaw(const double& last_yaw, double& yaw);
 
     PlanParameters pp_;
     LocalTrajData local_data_;
@@ -69,18 +69,18 @@ namespace fast_planner
 
     // topology guided optimization
 
-    void findCollisionRange(vector<Eigen::Vector3d> &colli_start, vector<Eigen::Vector3d> &colli_end,
-                            vector<Eigen::Vector3d> &start_pts, vector<Eigen::Vector3d> &end_pts);
+    void findCollisionRange(vector<Eigen::Vector3d>& colli_start, vector<Eigen::Vector3d>& colli_end,
+                            vector<Eigen::Vector3d>& start_pts, vector<Eigen::Vector3d>& end_pts);
 
     void optimizeTopoBspline(double start_t, double duration, vector<Eigen::Vector3d> guide_path,
                              int traj_id);
-    Eigen::MatrixXd paramLocalTraj(double start_t, double &dt, double &duration);
-    Eigen::MatrixXd reparamLocalTraj(const double &start_t, const double &duration, const double &dt);
+    Eigen::MatrixXd paramLocalTraj(double start_t, double& dt, double& duration);
+    Eigen::MatrixXd reparamLocalTraj(const double& start_t, const double& duration, const double& dt);
 
-    void selectBestTraj(NonUniformBspline &traj);
-    void refineTraj(NonUniformBspline &best_traj);
-    void reparamBspline(NonUniformBspline &bspline, double ratio, Eigen::MatrixXd &ctrl_pts, double &dt,
-                        double &time_inc);
+    void selectBestTraj(NonUniformBspline& traj);
+    void refineTraj(NonUniformBspline& best_traj);
+    void reparamBspline(NonUniformBspline& bspline, double ratio, Eigen::MatrixXd& ctrl_pts, double& dt,
+                        double& time_inc);
 
     rclcpp::Node::SharedPtr nh_;
     // Heading planning

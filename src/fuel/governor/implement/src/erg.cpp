@@ -3,6 +3,6 @@
 
 void erg()
 {
-    std::cout << "I am erg\n"
-              << std::endl;
+  std::cout << "I am erg\n"
+            << std::endl;
 }

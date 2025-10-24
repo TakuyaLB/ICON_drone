@@ -41,24 +41,22 @@ bool RRTstar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end
   og::SimpleSetup ss(space);
 
   // Set state validity checker using your map
-  ss.setStateValidityChecker([this](const ob::State* state) -> bool
-                             {
-                               const auto* state3D = state->as<ob::RealVectorStateSpace::StateType>();
-                               Eigen::Vector3d pos((*state3D)[0], (*state3D)[1], (*state3D)[2]);
-                               int occupancy = map_->getInflateOccupancy(pos);
+  ss.setStateValidityChecker([this](const ob::State* state) -> bool {
+    const auto* state3D = state->as<ob::RealVectorStateSpace::StateType>();
+    Eigen::Vector3d pos((*state3D)[0], (*state3D)[1], (*state3D)[2]);
+    int occupancy = map_->getInflateOccupancy(pos);
 
-                               // DEBUG: Print some validity checks
-                               static int check_count = 0;
-                               if (check_count < 10)
-                               {
-                                 std::cout << "Checking position: " << pos.transpose()
-                                           << " -> occupancy: " << occupancy
-                                           << " -> valid: " << (occupancy == 0) << std::endl;
-                                 check_count++;
-                               }
+    // DEBUG: Print some validity checks
+    static int check_count = 0;
+    if (check_count < 10) {
+      std::cout << "Checking position: " << pos.transpose()
+                << " -> occupancy: " << occupancy
+                << " -> valid: " << (occupancy == 0) << std::endl;
+      check_count++;
+    }
 
-                               return occupancy == 0; // 0 = free, 1 = occupied, -1 = out of bounds
-                             });
+    return occupancy == 0; // 0 = free, 1 = occupied, -1 = out of bounds
+  });
 
   // Set collision checking resolution
   ss.getSpaceInformation()->setStateValidityCheckingResolution(resolution_ / space->getMaximumExtent());
@@ -86,26 +84,22 @@ bool RRTstar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end
   double planning_time = timeLimit_.count() / 1000.0;
   ob::PlannerStatus solved = ss.solve(planning_time);
 
-  if (solved)
-  {
+  if (solved) {
 
     // ss.simplifySolution(); // uncomment if you want to simplify the path
     og::PathGeometric path = ss.getSolutionPath();
 
     // Convert to your format
-    for (size_t i = 0; i < path.getStateCount(); ++i)
-    {
+    for (size_t i = 0; i < path.getStateCount(); ++i) {
       const auto* state = path.getState(i)->as<ob::RealVectorStateSpace::StateType>();
       shortestPath_.emplace_back((*state)[0], (*state)[1], (*state)[2]);
     }
 
     // Reverse if needed (OMPL might return goal->start)
-    if (shortestPath_.size() > 1)
-    {
+    if (shortestPath_.size() > 1) {
       double dist_to_start = (shortestPath_.front() - start_pt).norm();
       double dist_to_goal = (shortestPath_.front() - end_pt).norm();
-      if (dist_to_goal < dist_to_start)
-      {
+      if (dist_to_goal < dist_to_start) {
         std::reverse(shortestPath_.begin(), shortestPath_.end());
       }
     }

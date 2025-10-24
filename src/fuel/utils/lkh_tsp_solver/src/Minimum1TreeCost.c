@@ -16,65 +16,57 @@
 
 GainType Minimum1TreeCost(int Sparse)
 {
-    Node *N, *N1 = 0;
-    GainType Sum = 0;
-    int Max = INT_MIN;
+  Node *N, *N1 = 0;
+  GainType Sum = 0;
+  int Max = INT_MIN;
 
-    MinimumSpanningTree(Sparse);
-    N = FirstNode;
-    do
-    {
-        N->V = -2;
-        Sum += N->Pi;
-    } while ((N = N->Suc) != FirstNode);
-    Sum *= -2;
-    while ((N = N->Suc) != FirstNode)
-    {
-        N->V++;
-        N->Dad->V++;
-        Sum += N->Cost;
-        N->Next = 0;
+  MinimumSpanningTree(Sparse);
+  N = FirstNode;
+  do {
+    N->V = -2;
+    Sum += N->Pi;
+  } while ((N = N->Suc) != FirstNode);
+  Sum *= -2;
+  while ((N = N->Suc) != FirstNode) {
+    N->V++;
+    N->Dad->V++;
+    Sum += N->Cost;
+    N->Next = 0;
+  }
+  FirstNode->Dad = FirstNode->Suc;
+  FirstNode->Cost = FirstNode->Suc->Cost;
+  do {
+    if (N->V == -1) {
+      Connect(N, Max, Sparse);
+      if (N->NextCost > Max && N->Next) {
+        N1 = N;
+        Max = N->NextCost;
+      }
     }
-    FirstNode->Dad = FirstNode->Suc;
-    FirstNode->Cost = FirstNode->Suc->Cost;
-    do
-    {
-        if (N->V == -1)
-        {
-            Connect(N, Max, Sparse);
-            if (N->NextCost > Max && N->Next)
-            {
-                N1 = N;
-                Max = N->NextCost;
-            }
-        }
-    } while ((N = N->Suc) != FirstNode);
-    assert(N1);
-    N1->Next->V++;
-    N1->V++;
-    Sum += N1->NextCost;
-    Norm = 0;
-    do
-        Norm += N->V * N->V;
-    while ((N = N->Suc) != FirstNode);
-    if (N1 == FirstNode)
-        N1->Suc->Dad = 0;
-    else
-    {
-        FirstNode->Dad = 0;
-        Precede(N1, FirstNode);
-        FirstNode = N1;
+  } while ((N = N->Suc) != FirstNode);
+  assert(N1);
+  N1->Next->V++;
+  N1->V++;
+  Sum += N1->NextCost;
+  Norm = 0;
+  do
+    Norm += N->V * N->V;
+  while ((N = N->Suc) != FirstNode);
+  if (N1 == FirstNode)
+    N1->Suc->Dad = 0;
+  else {
+    FirstNode->Dad = 0;
+    Precede(N1, FirstNode);
+    FirstNode = N1;
+  }
+  if (Norm == 0) {
+    for (N = FirstNode->Dad; N; N1 = N, N = N->Dad)
+      Follow(N, N1);
+    for (N = FirstNode->Suc; N != FirstNode; N = N->Suc) {
+      N->Dad = N->Pred;
+      N->Cost = D(N, N->Dad);
     }
-    if (Norm == 0)
-    {
-        for (N = FirstNode->Dad; N; N1 = N, N = N->Dad)
-            Follow(N, N1);
-        for (N = FirstNode->Suc; N != FirstNode; N = N->Suc)
-        {
-            N->Dad = N->Pred;
-            N->Cost = D(N, N->Dad);
-        }
-        FirstNode->Suc->Dad = 0;
-    }
-    return Sum;
+    FirstNode->Suc->Dad = 0;
+  }
+  return Sum;
 }

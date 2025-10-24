@@ -32,8 +32,7 @@ namespace fast_planner
     SDFMap();
     ~SDFMap();
 
-    enum OCCUPANCY
-    {
+    enum OCCUPANCY {
       UNKNOWN,
       FREE,
       OCCUPIED
@@ -93,8 +92,7 @@ namespace fast_planner
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   };
 
-  struct MapParam
-  {
+  struct MapParam {
     // map properties
     Eigen::Vector3d map_origin_, map_size_;
     Eigen::Vector3d map_min_boundary_, map_max_boundary_;
@@ -117,8 +115,7 @@ namespace fast_planner
     double unknown_flag_;
   };
 
-  struct MapData
-  {
+  struct MapData {
     // main map data, occupancy of each voxel and Euclidean distance
     std::vector<double> occupancy_buffer_;
     std::vector<char> occupancy_buffer_inflate_;
@@ -196,10 +193,8 @@ namespace fast_planner
 
   inline bool SDFMap::isInBox(const Eigen::Vector3i& id)
   {
-    for (int i = 0; i < 3; ++i)
-    {
-      if (id[i] < mp_->box_min_[i] || id[i] >= mp_->box_max_[i])
-      {
+    for (int i = 0; i < 3; ++i) {
+      if (id[i] < mp_->box_min_[i] || id[i] >= mp_->box_max_[i]) {
         return false;
       }
     }
@@ -208,10 +203,8 @@ namespace fast_planner
 
   inline bool SDFMap::isInBox(const Eigen::Vector3d& pos)
   {
-    for (int i = 0; i < 3; ++i)
-    {
-      if (pos[i] <= mp_->box_mind_[i] || pos[i] >= mp_->box_maxd_[i])
-      {
+    for (int i = 0; i < 3; ++i) {
+      if (pos[i] <= mp_->box_mind_[i] || pos[i] >= mp_->box_maxd_[i]) {
         return false;
       }
     }
@@ -220,8 +213,7 @@ namespace fast_planner
 
   inline void SDFMap::boundBox(Eigen::Vector3d& low, Eigen::Vector3d& up)
   {
-    for (int i = 0; i < 3; ++i)
-    {
+    for (int i = 0; i < 3; ++i) {
       low[i] = max(low[i], mp_->box_mind_[i]);
       up[i] = min(up[i], mp_->box_maxd_[i]);
     }
@@ -316,8 +308,7 @@ namespace fast_planner
     /* ---------- all inflate ---------- */
     for (int x = -step; x <= step; ++x)
       for (int y = -step; y <= step; ++y)
-        for (int z = -step; z <= step; ++z)
-        {
+        for (int z = -step; z <= step; ++z) {
           pts[num++] = Eigen::Vector3i(pt(0) + x, pt(1) + y, pt(2) + z);
         }
   }

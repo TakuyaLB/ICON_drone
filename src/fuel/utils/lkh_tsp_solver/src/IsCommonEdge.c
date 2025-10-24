@@ -7,14 +7,14 @@
  * If the edge is a common edge the function returns 1; otherwise 0.
  */
 
-int IsCommonEdge(const Node *ta, const Node *tb)
+int IsCommonEdge(const Node* ta, const Node* tb)
 {
-    int i;
+  int i;
 
-    if (MergeTourFiles < 2)
-        return 0;
-    for (i = 0; i < MergeTourFiles; i++)
-        if (ta->MergeSuc[i] != tb && tb->MergeSuc[i] != ta)
-            return 0;
-    return 1;
+  if (MergeTourFiles < 2)
+    return 0;
+  for (i = 0; i < MergeTourFiles; i++)
+    if (ta->MergeSuc[i] != tb && tb->MergeSuc[i] != ta)
+      return 0;
+  return 1;
 }

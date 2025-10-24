@@ -19,8 +19,7 @@ namespace fast_planner
   // template <typename VERTEX>
   void Graph::print()
   {
-    for (auto v : vertice_)
-    {
+    for (auto v : vertice_) {
       v->print();
       v->printNeighbors();
     }
@@ -49,12 +48,9 @@ namespace fast_planner
   double Graph::penal(const double& diff)
   {
     double yr = diff / dt_;
-    if (yr <= max_yaw_rate_)
-    {
+    if (yr <= max_yaw_rate_) {
       return 0.0;
-    }
-    else
-    {
+    } else {
       return pow(yr - max_yaw_rate_, 2);
     }
   }
@@ -72,20 +68,17 @@ namespace fast_planner
     open_set.push(start_v);
     open_set_map[start_v->id_] = 1;
 
-    while (!open_set.empty())
-    {
+    while (!open_set.empty()) {
       auto vc = open_set.front();
       open_set.pop();
       open_set_map.erase(vc->id_);
       close_set[vc->id_] = 1;
 
       // reach target
-      if (vc == end_v)
-      {
+      if (vc == end_v) {
         // //std::cout << "Dijkstra reach target" << std::endl;
         YawVertex::Ptr vit = vc;
-        while (vit != nullptr)
-        {
+        while (vit != nullptr) {
           path.push_back(vit);
           vit = vit->parent_;
         }
@@ -93,21 +86,17 @@ namespace fast_planner
         return;
       }
       auto nbs = vc->neighbors_;
-      for (auto vb : nbs)
-      {
+      for (auto vb : nbs) {
         // skip vertex in close set
         if (close_set.find(vb->id_) != close_set.end())
           continue;
 
         // update new or open vertex
         double g_tmp = vc->g_value_ - vc->gain(vb) + w_ * penal(vc->dist(vb));
-        if (open_set_map.find(vb->id_) == open_set_map.end())
-        {
+        if (open_set_map.find(vb->id_) == open_set_map.end()) {
           open_set_map[vb->id_] = 1;
           open_set.push(vb);
-        }
-        else if (g_tmp > vb->g_value_)
-        {
+        } else if (g_tmp > vb->g_value_) {
           continue;
         }
         vb->parent_ = vc;
@@ -187,8 +176,7 @@ namespace fast_planner
     // std::cout << "T_bc: " << T_bc_ << std::endl;
 
     casters_.resize(2 * half_vert_num_ + 1);
-    for (int i = 0; i < 2 * half_vert_num_ + 1; ++i)
-    {
+    for (int i = 0; i < 2 * half_vert_num_ + 1; ++i) {
       casters_[i].reset(new RayCaster);
     }
   }
@@ -212,30 +200,24 @@ namespace fast_planner
     vector<YawVertex::Ptr> layer, last_layer;
     Eigen::Vector3d cur_pos = pts[0];
 
-    for (int i = 0; i < yaws.size(); ++i)
-    {
+    for (int i = 0; i < yaws.size(); ++i) {
       // add one layer of vertice representing discretized yaws at one waypoint
       auto t1 = nh_->now();
       bool start_end = (i == 0 || i == yaws.size() - 1);
-      if (start_end)
-      { // start and end vertice
+      if (start_end) { // start and end vertice
         YawVertex::Ptr vert(new YawVertex(yaws[i], 0, gid++));
         yaw_graph.addVertex(vert);
         layer.push_back(vert);
-      }
-      else
-      { // inter vertice
+      } else { // inter vertice
         initCastFlag(pts[i]);
         int vert_num = 2 * half_vert_num_ + 1;
         vector<future<double>> futs(vert_num);
-        for (int j = 0; j < vert_num; ++j)
-        { // evaluate info gain in parallel
+        for (int j = 0; j < vert_num; ++j) { // evaluate info gain in parallel
           double ys = yaws[i] + double(j - half_vert_num_) * yaw_diff_;
           futs[j] = std::async(std::launch::async, &HeadingPlanner::calcInformationGain, this, pts[i], ys,
                                ctrl_pts, j);
         }
-        for (int j = 0; j < vert_num; ++j)
-        {
+        for (int j = 0; j < vert_num; ++j) {
           double ys = yaws[i] + double(j - half_vert_num_) * yaw_diff_;
           double gain = futs[j].get();
           YawVertex::Ptr vert(new YawVertex(ys, gain, gid++));
@@ -254,10 +236,8 @@ namespace fast_planner
       // //std::cout << "-------------" << (ros::Time::now() - t1).toSec() << " secs" <<
       // std::endl;
 
-      for (auto v1 : last_layer)
-      {
-        for (auto v2 : layer)
-        {
+      for (auto v1 : last_layer) {
+        for (auto v2 : layer) {
           yaw_graph.addEdge(v1->id_, v2->id_);
           // //std::cout << v1->id_ << "->" << v2->id_ << "; ";
         }
@@ -270,8 +250,7 @@ namespace fast_planner
     yaw_graph.dijkstraSearch(0, gid - 1, vert_path);
 
     // std::cout << "Gains of " << vert_path.size() << " vertice: ";
-    for (auto vert : vert_path)
-    {
+    for (auto vert : vert_path) {
       path.push_back(vert->yaw_);
       // std::cout << vert->info_gain_ << ", ";
     }
@@ -313,8 +292,7 @@ namespace fast_planner
 
     for (int x = lbi[0]; x <= ubi[0]; ++x)
       for (int y = lbi[1]; y <= ubi[1]; ++y)
-        for (int z = lbi[2]; z <= ubi[2]; ++z)
-        {
+        for (int z = lbi[2]; z <= ubi[2]; ++z) {
           // subsampling
           if (!(x % factor == 0 && y % factor == 0 && z % factor == 0))
             continue;
@@ -329,41 +307,29 @@ namespace fast_planner
             continue;
 
           char flag = cast_flags_.getFlag(pt_idx);
-          if (flag == 1)
-          { // visited cell, fetch visibility directly
-            if (weight_type_ == UNIFORM)
-            {
+          if (flag == 1) { // visited cell, fetch visibility directly
+            if (weight_type_ == UNIFORM) {
               gain += 1;
-            }
-            else if (weight_type_ == NON_UNIFORM)
-            {
+            } else if (weight_type_ == NON_UNIFORM) {
               distToPathAndCurPos(check_pt, ctrl_pts, dist12);
               gain += exp(-lambda1_ * dist12.first - lambda2_ * dist12.second);
             }
-          }
-          else if (flag == 0)
-          { // unvisited cell, should raycast
+          } else if (flag == 0) { // unvisited cell, should raycast
             char result = 1;
             casters_[task_id]->setInput(check_pt / resolution, pt / resolution);
-            while (casters_[task_id]->step(ray_pt))
-            {
+            while (casters_[task_id]->step(ray_pt)) {
               ray_id(0) = ray_pt(0) + offset(0);
               ray_id(1) = ray_pt(1) + offset(1);
               ray_id(2) = ray_pt(2) + offset(2);
-              if (sdf_map_->getOccupancy(ray_id) == SDFMap::OCCUPIED)
-              {
+              if (sdf_map_->getOccupancy(ray_id) == SDFMap::OCCUPIED) {
                 result = 2;
                 break;
               }
             }
-            if (result == 1)
-            {
-              if (weight_type_ == UNIFORM)
-              {
+            if (result == 1) {
+              if (weight_type_ == UNIFORM) {
                 gain += 1;
-              }
-              else if (weight_type_ == NON_UNIFORM)
-              {
+              } else if (weight_type_ == NON_UNIFORM) {
                 distToPathAndCurPos(check_pt, ctrl_pts, dist12);
                 gain += exp(-lambda1_ * dist12.first - lambda2_ * dist12.second);
               }
@@ -416,12 +382,9 @@ namespace fast_planner
     const int factor = 4;
     double gain = 0;
 
-    for (int x = lbi[0]; x <= ubi[0]; ++x)
-    {
-      for (int y = lbi[1]; y <= ubi[1]; ++y)
-      {
-        for (int z = lbi[2]; z <= ubi[2]; ++z)
-        {
+    for (int x = lbi[0]; x <= ubi[0]; ++x) {
+      for (int y = lbi[1]; y <= ubi[1]; ++y) {
+        for (int z = lbi[2]; z <= ubi[2]; ++z) {
           // subsampling
           if (!(x % factor == 0 && y % factor == 0 && z % factor == 0))
             continue;
@@ -435,13 +398,11 @@ namespace fast_planner
 
           bool visible = 1;
           casters_[task_id]->setInput(check_pt / resolution, pt / resolution);
-          while (casters_[task_id]->step(ray_pt))
-          {
+          while (casters_[task_id]->step(ray_pt)) {
             ray_id(0) = ray_pt(0) + offset(0);
             ray_id(1) = ray_pt(1) + offset(1);
             ray_id(2) = ray_pt(2) + offset(2);
-            if (sdf_map_->getOccupancy(ray_id) == SDFMap::OCCUPIED)
-            {
+            if (sdf_map_->getOccupancy(ray_id) == SDFMap::OCCUPIED) {
               visible = false;
               break;
             }
@@ -531,24 +492,20 @@ namespace fast_planner
   {
     double min_squ = numeric_limits<double>::max();
     int idx = -1;
-    for (int i = 0; i < ctrl_pts.rows(); ++i)
-    {
+    for (int i = 0; i < ctrl_pts.rows(); ++i) {
       Eigen::Vector3d ctrl_pt = ctrl_pts.row(i);
       double squ = (ctrl_pt - check_pt).squaredNorm();
-      if (squ < min_squ)
-      {
+      if (squ < min_squ) {
         min_squ = squ;
         idx = i;
       }
     }
     dists.first = sqrt(min_squ);
     dists.second = 0.0;
-    for (int i = 0; i < idx; ++i)
-    {
+    for (int i = 0; i < idx; ++i) {
       dists.second += (ctrl_pts.row(i + 1) - ctrl_pts.row(i)).norm();
     }
-    if (debug)
-    {
+    if (debug) {
       // std::cout << "pos: " << check_pt.transpose() << ", d1: " << dists.first << ", d2: " << dists.second
       //  << std::endl;
     }
@@ -558,14 +515,11 @@ namespace fast_planner
                                  const vector<Eigen::Vector3d>& normals)
   {
     Eigen::Vector3d dir = pw - pc;
-    if (dir.norm() > far_)
-    {
+    if (dir.norm() > far_) {
       return false;
     }
-    for (auto n : normals)
-    {
-      if (dir.dot(n) < 0.1)
-      {
+    for (auto n : normals) {
+      if (dir.dot(n) < 0.1) {
         return false;
       }
     }
@@ -577,8 +531,7 @@ namespace fast_planner
     pcl::PointCloud<pcl::PointXYZ>::Ptr raw_input(new pcl::PointCloud<pcl::PointXYZ>);
     frontier_.reset(new pcl::PointCloud<pcl::PointXYZ>);
 
-    for (const auto& ft : frontier)
-    {
+    for (const auto& ft : frontier) {
       for (const auto& p : ft)
         raw_input->push_back(pcl::PointXYZ(p[0], p[1], p[2]));
     }
@@ -612,8 +565,7 @@ namespace fast_planner
     std::vector<float> point_radius;
 
     int num = ft_kdtree_.radiusSearch(search_pt, far_ + 1.0, point_idx, point_radius);
-    if (num == 0)
-    {
+    if (num == 0) {
       return;
     }
     // //std::cout << "radius search num: " << num << std::endl;
@@ -627,13 +579,11 @@ namespace fast_planner
     // find points lying inside the sensor FoV
     // pcl::PointCloud<pcl::PointXYZ> visib_pts;
 
-    for (auto& idx : point_idx)
-    {
+    for (auto& idx : point_idx) {
       auto pt = frontier_->points[idx];
 
       Eigen::Vector4d pw(pt.x, pt.y, pt.z, 1);
-      if (insideFoV(pw))
-      {
+      if (insideFoV(pw)) {
         // visib_pts.push_back(pt);
         visib_idx[idx] = 1;
       }
@@ -693,8 +643,7 @@ namespace fast_planner
   {
     lb = points.front();
     ub = points.front();
-    for (auto p : points)
-    {
+    for (auto p : points) {
       lb = lb.array().min(p.array());
       ub = ub.array().max(p.array());
     }
@@ -719,20 +668,17 @@ namespace fast_planner
     // Eigen::Vector4d pc = T_cw_ * pw;
     Eigen::Vector4d pc;
 
-    if (pc(2) < near_ || pc(2) > far_)
-    {
+    if (pc(2) < near_ || pc(2) > far_) {
       return false;
     }
 
     double txz = pc(0) / pc(2);
-    if (txz > tanxz_ || txz < -tanxz_)
-    {
+    if (txz > tanxz_ || txz < -tanxz_) {
       return false;
     }
 
     double tyz = pc(1) / pc(2);
-    if (tyz > tanyz_ || tyz < -tanyz_)
-    {
+    if (tyz > tanyz_ || tyz < -tanyz_) {
       return false;
     }
 

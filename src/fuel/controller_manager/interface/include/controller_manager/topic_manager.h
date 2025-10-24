@@ -20,8 +20,7 @@
 
 namespace ctrl_manager
 {
-  enum class PUBTYPE
-  {
+  enum class PUBTYPE {
     PUB_AGENT = 0,
     PUB_TRAVELLED_TRAJ = 1,
     PUB_PLANNED_PATH = 2,

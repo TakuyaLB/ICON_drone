@@ -26,26 +26,23 @@ typedef struct point point;
 typedef struct edge edge;
 typedef double real;
 
-struct point
-{
+struct point {
   real x, y;
   int id;
-  edge *entry_pt;
+  edge* entry_pt;
 };
 
-struct edge
-{
+struct edge {
   point *org, *dest;
   edge *onext, *oprev, *dnext, *dprev;
 };
 
-typedef enum
-{
+typedef enum {
   right,
   left
 } side;
 
-extern point *p_array;
+extern point* p_array;
 
 void delaunay(int n);
 void free_memory();

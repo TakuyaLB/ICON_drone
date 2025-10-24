@@ -56,8 +56,7 @@ double calcPathLength(const vector<Eigen::Vector3d>& path)
   if (path.empty())
     return 0;
   double len = 0.0;
-  for (int i = 0; i < path.size() - 1; ++i)
-  {
+  for (int i = 0; i < path.size() - 1; ++i) {
     len += (path[i + 1] - path[i]).norm();
   }
   return len;
@@ -87,8 +86,7 @@ void displayTrajWithColor(vector<Eigen::Vector3d> path, double resolution, Eigen
   mk.scale.y = resolution;
   mk.scale.z = resolution;
   geometry_msgs::msg::Point pt;
-  for (int i = 0; i < int(path.size()); i++)
-  {
+  for (int i = 0; i < int(path.size()); i++) {
     pt.x = path[i](0);
     pt.y = path[i](1);
     pt.z = path[i](2);
@@ -127,8 +125,7 @@ void drawFOV(const vector<Eigen::Vector3d>& list1, const vector<Eigen::Vector3d>
 
   // Pub new marker
   geometry_msgs::msg::Point pt;
-  for (int i = 0; i < int(list1.size()); ++i)
-  {
+  for (int i = 0; i < int(list1.size()); ++i) {
     pt.x = list1[i](0);
     pt.y = list1[i](1);
     pt.z = list1[i](2);
@@ -239,19 +236,16 @@ void visCallback()
 void bsplineCallback(const bspline::msg::Bspline::SharedPtr msg)
 {
   // Received traj should have ascending traj_id
-  if (msg->traj_id <= traj_id_)
-  {
+  if (msg->traj_id <= traj_id_) {
     return;
   }
   // Parse the msg
   Eigen::MatrixXd pos_pts(msg->pos_pts.size(), 3);
   Eigen::VectorXd knots(msg->knots.size());
-  for (int i = 0; i < msg->knots.size(); ++i)
-  {
+  for (int i = 0; i < msg->knots.size(); ++i) {
     knots(i) = msg->knots[i];
   }
-  for (int i = 0; i < msg->pos_pts.size(); ++i)
-  {
+  for (int i = 0; i < msg->pos_pts.size(); ++i) {
     pos_pts(i, 0) = msg->pos_pts[i].x;
     pos_pts(i, 1) = msg->pos_pts[i].y;
     pos_pts(i, 2) = msg->pos_pts[i].z;
@@ -293,8 +287,7 @@ void bsplineCallback(const bspline::msg::Bspline::SharedPtr msg)
   // std::cout << "traj_[3]:\n" << traj_[3].getControlPoint() << std::endl;
 
   // Record the start time of flight
-  if (start_time.nanoseconds() == 0)
-  {
+  if (start_time.nanoseconds() == 0) {
     // ROS_WARN("start flight");
     start_time = rclcpp::Clock(RCL_ROS_TIME).now();
   }
@@ -312,8 +305,7 @@ void cmdCallback()
   Eigen::Vector3d pos, vel, acc, jer;
   double yaw, yawdot;
 
-  if (t_cur < traj_duration_ && t_cur >= 0.0)
-  {
+  if (t_cur < traj_duration_ && t_cur >= 0.0) {
     // Current time within range of planned traj
     pos = traj_[0].evaluateDeBoorT(t_cur);
     vel = traj_[1].evaluateDeBoorT(t_cur);
@@ -321,9 +313,7 @@ void cmdCallback()
     yaw = traj_[3].evaluateDeBoorT(t_cur)[0];
     yawdot = traj_[4].evaluateDeBoorT(t_cur)[0];
     jer = traj_[5].evaluateDeBoorT(t_cur);
-  }
-  else if (t_cur >= traj_duration_)
-  {
+  } else if (t_cur >= traj_duration_) {
     // Current time exceed range of planned traj
     // keep publishing the final position and yaw
     pos = traj_[0].evaluateDeBoorT(traj_duration_);
@@ -337,14 +327,11 @@ void cmdCallback()
     double flight_t = (end_time - start_time).seconds();
     // ROS_WARN_THROTTLE(2, "flight time: %lf, path length: %lf, mean vel: %lf, energy is: % lf ", flight_t,
     //                   len, len / flight_t, energy);
-  }
-  else
-  {
+  } else {
     cout << "[Traj server]: invalid time." << endl;
   }
 
-  if (isLoopCorrection)
-  {
+  if (isLoopCorrection) {
     pos = R_loop.transpose() * (pos - T_loop);
     vel = R_loop.transpose() * vel;
     acc = R_loop.transpose() * acc;
@@ -383,13 +370,10 @@ void cmdCallback()
   drawFOV(l1, l2);
 
   // Record info of the executed traj
-  if (traj_cmd_.size() == 0)
-  {
+  if (traj_cmd_.size() == 0) {
     // Add the first position
     traj_cmd_.push_back(pos);
-  }
-  else if ((pos - traj_cmd_.back()).norm() > 1e-6)
-  {
+  } else if ((pos - traj_cmd_.back()).norm() > 1e-6) {
     // Add new different commanded position
     traj_cmd_.push_back(pos);
     double dt = (time_now - last_time).seconds();
@@ -409,8 +393,7 @@ void test()
   // Generate the first B-spline's control points from a sin curve
   vector<Eigen::Vector3d> samples;
   const double dt1 = M_PI / 6.0;
-  for (double theta = 0; theta <= 2 * M_PI; theta += dt1)
-  {
+  for (double theta = 0; theta <= 2 * M_PI; theta += dt1) {
     Eigen::Vector3d sample(theta, sin(theta), 1);
     samples.push_back(sample);
   }
@@ -456,8 +439,7 @@ void test()
     traj_pts.push_back(fitted.evaluateDeBoorT(ts));
 
   vector<Eigen::Vector3d> ctrl_pts_vec;
-  for (int i = 0; i < ctrl_pts.rows(); ++i)
-  {
+  for (int i = 0; i < ctrl_pts.rows(); ++i) {
     Eigen::Vector3d pr = ctrl_pts.row(i).transpose();
     ctrl_pts_vec.push_back(pr);
   }
@@ -472,8 +454,7 @@ void test()
   // Pub the traj
   auto t1 = rclcpp::Clock(RCL_ROS_TIME).now();
   double tn = (rclcpp::Clock(RCL_ROS_TIME).now() - t1).seconds();
-  while (tn < duration && rclcpp::ok())
-  {
+  while (tn < duration && rclcpp::ok()) {
     // Eigen::Vector3d p = bspline.evaluateDeBoorT(tn);
     // Eigen::Vector3d v = vel.evaluateDeBoorT(tn);
     // Eigen::Vector3d a = acc.evaluateDeBoorT(tn);
@@ -564,14 +545,12 @@ int main(int argc, char** argv)
 
   // test();
   // Initialization for exploration, move upward and downward
-  for (int i = 0; i < 100; ++i)
-  {
+  for (int i = 0; i < 100; ++i) {
     cmd.position.z += 0.01;
     pos_cmd_pub->publish(cmd);
     rclcpp::sleep_for(std::chrono::milliseconds(10));
   }
-  for (int i = 0; i < 100; ++i)
-  {
+  for (int i = 0; i < 100; ++i) {
     cmd.position.z -= 0.01;
     pos_cmd_pub->publish(cmd);
     rclcpp::sleep_for(std::chrono::milliseconds(10));

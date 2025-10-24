@@ -16,40 +16,40 @@ namespace fast_planner
   {
   public:
     NonUniformBspline();
-    NonUniformBspline(const Eigen::MatrixXd &points, const int &order, const double &interval);
+    NonUniformBspline(const Eigen::MatrixXd& points, const int& order, const double& interval);
     ~NonUniformBspline();
 
     // initialize as an uniform B-spline
-    void setUniformBspline(const Eigen::MatrixXd &points, const int &order, const double &interval);
+    void setUniformBspline(const Eigen::MatrixXd& points, const int& order, const double& interval);
 
     // get / set basic bspline info
 
-    void setKnot(const Eigen::VectorXd &knot);
+    void setKnot(const Eigen::VectorXd& knot);
     Eigen::VectorXd getKnot();
     Eigen::MatrixXd getControlPoint();
     double getKnotSpan();
-    void getTimeSpan(double &um, double &um_p);
+    void getTimeSpan(double& um, double& um_p);
 
     // compute position / derivative
 
-    Eigen::VectorXd evaluateDeBoor(const double &u);  // use u \in [up, u_mp]
-    Eigen::VectorXd evaluateDeBoorT(const double &t); // use t \in [0, duration]
-    void computeDerivatives(const int &k, vector<NonUniformBspline> &ders);
+    Eigen::VectorXd evaluateDeBoor(const double& u);  // use u \in [up, u_mp]
+    Eigen::VectorXd evaluateDeBoorT(const double& t); // use t \in [0, duration]
+    void computeDerivatives(const int& k, vector<NonUniformBspline>& ders);
     NonUniformBspline getDerivative();
-    void getBoundaryStates(const int &ks, const int &ke, vector<Eigen::Vector3d> &start,
-                           vector<Eigen::Vector3d> &end);
+    void getBoundaryStates(const int& ks, const int& ke, vector<Eigen::Vector3d>& start,
+                           vector<Eigen::Vector3d>& end);
 
     // 3D B-spline interpolation of points in point_set, with boundary vel&acc
     // constraints
     // input : (K+2) points with boundary vel/acc; ts
     // output: (K+6) control_pts
-    static void parameterizeToBspline(const double &ts, const vector<Eigen::Vector3d> &point_set,
-                                      const vector<Eigen::Vector3d> &start_end_derivative,
-                                      const int &degree, Eigen::MatrixXd &ctrl_pts);
+    static void parameterizeToBspline(const double& ts, const vector<Eigen::Vector3d>& point_set,
+                                      const vector<Eigen::Vector3d>& start_end_derivative,
+                                      const int& degree, Eigen::MatrixXd& ctrl_pts);
 
     // Check feasibility, adjust time
-    void setPhysicalLimits(const double &vel, const double &acc);
-    void lengthenTime(const double &ratio);
+    void setPhysicalLimits(const double& vel, const double& acc);
+    void lengthenTime(const double& ratio);
     double checkRatio();
 
     bool checkFeasibility(bool show = false);
@@ -57,10 +57,10 @@ namespace fast_planner
 
     // Evaluation
     double getTimeSum();
-    double getLength(const double &res = 0.01);
+    double getLength(const double& res = 0.01);
     double getJerk();
-    void getMeanAndMaxVel(double &mean_v, double &max_v);
-    void getMeanAndMaxAcc(double &mean_a, double &max_a);
+    void getMeanAndMaxVel(double& mean_v, double& max_v);
+    void getMeanAndMaxAcc(double& mean_a, double& max_a);
 
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 

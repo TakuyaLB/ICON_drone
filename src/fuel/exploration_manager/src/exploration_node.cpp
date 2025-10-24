@@ -28,9 +28,9 @@
 //   return 0;
 // }
 
-#include <rclcpp/rclcpp.hpp>
 #include <exploration_manager/fast_exploration_fsm.h>
 #include <plan_manage/backward.hpp>
+#include <rclcpp/rclcpp.hpp>
 
 namespace backward
 {
@@ -39,7 +39,7 @@ namespace backward
 
 using namespace fast_planner;
 
-int main(int argc, char **argv)
+int main(int argc, char** argv)
 {
   rclcpp::init(argc, argv);
 

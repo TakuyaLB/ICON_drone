@@ -7,9 +7,9 @@
  *
  */
 
-#include <iostream>
-#include <fstream>
 #include "QueryResults.h"
+#include <fstream>
+#include <iostream>
 
 using namespace std;
 
@@ -18,7 +18,7 @@ namespace DBoW2
 
   // ---------------------------------------------------------------------------
 
-  ostream &operator<<(ostream &os, const Result &ret)
+  ostream& operator<<(ostream& os, const Result& ret)
   {
     os << "<EntryId: " << ret.Id << ", Score: " << ret.Score << ">";
     return os;
@@ -26,7 +26,7 @@ namespace DBoW2
 
   // ---------------------------------------------------------------------------
 
-  ostream &operator<<(ostream &os, const QueryResults &ret)
+  ostream& operator<<(ostream& os, const QueryResults& ret)
   {
     if (ret.size() == 1)
       os << "1 result:" << endl;
@@ -34,8 +34,7 @@ namespace DBoW2
       os << ret.size() << " results:" << endl;
 
     QueryResults::const_iterator rit;
-    for (rit = ret.begin(); rit != ret.end(); ++rit)
-    {
+    for (rit = ret.begin(); rit != ret.end(); ++rit) {
       os << *rit;
       if (rit + 1 != ret.end())
         os << endl;
@@ -45,13 +44,12 @@ namespace DBoW2
 
   // ---------------------------------------------------------------------------
 
-  void QueryResults::saveM(const std::string &filename) const
+  void QueryResults::saveM(const std::string& filename) const
   {
     fstream f(filename.c_str(), ios::out);
 
     QueryResults::const_iterator qit;
-    for (qit = begin(); qit != end(); ++qit)
-    {
+    for (qit = begin(); qit != end(); ++qit) {
       f << qit->Id << " " << qit->Score << endl;
     }
 

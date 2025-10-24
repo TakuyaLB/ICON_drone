@@ -10,6 +10,8 @@
 #ifndef __D_T_QUERY_RESULTS__
 #define __D_T_QUERY_RESULTS__
 
+#include <fstream>
+#include <iostream>
 #include <vector>
 
 namespace DBoW2
@@ -58,7 +60,7 @@ namespace DBoW2
      * Compares the scores of two results
      * @return true iff this.score < r.score
      */
-    inline bool operator<(const Result &r) const
+    inline bool operator<(const Result& r) const
     {
       return this->Score < r.Score;
     }
@@ -67,7 +69,7 @@ namespace DBoW2
      * Compares the scores of two results
      * @return true iff this.score > r.score
      */
-    inline bool operator>(const Result &r) const
+    inline bool operator>(const Result& r) const
     {
       return this->Score > r.Score;
     }
@@ -107,7 +109,7 @@ namespace DBoW2
      * @param b
      * @return true iff a.Score > b.Score
      */
-    static inline bool gt(const Result &a, const Result &b)
+    static inline bool gt(const Result& a, const Result& b)
     {
       return a.Score > b.Score;
     }
@@ -116,7 +118,7 @@ namespace DBoW2
      * Compares the scores of two results
      * @return true iff a.Score > b.Score
      */
-    inline static bool ge(const Result &a, const Result &b)
+    inline static bool ge(const Result& a, const Result& b)
     {
       return a.Score > b.Score;
     }
@@ -127,7 +129,7 @@ namespace DBoW2
      * @param b
      * @return true iff a.Score >= b.Score
      */
-    static inline bool geq(const Result &a, const Result &b)
+    static inline bool geq(const Result& a, const Result& b)
     {
       return a.Score >= b.Score;
     }
@@ -138,7 +140,7 @@ namespace DBoW2
      * @param s
      * @return true iff a.Score >= s
      */
-    static inline bool geqv(const Result &a, double s)
+    static inline bool geqv(const Result& a, double s)
     {
       return a.Score >= s;
     }
@@ -149,7 +151,7 @@ namespace DBoW2
      * @param b
      * @return true iff a.Id < b.Id
      */
-    static inline bool ltId(const Result &a, const Result &b)
+    static inline bool ltId(const Result& a, const Result& b)
     {
       return a.Id < b.Id;
     }
@@ -159,7 +161,7 @@ namespace DBoW2
      * @param os ostream
      * @param ret Result to print
      */
-    friend std::ostream &operator<<(std::ostream &os, const Result &ret);
+    friend std::ostream& operator<<(std::ostream& os, const Result& ret);
   };
 
   /// Multiple results from a query
@@ -177,13 +179,13 @@ namespace DBoW2
      * @param os ostream
      * @param ret QueryResults to print
      */
-    friend std::ostream &operator<<(std::ostream &os, const QueryResults &ret);
+    friend std::ostream& operator<<(std::ostream& os, const QueryResults& ret);
 
     /**
      * Saves a matlab file with the results
      * @param filename
      */
-    void saveM(const std::string &filename) const;
+    void saveM(const std::string& filename) const;
   };
 
   // --------------------------------------------------------------------------
@@ -196,6 +198,6 @@ namespace DBoW2
 
   // --------------------------------------------------------------------------
 
-} // namespace TemplatedBoW
+} // namespace DBoW2
 
 #endif
