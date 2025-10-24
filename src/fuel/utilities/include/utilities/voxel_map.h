@@ -2,6 +2,7 @@
 
 #include <Eigen/Dense>
 #include <Eigen/StdVector>
+#include <rclcpp/rclcpp.hpp>
 
 #include <memory>
 #include <mutex>
@@ -35,7 +36,7 @@ struct VoxelMapParam
 class VoxelMap
 {
 public:
-  VoxelMap() = default;
+  VoxelMap(const rclcpp::Logger& logger);
   ~VoxelMap() = default;
 
   enum OCCUPANCY
@@ -90,4 +91,5 @@ public:
   std::vector<double> tmp_buffer1_;
   std::vector<double> tmp_buffer2_;
   Eigen::Vector3i local_bound_min_, local_bound_max_;
+  rclcpp::Logger logger_;
 };

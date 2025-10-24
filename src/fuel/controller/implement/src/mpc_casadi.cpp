@@ -73,7 +73,16 @@ MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
 
   // pass the current state and reference state along and compute the initial guess
   solver_args_["p"] = casadi::DM::vertcat({current_state_casadi, ref_state_casadi});
-  solver_args_["x0"] = POSS(current_state_casadi, ref_state_casadi);
+  // solver_args_["x0"] = POSS(current_state_casadi, ref_state_casadi); // !!! NOT POSS
+  std::vector<casadi::DM> init_guess_vec;
+  init_guess_vec.reserve(2 * N_ + 1);
+  for (int i = 0; i < N_; i++)
+  {
+    init_guess_vec.push_back(current_state_casadi);
+    init_guess_vec.push_back(casadi::DM::zeros(ctrl_input_dim_));
+  }
+  init_guess_vec.push_back(current_state_casadi);
+  solver_args_["x0"] = casadi::DM::vertcat(init_guess_vec);
 
   // OPTIMIZATION!
   casadi::DMDict solver_output = solver(solver_args_);
@@ -203,7 +212,7 @@ void MPCCasadi::initNLPAndSolverOptions(const casadi::SX& current_state,
   MPC_NLP_["x"] = getDecisionVar();
   MPC_NLP_["f"] = getCost(ref_state);
   MPC_NLP_["p"] = casadi::SX::vertcat({current_state, ref_state});
-  solver_options_["ipopt.print_level"] = 0; // IPOPT-specific option
+  solver_options_["ipopt.print_level"] = 2; // IPOPT-specific option
   solver_options_["ipopt.max_cpu_time"] = MPC_max_time;
   solver_options_["print_time"] = false;
 }

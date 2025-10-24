@@ -49,7 +49,7 @@ def launch_setup(context, *args, **kwargs):
         "sdf_map/map_size_x": float(lc("map_size_x_")),
         "sdf_map/map_size_y": float(lc("map_size_y_")),
         "sdf_map/map_size_z": float(lc("map_size_z_")),
-        "sdf_map/obstacles_inflation": 0.15,
+        "sdf_map/obstacles_inflation": 0.30,
         "sdf_map/local_bound_inflate": 0.2,
         "sdf_map/local_map_mvarin": 50,
         "sdf_map/ground_height": -1.0,
@@ -304,8 +304,14 @@ def generate_launch_description():
             DeclareLaunchArgument("box_max_x", default_value="4.0"),
             DeclareLaunchArgument("box_max_y", default_value="8.0"),
             DeclareLaunchArgument("box_max_z", default_value="3.0"),
-            DeclareLaunchArgument("odometry_topic", default_value="/odom"),
-            DeclareLaunchArgument("sensor_pose_topic", default_value="/odom"),
+            # DeclareLaunchArgument("odometry_topic", default_value="/odom"),
+            # DeclareLaunchArgument("sensor_pose_topic", default_value="/odom"),
+            DeclareLaunchArgument(
+                "odometry_topic", default_value="/model/x500_depth_0/odometry"
+            ),
+            DeclareLaunchArgument(
+                "sensor_pose_topic", default_value="/model/x500_depth_0/odometry"
+            ),
             DeclareLaunchArgument("depth_topic", default_value="/depth_camera"),
             DeclareLaunchArgument("cloud_topic", default_value="/depth_camera/points1"),
             DeclareLaunchArgument("cx", default_value="321.04638671875"),

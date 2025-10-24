@@ -1,6 +1,7 @@
 #pragma once
 
 #include "controller_manager_types.h"
+#include "utilities/common_types.h"
 #include <Eigen/Core>
 #include <atomic>
 #include <cstdint>
@@ -20,7 +21,7 @@ namespace ctrl_manager
   class ServiceManager
   {
   public:
-    ServiceManager(std::shared_ptr<rclcpp::Node> node);
+    ServiceManager(std::shared_ptr<rclcpp::Node> node, const utilities::AllParams& params);
 
     bool updateMapParam(std::shared_ptr<VoxelMap> voxel_map_ptr = nullptr);
     bool syncUpdateMapData(std::shared_ptr<VoxelMap> voxel_map_ptr = nullptr); // Synchronous version with return value
@@ -28,10 +29,6 @@ namespace ctrl_manager
     void asyncUpdateMapData(std::shared_ptr<VoxelMap> voxel_map_ptr = nullptr); // Asynchronous version with caching, no return value
     bool hasNewMap(std::uint64_t since_version) const;
     std::uint64_t currentVersion() const;
-
-    // row major:    first traverse the z axis, then y, then x
-    // column major: first traverse the x axis, then y, then z
-    std::vector<double> temp_rowMajorToColumnMajor(std::vector<double>& row_major_vec, std::shared_ptr<VoxelMap> voxel_map_ptr);
 
   private:
     std::shared_ptr<rclcpp::Node> node_;
@@ -55,6 +52,9 @@ namespace ctrl_manager
     std::atomic<bool> request_in_flight_{false}; // Prevent overlapping requests
     std::uint64_t map_version_{0};               // Versioning for freshness checks
     mutable std::mutex version_mtx_;
+
+    int timeout_map_;        // timeout for synchronous map data update (in milliseconds)
+    double map_update_freq_; // frequency for map data update (in Hz)
   };
 
 } // namespace ctrl_manager

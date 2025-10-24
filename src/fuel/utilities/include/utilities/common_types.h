@@ -96,6 +96,7 @@ namespace utilities
     double target_reached_tolerance; // if within the tolerance, the target is considered reached
     bool use_FUEL_flag;              // the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
     double MPC_max_time;             // the max time allowed for the MPC to optimize (excluding time for construction)
+    double timeout_map_init;         // for initialization of map (s); the map update timeout is inverse of map_update_freq
   };
 
   struct AllParams

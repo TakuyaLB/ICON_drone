@@ -8,26 +8,26 @@
 
 namespace ctrl_manager
 {
-  ControllerManager::ControllerManager(std::shared_ptr<rclcpp::Node> node,
-                                       const utilities::AllParams& params)
+  ControllerManager::ControllerManager(std::shared_ptr<rclcpp::Node> node, const utilities::AllParams& params)
   : node_(node),
     next_pos_and_yaw_(Eigen::VectorXd::Zero(params.sys_params.equilib_dim)),
     current_state_(Eigen::VectorXd::Zero(params.sys_params.state_dim)),
+    current_status_(ctrl_manager::IDLE),
     ref_state_(Eigen::VectorXd::Zero(params.sys_params.state_dim)),
     ctrl_cmd_(Eigen::VectorXd::Zero(params.sys_params.ctrl_input_dim)),
     ctrl_freq_(params.tunning_params.ctrl_freq),
     map_update_freq_(params.tunning_params.map_update_freq),
+    timeout_threshold_(static_cast<int>(params.tunning_params.MPC_max_time * 1000)),
     tolerance_(params.tunning_params.target_reached_tolerance),
     row_format_(3, Eigen::DontAlignCols, ",", ",", "", "", "(", ")")
   {
     topic_manager_ptr_ = std::make_shared<TopicManager>(node);
     RCLCPP_INFO_NODE("Topic manager instantiated");
-    service_manager_ptr_ = std::make_shared<ServiceManager>(node);
+    service_manager_ptr_ = std::make_shared<ServiceManager>(node, params);
     RCLCPP_INFO_NODE("Service manager instantiated");
-    voxel_map_ptr_ = std::make_shared<VoxelMap>();
+    voxel_map_ptr_ = std::make_shared<VoxelMap>(node->get_logger());
     service_manager_ptr_->updateMapParam(voxel_map_ptr_);
     service_manager_ptr_->syncUpdateMapData(voxel_map_ptr_);
-    // service_manager_ptr_->asyncUpdateMapData(voxel_map_ptr_);
     RCLCPP_INFO_NODE("Voxel map instantiated");
     path_planner_ptr_ = std::make_shared<PathPlanner>(params, voxel_map_ptr_, node_->get_logger());
     RCLCPP_INFO_NODE("Path planner instantiated");
@@ -63,21 +63,14 @@ namespace ctrl_manager
   {
     RCLCPP_INFO_NODE("[FSM] Started at %.1fHz", ctrl_freq_);
     rclcpp::Rate rate(ctrl_freq_);
-
-    // TODO add a map ready flag to avoid using an empty map
-    service_manager_ptr_->syncUpdateMapData(voxel_map_ptr_);
+    map_flag_ = service_manager_ptr_->syncUpdateMapData(voxel_map_ptr_);
 
     while (running_flag_ && rclcpp::ok())
     {
       auto loop_start = std::chrono::steady_clock::now();
       current_state_ = topic_manager_ptr_->getOdom();
-
       if (topic_manager_ptr_->getNewTargetFlag())
-      {
-        RCLCPP_INFO_NODE("[FSM] New target triggered");
         current_status_ = ctrl_manager::NEW_TARGET;
-        exploration_triggered_ = true;
-      }
 
       switch (current_status_.load())
       {
@@ -100,65 +93,47 @@ namespace ctrl_manager
         break;
       }
 
-      const auto timer_1 = std::chrono::steady_clock::now();
+      // Check if map is valid
+      if (!map_flag_)
+      {
+        RCLCPP_WARN_NODE("[FSM] No valid map, hover at current position");
+        hover();
+        rate.sleep();
+        continue;
+      }
+
+      const auto start_timer = std::chrono::steady_clock::now();
 
       // compute local path (choose getAstarPath or getPotentialFieldPath)
-      if (new_target_received_)
-      {
-        local_planner_flag_ = path_planner_ptr_->getAstarPath(current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_);
-      }
-
-      const auto timer_2 = std::chrono::steady_clock::now();
-
-      if (timer_2 - timer_1 > std::chrono::milliseconds(20))
-      {
-        RCLCPP_WARN_NODE("[FSM] path planner took too long, %.1fms", std::chrono::duration<double, std::milli>(timer_2 - timer_1).count());
-      }
-
-      // if local planning fails, use prior local path
+      local_planner_flag_ = path_planner_ptr_->getAstarPath(current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_);
       if (local_planner_flag_)
       {
         prior_local_path_ = local_path_;
         prior_s_ = 0.0;
-        new_target_received_ = false; // local planner successful, reset flag
       }
       else
       {
         RCLCPP_WARN_NODE("Local path planning failed, use prior local path and replan next iteration");
         local_path_ = prior_local_path_;
       }
-
-      // add yaw to the path by interpolation
-      path9d_ = pathTo9D(local_path_, current_state_(8), next_pos_and_yaw_(3));
+      path9d_ = pathTo9D(local_path_, current_state_(8), next_pos_and_yaw_(3)); // add yaw to path by interpolation
+      path_planning_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_timer).count() * 1000.0;
 
       // compute the next auxiliary target reference
-      // TODO currently use the current state, later change to the last predicted state from MPC
       std::tie(s_, ref_state_) = governor_ptr_->getGovernorRef(path9d_, current_state_, prior_s_);
+      governor_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_timer).count() * 1000.0 - path_planning_timer_;
 
-      const auto timer_3 = std::chrono::steady_clock::now();
-      if (timer_3 - timer_2 > std::chrono::milliseconds(20))
-      {
-        RCLCPP_WARN_NODE("[FSM] governor took too long, %.1fms", std::chrono::duration<double, std::milli>(timer_3 - timer_2).count());
-      }
       // MPC to get control command
       std::tie(ctrl_cmd_, predicted_poses_, MPC_flag_) = controller_ptr_->getMPCCommand(current_state_, ref_state_);
+      controller_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_timer).count() * 1000.0 - path_planning_timer_ - governor_timer_;
       if (!MPC_flag_)
       {
-        RCLCPP_WARN_NODE("[FSM] MPC failed, switch to safety hovering by LQR");
-        Eigen::VectorXd ref_state_hover = current_state_;
-        ref_state_hover.tail<6>() = Eigen::VectorXd::Zero(6); // zero velocity
-        ctrl_cmd_ = controller_ptr_->getLQRCommand(current_state_, ref_state_hover);
+        RCLCPP_WARN_NODE("[FSM] MPC failed, switching to hover");
+        hover();
       }
+
       topic_manager_ptr_->publishThrustAndOmega(ctrl_cmd_);
-
-      const auto timer_4 = std::chrono::steady_clock::now();
-      if (timer_4 - timer_3 > std::chrono::milliseconds(30))
-      {
-        RCLCPP_WARN_NODE("[FSM] MPC took too long, %.1fms", std::chrono::duration<double, std::milli>(timer_4 - timer_3).count());
-      }
-
       plotTraj();
-
       checkLoopTiming(loop_start, ctrl_freq_);
       rate.sleep();
     }
@@ -173,12 +148,10 @@ namespace ctrl_manager
     while (running_flag_ && rclcpp::ok())
     {
       auto loop_start = std::chrono::steady_clock::now();
-      service_manager_ptr_->syncUpdateMapData(voxel_map_ptr_);
-      // service_manager_ptr_->asyncUpdateMapData(voxel_map_ptr_);
+      map_flag_ = service_manager_ptr_->syncUpdateMapData(voxel_map_ptr_);
       if (service_manager_ptr_->hasNewMap(last_used_map_version_))
       {
         last_used_map_version_ = service_manager_ptr_->currentVersion();
-        // RCLCPP_INFO_NODE("Map updated with version %zu", last_used_map_version_);
       }
       checkLoopTiming(loop_start, map_update_freq_);
       rate.sleep();
@@ -189,9 +162,8 @@ namespace ctrl_manager
   bool ControllerManager::handleNewTargetState()
   {
     next_pos_and_yaw_ = topic_manager_ptr_->getNewTarget();
-    new_target_received_ = true;
-    bool global_planner_flag = true;
-    // TODO add a global planner here later
+    checkInsideMap(next_pos_and_yaw_.head<3>());
+    bool global_planner_flag = true; // TODO add global planner later
     if (global_planner_flag)
     {
       topic_manager_ptr_->setNewTargetFlag(false);
@@ -202,28 +174,57 @@ namespace ctrl_manager
 
   void ControllerManager::handleIdleState()
   {
-    if (!exploration_triggered_)
-    {
-      Eigen::Vector3d pos_temp = Eigen::Vector3d(0.0, 0.0, 0.0);
-      // RCLCPP_INFO_NODE("Exploration not triggered, hover at (%f,%f,%f,0)", pos_temp(0), pos_temp(1), pos_temp(2));
-      next_pos_and_yaw_(0) = pos_temp(0);
-      next_pos_and_yaw_(1) = pos_temp(1);
-      next_pos_and_yaw_(2) = pos_temp(2);
-      next_pos_and_yaw_(3) = 0.0;
-      local_path_.clear();
-      local_path_.push_back(next_pos_and_yaw_.head<3>());
-      path9d_ = pathTo9D(local_path_, current_state_(8), next_pos_and_yaw_(3));
-      local_planner_flag_ = true;
-    }
+    Eigen::Vector3d pos_temp = Eigen::Vector3d(0.0, 0.0, 0.0);
+    // RCLCPP_INFO_NODE("Exploration not triggered, hover at (%f,%f,%f,0)", pos_temp(0), pos_temp(1), pos_temp(2));
+    next_pos_and_yaw_(0) = pos_temp(0);
+    next_pos_and_yaw_(1) = pos_temp(1);
+    next_pos_and_yaw_(2) = pos_temp(2);
+    next_pos_and_yaw_(3) = 0.0;
+    local_path_.clear();
+    local_path_.push_back(next_pos_and_yaw_.head<3>());
+    prior_local_path_ = local_path_;
+    path9d_ = pathTo9D(local_path_, current_state_(8), next_pos_and_yaw_(3));
+    local_planner_flag_ = true;
   }
 
   void ControllerManager::handleExecutingState() {}
   void ControllerManager::handleSafetyHoveringState() {}
   void ControllerManager::handleLandingState() {}
 
+  void ControllerManager::hover()
+  {
+    Eigen::VectorXd ref_state_hover(9);
+    ref_state_hover << current_state_(0),
+      current_state_(1),
+      current_state_(2),
+      0.0, 0.0, 0.0,
+      0.0, 0.0, current_state_(8);
+
+    ctrl_cmd_ = controller_ptr_->getLQRCommand(current_state_, ref_state_hover);
+    topic_manager_ptr_->publishThrustAndOmega(ctrl_cmd_);
+  }
+
+  bool ControllerManager::checkInsideMap(Eigen::Vector3d pos)
+  {
+    Eigen::Vector3i idx;
+    voxel_map_ptr_->posToIndex(pos, idx);
+    if (!voxel_map_ptr_->isInMap(idx))
+    {
+      RCLCPP_WARN_NODE("[FSM] The position is outside map, pos: (%.2f, %.2f, %.2f), idx: [%d, %d, %d]", pos(0), pos(1), pos(2), idx(0), idx(1), idx(2));
+      return false;
+    }
+    return true;
+  }
+
   void ControllerManager::checkLoopTiming(const std::chrono::time_point<std::chrono::steady_clock>& loop_start, double control_freq)
   {
-
+    if (path_planning_timer_ > timeout_threshold_ || governor_timer_ > timeout_threshold_ || controller_timer_ > timeout_threshold_)
+    {
+      RCLCPP_WARN_NODE("[FSM] Loop component OVERRUN: path planning %.3fms, governor %.3fms, controller %.3fms",
+                       path_planning_timer_,
+                       governor_timer_,
+                       controller_timer_);
+    }
     const double period_s = 1.0 / control_freq;
     const auto loop_end = std::chrono::steady_clock::now();
     const double loop_time_s = std::chrono::duration<double>(loop_end - loop_start).count();
@@ -232,7 +233,6 @@ namespace ctrl_manager
     if (utilization >= 1.0)
     {
       RCLCPP_WARN_NODE("[FSM] Loop OVERRUN, took %.3fms (period %.3fms)", loop_time_s * 1000.0, period_s * 1000.0);
-      // current_status_ = ctrl_manager::NEW_TARGET; // TODO update to safety hovering state once implemented
     }
     else
     {
@@ -294,7 +294,7 @@ namespace ctrl_manager
     topic_manager_ptr_->displayTrajWithColor(agent_vec, 0.20, Eigen::Vector4d(1, 0, 1, 1), 4,
                                              static_cast<int>(ctrl_manager::PUBTYPE::PUB_AGENT));
 
-    topic_manager_ptr_->displayTrajWithColor(local_path_, 0.05, Eigen::Vector4d(1, 0, 0, 1), 4,
+    topic_manager_ptr_->displayTrajWithColor(local_path_, 0.05, Eigen::Vector4d(1, 1, 1, 1), 4,
                                              static_cast<int>(ctrl_manager::PUBTYPE::PUB_TRAVELLED_TRAJ));
 
     travelled_traj_.push_back(current_state_.head<3>());
@@ -311,7 +311,7 @@ namespace ctrl_manager
 
     std::vector<Eigen::Vector3d> auxi_ref_vec;
     auxi_ref_vec.push_back(ref_state_.head<3>());
-    topic_manager_ptr_->displayTrajWithColor(auxi_ref_vec, 0.20, Eigen::Vector4d(0.5, 1, 1, 1), 4,
+    topic_manager_ptr_->displayTrajWithColor(auxi_ref_vec, 0.20, Eigen::Vector4d(0.5, 0.5, 0.5, 1), 4,
                                              static_cast<int>(ctrl_manager::PUBTYPE::PUB_AUXI_REF));
   }
 

@@ -34,6 +34,8 @@ namespace ctrl_manager
     void handleExecutingState();
     void handleSafetyHoveringState();
     void handleLandingState();
+    void hover();
+    bool checkInsideMap(Eigen::Vector3d pos);
     void checkLoopTiming(const std::chrono::time_point<std::chrono::steady_clock>& loop_start, double control_freq);
     void printCurrentTime();
     void plotTraj();
@@ -68,15 +70,17 @@ namespace ctrl_manager
     std::vector<Eigen::Vector3d> travelled_traj_;   // the traj that has been executed
     bool map_flag_ = false;
     bool gazebo_ready_flag_ = false;
-    bool exploration_triggered_ = false;
-    bool new_target_received_ = false;
     bool local_planner_flag_ = false;
     bool MPC_flag_ = false; // whether the last MPC optimization was successful
+    double path_planning_timer_;
+    double governor_timer_;
+    double controller_timer_;
 
     // constant parameters
     double ctrl_freq_;
     double map_update_freq_;
     double tolerance_;                         // waypoint switching tolerance (unit: meter)
+    int timeout_threshold_;                    // timeout threshold for component timing checks (unit: milliseconds)
     Eigen::IOFormat row_format_;               // format for row vectors
     std::vector<Eigen::Vector4d> square_path_; // vector of (pos, yaw)
 

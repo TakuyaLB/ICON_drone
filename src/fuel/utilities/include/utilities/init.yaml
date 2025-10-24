@@ -2,10 +2,12 @@
 # performance tunning parameters
 zero_threshold: 1e-6 # if |num| < zero_threshold, num is considered to be 0
 ctrl_freq: 10.0 # control frequency (Hz)
-map_update_freq: 5.0 # map update frequency (Hz)
+map_update_freq: 10.0 # map update frequency (Hz)
 target_reached_tolerance: 0.3 # if within the tolerance (unit: meter), the target is considered reached
 use_FUEL_flag: true              # the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
 MPC_max_time: 0.05 # (s)
+timeout_map_init: 1.0 # for initialization of map (s); the map update timeout is inverse of map_update_freq
+
 
 # system parameters
 g: 9.81 # gravitational acceleration

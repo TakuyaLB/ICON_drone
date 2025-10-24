@@ -52,6 +52,7 @@ namespace utilities
     params.tunning_params.target_reached_tolerance = config["target_reached_tolerance"].as<double>();
     params.tunning_params.use_FUEL_flag = config["use_FUEL_flag"].as<bool>();
     params.tunning_params.MPC_max_time = config["MPC_max_time"].as<double>();
+    params.tunning_params.timeout_map_init = config["timeout_map_init"].as<double>();
   }
 
   void loadSysParams(AllParams& params, const YAML::Node& config)

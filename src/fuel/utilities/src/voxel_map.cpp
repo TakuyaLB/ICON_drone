@@ -5,6 +5,10 @@
 // TODO verify that getDistWithGrad is correct (take a look at the NOTEs) (update: the gradient can be computed analytically by CasADi, but requires switching from row-major to column-major)
 // TODO convert the FUEL code to use column-major
 
+VoxelMap::VoxelMap(const rclcpp::Logger& logger) : logger_(logger)
+{
+}
+
 // check if pos is within map_min_boundary and map_max_boundary
 bool VoxelMap::isInMap(const Eigen::Vector3d& pos)
 {
@@ -108,10 +112,11 @@ int VoxelMap::getInflateOccupancy(const Eigen::Vector3i& idx)
 {
   if (!isInMap(idx))
   {
-    std::cout << "Error: checking occupancy of a voxel outside the map!" << std::endl;
+    Eigen::Vector3d pos;
+    indexToPos(idx, pos);
+    RCLCPP_INFO(logger_, "Checking inflated occupancy of a voxel outside the map, pos: [%f, %f, %f], idx: [%d, %d, %d]", pos(0), pos(1), pos(2), idx(0), idx(1), idx(2));
     return -1;
   }
-  // std::cout << "Inflated occupancy: " << int(occupancy_buffer_inflate_[toAddress(idx)]) << std::endl;
   return int(occupancy_buffer_inflate_[toAddress(idx)]);
 }
 
@@ -127,7 +132,13 @@ double VoxelMap::getDistance(const Eigen::Vector3i& id)
 {
   std::lock_guard<std::mutex> g(mtx_);
   if (!isInMap(id))
+  {
+    Eigen::Vector3d pos;
+    indexToPos(id, pos);
+    RCLCPP_INFO(logger_, "Checking getDistance of a voxel outside the map, pos: [%f, %f, %f], idx: [%d, %d, %d]", pos(0), pos(1), pos(2), id(0), id(1), id(2));
     return -1;
+  }
+
   double dist = distance_buffer_[toAddress(id)];
   return dist;
 }
@@ -212,6 +223,8 @@ std::vector<double>& VoxelMap::getRawSDFMap()
   return distance_buffer_;
 }
 
+// row major:    first traverse the z axis, then y, then x
+// column major: first traverse the x axis, then y, then z
 std::vector<double> VoxelMap::rowMajorToColumnMajor(
   std::vector<double>& row_major_vec, std::shared_ptr<VoxelMap> voxel_map_ptr)
 {

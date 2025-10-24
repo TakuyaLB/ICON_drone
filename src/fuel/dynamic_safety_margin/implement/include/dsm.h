@@ -22,12 +22,17 @@ private:
   double thrustThreshold() const;
   double obstacleThreshold() const;
   double angularRateThreshold() const;
+  double mapBoundaryThreshold();
+  std::vector<std::pair<Eigen::VectorXd, double>> buildBoxPolyhedral(const Eigen::Vector3d& lower_corner,
+                                                                     const Eigen::Vector3d& upper_corner);
   double lyapunovThreshold(const double& d, const Eigen::VectorXd& c) const;
 
   // params
   double agent_size_;
   Eigen::VectorXd ctrl_input_max_;
   Eigen::VectorXd ctrl_input_min_;
+  Eigen::VectorXd state_min_; // [x, y, z, x_dot, y_dot, z_dot, roll, pitch, yaw]
+  Eigen::VectorXd state_max_;
   double scale_factor_thrust_;
   double scale_factor_obstacle_;
   double scale_factor_angular_rate_;

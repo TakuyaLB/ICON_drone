@@ -2,11 +2,14 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <utility>
 
 DSM::DSM(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> voxel_map_ptr, const rclcpp::Logger& logger)
 : agent_size_(params.sys_params.agent_size),
   ctrl_input_max_(params.constraints.ctrl_input_max),
   ctrl_input_min_(params.constraints.ctrl_input_min),
+  state_min_(params.constraints.state_min),
+  state_max_(params.constraints.state_max),
   scale_factor_thrust_(params.governor_params.scale_factor_thrust),
   scale_factor_obstacle_(params.governor_params.scale_factor_obstacle),
   scale_factor_angular_rate_(params.governor_params.scale_factor_angular_rate),
@@ -42,15 +45,13 @@ double DSM::getDSM(const Eigen::VectorXd& current_state,
   double DSM_thrust = scale_factor_thrust_ * (thrustThreshold() - lyapunov_val_);
 
   auto DSM_obstacle = scale_factor_obstacle_ * (obstacleThreshold());
+  DSM_obstacle = 1000.0; // TODO disable obstacle avoidance for now
+
+  double DSM_map_boundary = scale_factor_obstacle_ * (mapBoundaryThreshold() - lyapunov_val_);
 
   double DSM_angular_rate = scale_factor_angular_rate_ * (angularRateThreshold() - lyapunov_val_);
 
-  // RCLCPP_INFO(logger_, "Lyapunov value: %.3f", lyapunov_val_);
-  // RCLCPP_INFO(logger_, "DSM_thrust_threshold: %.3f", thrustThreshold());
-  // // RCLCPP_INFO(logger_, "DSM_obstacle: %.3f", DSM_obstacle);
-  // RCLCPP_INFO(logger_, "DSM_angular_rate_threshold: %.3f", angularRateThreshold());
-
-  auto dsm_min = std::min({DSM_thrust, DSM_obstacle, DSM_angular_rate});
+  auto dsm_min = std::min({DSM_thrust, DSM_obstacle, DSM_map_boundary, DSM_angular_rate});
   return dsm_min;
 }
 
@@ -69,8 +70,9 @@ double DSM::getLyapunovThreshold(const Eigen::VectorXd& current_state,
   double DSM_thrust = scale_factor_thrust_ * thrustThreshold();
   double DSM_obstacle = scale_factor_obstacle_ * obstacleThreshold();
   DSM_obstacle = 1000.0; // TODO disable obstacle avoidance for now
-  double DSM_angular_rate = angularRateThreshold();
-  double min_threshold = std::min({DSM_thrust, DSM_obstacle, DSM_angular_rate});
+  double DSM_map_boundary = scale_factor_obstacle_ * mapBoundaryThreshold();
+  double DSM_angular_rate = scale_factor_angular_rate_ * angularRateThreshold();
+  double min_threshold = std::min({DSM_thrust, DSM_obstacle, DSM_map_boundary, DSM_angular_rate});
   return min_threshold;
 }
 
@@ -154,7 +156,6 @@ double DSM::obstacleThreshold() const
 /**
  * @brief   Gets the dynamic safety margin of the angular rate constraint.
  *
- * @param x_bar_v referenced equlibrium state
  * @return double the lyapunov threshold for angular rates
  */
 double DSM::angularRateThreshold() const
@@ -167,7 +168,6 @@ double DSM::angularRateThreshold() const
   {
     Eigen::VectorXd c_max = -K_matrix_.row(i + 1).transpose();
     double d_max = ctrl_input_max_(i + 1) - K_matrix_.row(i + 1) * ref_state_;
-    double temp = K_matrix_.row(i + 1) * ref_state_;
     omega_max_thresholds[i] = lyapunovThreshold(d_max, c_max);
 
     Eigen::VectorXd c_min = K_matrix_.row(i + 1).transpose();
@@ -181,6 +181,63 @@ double DSM::angularRateThreshold() const
   double angular_rate_lyapunov_threshold = std::min(omega_max_thresh, omega_min_thresh);
 
   return angular_rate_lyapunov_threshold;
+}
+
+/**
+ * @brief   Gets the dynamic safety margin of the map boundary constraint.
+ *
+ * @return double the lyapunov threshold for map boundary constraint
+ */
+double DSM::mapBoundaryThreshold()
+{
+  Eigen::Vector3d lower_corner(state_min_(0), state_min_(1), state_min_(2)); // the map boundary box lower corner
+  Eigen::Vector3d upper_corner(state_max_(0), state_max_(1), state_max_(2)); // the map boundary box upper corner
+
+  std::vector<std::pair<Eigen::VectorXd, double>> planes = buildBoxPolyhedral(lower_corner, upper_corner);
+
+  std::vector<double> map_boundary_thresholds(6);
+  for (size_t i = 0; i < planes.size(); ++i)
+  {
+    const auto& [c, d] = planes[i];
+    map_boundary_thresholds[i] = lyapunovThreshold(d, c);
+  }
+
+  double map_boundary_lyapunov_threshold = *std::min_element(map_boundary_thresholds.begin(), map_boundary_thresholds.end());
+
+  return map_boundary_lyapunov_threshold;
+}
+
+// Build six polyhedral constraints (cᵀ X ≤ d) for the map boundary box
+std::vector<std::pair<Eigen::VectorXd, double>> DSM::buildBoxPolyhedral(const Eigen::Vector3d& lower_corner,
+                                                                        const Eigen::Vector3d& upper_corner)
+{
+  std::vector<std::pair<Eigen::VectorXd, double>> planes;
+  planes.reserve(6);
+
+  auto makePlane = [&](const Eigen::Vector3d& normal_vec, double offset)
+  {
+    Eigen::VectorXd c = Eigen::VectorXd::Zero(9); // same dimension as states
+    c.head<3>() = normal_vec;                     // apply normal to (x, y, z)
+    planes.emplace_back(c, offset);
+  };
+
+  // Six faces of the map boundary box:
+  // +X face:  x ≤ x_max
+  makePlane(Eigen::Vector3d(1, 0, 0), upper_corner.x());
+  // -X face:  -x ≤ -x_min   → x ≥ x_min
+  makePlane(Eigen::Vector3d(-1, 0, 0), -lower_corner.x());
+
+  // +Y face:  y ≤ y_max
+  makePlane(Eigen::Vector3d(0, 1, 0), upper_corner.y());
+  // -Y face:  -y ≤ -y_min
+  makePlane(Eigen::Vector3d(0, -1, 0), -lower_corner.y());
+
+  // +Z face:  z ≤ z_max
+  makePlane(Eigen::Vector3d(0, 0, 1), upper_corner.z());
+  // -Z face:  -z ≤ -z_min
+  makePlane(Eigen::Vector3d(0, 0, -1), -lower_corner.z());
+
+  return planes;
 }
 
 /**

@@ -11,8 +11,10 @@ using namespace std::chrono_literals;
 
 namespace ctrl_manager
 {
-  ServiceManager::ServiceManager(std::shared_ptr<rclcpp::Node> node)
-  : node_(node)
+  ServiceManager::ServiceManager(std::shared_ptr<rclcpp::Node> node, const utilities::AllParams& params)
+  : node_(node),
+    timeout_map_(static_cast<int>(params.tunning_params.timeout_map_init * 1000)),
+    map_update_freq_(params.tunning_params.map_update_freq)
   {
     // map_data_client_ = node->create_client<quadrotor_msgs::srv::GetMapData>("map_data_service");
     // map_param_client_ = node->create_client<quadrotor_msgs::srv::GetMapParam>("map_param_service");
@@ -79,7 +81,7 @@ namespace ctrl_manager
   // Synchronous version of updateMapData with timeout and caching
   bool ServiceManager::syncUpdateMapData(std::shared_ptr<VoxelMap> voxel_map_ptr)
   {
-    std::chrono::milliseconds timeout(100);
+    std::chrono::milliseconds timeout(timeout_map_);
     auto req = std::make_shared<quadrotor_msgs::srv::GetMapData::Request>();
 
     std::vector<double> occupancy_buffer;
@@ -93,7 +95,7 @@ namespace ctrl_manager
       std::lock_guard<std::mutex> lk(cache_mtx_);
       if (!cache_valid_)
       {
-        RCLCPP_ERROR(node_->get_logger(), "get_map_Data unavailable and no cache yet");
+        RCLCPP_ERROR(node_->get_logger(), "MapData service unavailable and no cache yet");
         return false;
       }
       occupancy_buffer = cache_raw_;
@@ -102,7 +104,7 @@ namespace ctrl_manager
       distance_buffer_neg = cache_distance_neg_;
       voxel_map_ptr->setMapData(occupancy_buffer, occupancy_buffer_inflate, distance_buffer, distance_buffer_neg);
 
-      RCLCPP_WARN(node_->get_logger(), "Using cached map (service unavailable)");
+      RCLCPP_WARN(node_->get_logger(), "MapData service unavailable, using cached map");
       return true;
     }
 
@@ -122,12 +124,12 @@ namespace ctrl_manager
     // Wait until ready or timeout
     while (rclcpp::ok() && std::chrono::steady_clock::now() < deadline)
     {
-      if (fut.wait_for(std::chrono::milliseconds(100)) == std::future_status::ready)
+      if (fut.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::ready)
       {
         ready = true;
         break;
       }
-      RCLCPP_WARN(node_->get_logger(), "wait_for timed out, no response yet");
+      RCLCPP_WARN(node_->get_logger(), "MapData request timeout, no response received");
     }
 
     // Timeout: use cached map
@@ -136,7 +138,7 @@ namespace ctrl_manager
       std::lock_guard<std::mutex> lk(cache_mtx_);
       if (!cache_valid_)
       {
-        RCLCPP_WARN(node_->get_logger(), "MapData timeout and no cache yet");
+        RCLCPP_WARN(node_->get_logger(), "MapData request timeout and no cache yet");
         return false;
       }
       occupancy_buffer = cache_raw_;
@@ -144,7 +146,7 @@ namespace ctrl_manager
       distance_buffer = cache_distance_;
       distance_buffer_neg = cache_distance_neg_;
       voxel_map_ptr->setMapData(occupancy_buffer, occupancy_buffer_inflate, distance_buffer, distance_buffer_neg);
-      RCLCPP_WARN(node_->get_logger(), "MapData timed out, used cached map");
+      RCLCPP_WARN(node_->get_logger(), "MapData request timeout, used cached map");
       return true;
     }
 
@@ -176,23 +178,11 @@ namespace ctrl_manager
     cache_valid_ = true;
     ++map_version_;
 
-    // !!! Serena temporary workaround for map data issue
-    // std::vector<double> occupancy_buffer_temp(occupancy_buffer.size(), 0);
-    // std::vector<int8_t> occupancy_buffer_inflate_temp(occupancy_buffer_inflate.size(), 0);
-    // std::vector<double> distance_buffer_temp(distance_buffer.size(), 0.15);
-    // std::vector<double> distance_buffer_neg_temp(distance_buffer_neg.size(), 0);
-    // voxel_map_ptr->setMapData(occupancy_buffer_temp,
-    //                           occupancy_buffer_inflate_temp,
-    //                           distance_buffer_temp,
-    //                           distance_buffer_neg_temp);
-
     voxel_map_ptr->setMapData(occupancy_buffer,
                               occupancy_buffer_inflate,
                               distance_buffer,
                               distance_buffer_neg);
-    // RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 3000,
-    //                      "MapData updated: raw=%zu inflate=%zu",
-    //                      cache_raw_.size(), cache_inflate_.size());
+    timeout_map_ = static_cast<int>(1 / map_update_freq_ * 1000 * 0.8); // update timeout according to update frequency after the first initialization, 80% of the period
     return true;
   }
 

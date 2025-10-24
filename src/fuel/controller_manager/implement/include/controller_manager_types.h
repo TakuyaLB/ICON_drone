@@ -24,10 +24,10 @@ namespace ctrl_manager
 
   struct OdomWorld
   {
-    Eigen::Vector3d odom_pos;
-    Eigen::Vector3d odom_vel;
-    Eigen::Quaterniond odom_orient;
-    Eigen::Vector3d odom_angular_rate;
+    Eigen::Vector3d odom_pos = Eigen::Vector3d::Zero();
+    Eigen::Vector3d odom_vel = Eigen::Vector3d::Zero();
+    Eigen::Quaterniond odom_orient = Eigen::Quaterniond::Identity();
+    Eigen::Vector3d odom_angular_rate = Eigen::Vector3d::Zero();
   };
 
 } // namespace ctrl_manager
