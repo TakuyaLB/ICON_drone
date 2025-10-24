@@ -9,6 +9,7 @@ namespace utilities
     double g;          // gravitational acceleration
     double agent_mass; // [kg]
     double agent_size; // [m]
+    double max_thrust; // [N]
     int state_dim;
     int ctrl_input_dim;
     int state_ctrl_input_dim; // state_dim + ctrl_input_dim
@@ -90,7 +91,10 @@ namespace utilities
     double target_reached_tolerance; // if within the tolerance, the target is considered reached
     bool use_FUEL_flag;              // the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
     double MPC_max_time;             // the max time allowed for the MPC to optimize (excluding time for construction)
+    double MPC_safety_margin;        // (m)
     double timeout_map_init;         // for initialization of map (s); the map update timeout is inverse of map_update_freq
+    bool use_FUEL;                   // whether to use FUEL high level command for PX4 (next_viewpoint)
+    bool print_time_flag;            // print time for each component of controller loop
   };
 
   struct AllParams {

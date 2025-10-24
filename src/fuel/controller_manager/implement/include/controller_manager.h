@@ -72,7 +72,8 @@ namespace ctrl_manager
     bool map_flag_ = false;
     bool gazebo_ready_flag_ = false;
     bool local_planner_flag_ = false;
-    bool MPC_flag_ = false; // whether the last MPC optimization was successful
+    bool MPC_flag_ = false;        // whether the last MPC optimization was successful
+    bool print_time_flag_ = false; // whether to print timing information
     double path_planning_timer_;
     double governor_timer_;
     double controller_timer_;

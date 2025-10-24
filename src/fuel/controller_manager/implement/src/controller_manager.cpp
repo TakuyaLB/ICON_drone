@@ -19,6 +19,7 @@ namespace ctrl_manager
     map_update_freq_(params.tunning_params.map_update_freq),
     timeout_threshold_(static_cast<int>(params.tunning_params.MPC_max_time * 1000)),
     tolerance_(params.tunning_params.target_reached_tolerance),
+    print_time_flag_(params.tunning_params.print_time_flag),
     row_format_(3, Eigen::DontAlignCols, ",", ",", "", "", "(", ")")
   {
     topic_manager_ptr_ = std::make_shared<TopicManager>(node);
@@ -206,6 +207,13 @@ namespace ctrl_manager
 
   void ControllerManager::checkLoopTiming(const std::chrono::time_point<std::chrono::steady_clock>& loop_start, double control_freq)
   {
+    if (print_time_flag_) {
+      RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 2000, "[FSM] Timing: path planning %.3fms, governor %.3fms, controller %.3fms",
+                           path_planning_timer_,
+                           governor_timer_,
+                           controller_timer_);
+    }
+
     if (path_planning_timer_ > timeout_threshold_ || governor_timer_ > timeout_threshold_ || controller_timer_ > timeout_threshold_) {
       RCLCPP_WARN_NODE("[FSM] Loop component OVERRUN: path planning %.3fms, governor %.3fms, controller %.3fms",
                        path_planning_timer_,

@@ -1,14 +1,18 @@
 #include "drone_circle_node.h"
+#include "utilities/yaml_loader.h"
 
-DroneCircleNode::DroneCircleNode()
+DroneCircleNode::DroneCircleNode(const utilities::AllParams& params)
 : Node("drone_circle_node"),
   timer_counter_(0), // don't modify this
   arm_delay_(100),
   publish_frequency_(200),
   log_frequency_(1000),
-  use_FUEL_(false),                 // change this to switch between fuel next_viewpoint control and MPC control
-  acknowledged_mode_switch_(false), // don't modify this
-  acknowledged_arm_(false)          // don't modify this
+  agent_mass_(params.sys_params.agent_mass),
+  max_thrust_(params.sys_params.max_thrust),
+  g_(params.sys_params.g),
+  use_FUEL_flag_(params.tunning_params.use_FUEL_flag), // change this to switch between fuel next_viewpoint control and MPC control
+  acknowledged_mode_switch_(false),                    // don't modify this
+  acknowledged_arm_(false)                             // don't modify this
 {
   using std::placeholders::_1;
 
@@ -31,7 +35,7 @@ DroneCircleNode::DroneCircleNode()
 
   // NOTE: we have to add DroneCircleNode:: before the function name because ISO
   // C++ bans people from taking addresses of unqualified functions for some reason
-  if (use_FUEL_)
+  if (use_FUEL_flag_)
     // next_pos_and_yaw_sub_ = // directly from FUEL
     //   create_subscription<quadrotor_msgs::msg::NextPosAndYaw>(
     //     "/planning/next_pos_and_yaw", rclcpp::QoS(10),
@@ -76,7 +80,7 @@ void DroneCircleNode::publish_offboard_control_mode()
 {
   // PX4 will scan this list from top to bottom and use the first true value
   px4_msgs::msg::OffboardControlMode msg;
-  msg.position = use_FUEL_; // position commands
+  msg.position = use_FUEL_flag_; // position commands
   msg.velocity = false;
   msg.acceleration = false;
   msg.attitude = false;
@@ -155,17 +159,6 @@ void DroneCircleNode::thrustOmegaCallback(const quadrotor_msgs::msg::ThrustAndOm
   // Eigen::Vector3d px4_omega = px4_ros_com::frame_transforms::baselink_to_aircraft_body_frame(
   //   Eigen::Vector3d(msg->omega_x, msg->omega_y, msg->omega_z));
 
-  // // take 2 (I just realized the result is the same as the above method)
-  // // FRD_roll  = pi + FLU_roll
-  // // FRD_pitch = pi - FLU_pitch
-  // // FRD_yaw   = -FLU_yaw
-  // thrust_omega_msg_.roll = msg->omega_x;
-  // thrust_omega_msg_.pitch = -msg->omega_y;
-  // thrust_omega_msg_.yaw = -msg->omega_z;
-  // thrust_omega_msg_.thrust_body[0] = 0.0; // thrust is zero in the x-axis
-  // thrust_omega_msg_.thrust_body[1] = 0.0; // thrust is zero in the y-axis
-  // thrust_omega_msg_.thrust_body[2] = -normalize_thrust(msg->thrust);
-
   // take 3 -- do randomly change the sign until it works;
   thrust_omega_msg_.roll = msg->omega_x;
   thrust_omega_msg_.pitch = -msg->omega_y;
@@ -173,12 +166,6 @@ void DroneCircleNode::thrustOmegaCallback(const quadrotor_msgs::msg::ThrustAndOm
   thrust_omega_msg_.thrust_body[0] = 0.0; // thrust is zero in the x-axis
   thrust_omega_msg_.thrust_body[1] = 0.0; // thrust is zero in the y-axis
   thrust_omega_msg_.thrust_body[2] = -normalize_thrust(msg->thrust);
-
-  // RCLCPP_INFO(
-  //   get_logger(),
-  //   "Control: (%.2f, %.2f, %.2f, %.2f)",
-  //   thrust_omega_msg_.thrust_body[2], thrust_omega_msg_.roll,
-  //   thrust_omega_msg_.pitch, thrust_omega_msg_.yaw);
 
   thrust_omega_msg_.timestamp = get_clock()->now().nanoseconds() / 1000;
   thrust_omega_publisher_->publish(thrust_omega_msg_);
@@ -203,17 +190,24 @@ void DroneCircleNode::acknowledgeCallback(const px4_msgs::msg::VehicleCommandAck
 double DroneCircleNode::normalize_thrust(double thrust)
 {
   // TODO figure out the correct mass
-  const double mass = 2.51821 + 0.061;                      // drone + camera
-  const double T_max = 34.192;                              // max thrust taken from https://discuss.px4.io/t/36265
-  double T_des_normalized = (thrust + mass * 9.81) / T_max; // convert from acceleration to force, the equalibrium T_normalized is -0.74.
-  return T_des_normalized;                                  // normalize directly
+  const double mass = agent_mass_;
+  double T_des_normalized = (thrust + mass * g_) / max_thrust_; // convert from acceleration to force, the equalibrium T_normalized is -0.74.
+  return T_des_normalized;                                      // normalize directly
 }
 
 int main(int argc, char** argv)
 {
   setvbuf(stdout, NULL, _IONBF, BUFSIZ); // I think this disables buffering for stdout
   rclcpp::init(argc, argv);
-  rclcpp::spin(std::make_shared<DroneCircleNode>());
+
+  // load parameters from YAML file
+  std::string base = __FILE__;
+  auto pos = base.find_last_of("/\\");
+  base = (pos == std::string::npos) ? "." : base.substr(0, pos);
+  std::string yaml_path = base + "/../../fuel/utilities/include/utilities/init.yaml";
+  utilities::AllParams params = utilities::loadParamsFromYaml(yaml_path);
+
+  rclcpp::spin(std::make_shared<DroneCircleNode>(params));
   rclcpp::shutdown();
   return 0;
 }

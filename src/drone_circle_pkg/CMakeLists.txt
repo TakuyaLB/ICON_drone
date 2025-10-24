@@ -9,6 +9,7 @@ find_package(std_msgs REQUIRED)
 find_package(px4_msgs REQUIRED)
 find_package(quadrotor_msgs REQUIRED)
 find_package(px4_ros_com REQUIRED)
+find_package(utilities REQUIRED)
 
 add_executable(drone_circle_node src/drone_circle_node.cpp)
 
@@ -18,6 +19,7 @@ ament_target_dependencies(drone_circle_node
   px4_msgs
   quadrotor_msgs
   px4_ros_com
+  utilities
 )
 
 target_include_directories(drone_circle_node

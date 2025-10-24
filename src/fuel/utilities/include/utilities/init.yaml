@@ -4,15 +4,17 @@ zero_threshold: 1e-6 # if |num| < zero_threshold, num is considered to be 0
 ctrl_freq: 10.0 # control frequency (Hz)
 map_update_freq: 10.0 # map update frequency (Hz)
 target_reached_tolerance: 0.3 # if within the tolerance (unit: meter), the target is considered reached
-use_FUEL_flag: true              # the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
+use_FUEL_flag: false # the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
 MPC_max_time: 0.05 # (s)
+MPC_safety_margin: 0.05 # (m)
 timeout_map_init: 1.0 # for initialization of map (s); the map update timeout is inverse of map_update_freq
-
+print_time_flag: true # print time for each component of controller loop
 
 # system parameters
 g: 9.81 # gravitational acceleration
 agent_mass: 2.57921
-agent_size: 0.246 # Need to update the obstacles_inflation param to reflect the agent size !!!
+agent_size: 0.246 # radius in meters
+max_thrust: 34.192 # max thrust in Newtons taken from https://discuss.px4.io/t/36265
 state_dim: 9
 ctrl_input_dim: 4
 equilib_dim: 4

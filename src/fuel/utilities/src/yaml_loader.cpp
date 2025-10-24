@@ -51,7 +51,9 @@ namespace utilities
     params.tunning_params.target_reached_tolerance = config["target_reached_tolerance"].as<double>();
     params.tunning_params.use_FUEL_flag = config["use_FUEL_flag"].as<bool>();
     params.tunning_params.MPC_max_time = config["MPC_max_time"].as<double>();
+    params.tunning_params.MPC_safety_margin = config["MPC_safety_margin"].as<double>();
     params.tunning_params.timeout_map_init = config["timeout_map_init"].as<double>();
+    params.tunning_params.print_time_flag = config["print_time_flag"].as<bool>();
   }
 
   void loadSysParams(AllParams& params, const YAML::Node& config)
@@ -60,6 +62,7 @@ namespace utilities
     params.sys_params.g = config["g"].as<double>();
     params.sys_params.agent_mass = config["agent_mass"].as<double>();
     params.sys_params.agent_size = config["agent_size"].as<double>();
+    params.sys_params.max_thrust = config["max_thrust"].as<double>();
     params.sys_params.state_dim = config["state_dim"].as<int>();
     params.sys_params.ctrl_input_dim = config["ctrl_input_dim"].as<int>();
     params.sys_params.state_ctrl_input_dim = params.sys_params.state_dim + params.sys_params.ctrl_input_dim;

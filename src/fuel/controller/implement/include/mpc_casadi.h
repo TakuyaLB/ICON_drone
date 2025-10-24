@@ -49,7 +49,7 @@ private:
   int SSC_start_idx_, TSC_idx_;
   double zero_threshold_;
   double equilib_yaw_interval_;
-  double agent_size_;
+  double agent_size_, MPC_safety_margin;
   std::shared_ptr<DynamicSafetyMargin> DSM_ptr_;
   std::shared_ptr<VoxelMap> voxel_map_ptr_;
   rclcpp::Logger logger_;

@@ -22,6 +22,7 @@ MPCCasadi::MPCCasadi(const utilities::AllParams& params,
   zero_threshold_(params.tunning_params.zero_threshold),
   equilib_yaw_interval_(params.sys_params.equilib_yaw_interval),
   agent_size_(params.sys_params.agent_size),
+  MPC_safety_margin(params.tunning_params.MPC_safety_margin),
   DSM_ptr_(DSM_ptr),
   voxel_map_ptr_(voxel_map_ptr),
   logger_(logger), // std::cout and std::ofstream sometimes doesn't work
@@ -254,7 +255,7 @@ void MPCCasadi::setObstacleAvoidanceConstr()
   casadi::Function SDF = casadi::interpolant("SDF", "linear", SDF_layout_, SDF_map);
   for (int i = 0; i < N_; i++) {
     casadi::SX pos = predicted_states_(casadi::Slice(0, 3), i);
-    constraints_(i) = SDF(pos)[0]; // SDF(pos) returns a std::vector<casadi::SX>
+    constraints_(i) = SDF(pos)[0] - MPC_safety_margin; // SDF(pos) returns a std::vector<casadi::SX>
   }
 }
 

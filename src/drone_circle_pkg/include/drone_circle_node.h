@@ -12,8 +12,8 @@
 #include "quadrotor_msgs/msg/next_pos_and_yaw.hpp"
 #include "quadrotor_msgs/msg/position_command.hpp"
 #include "quadrotor_msgs/msg/thrust_and_omega.hpp"
-// #include "utilities/common_types.h"
 
+#include "utilities/common_types.h"
 #include <chrono>
 #include <cmath>
 #include <iostream>
@@ -22,7 +22,7 @@
 class DroneCircleNode : public rclcpp::Node
 {
 public:
-  DroneCircleNode();
+  DroneCircleNode(const utilities::AllParams& params);
 
 private:
   // subscriber callbacks
@@ -64,8 +64,11 @@ private:
 
   // whether to use position setpoints from FUEL
   // or to use thrust and body rate commands from us
-  bool use_FUEL_;
+  bool use_FUEL_flag_;
   bool exploration_triggered_ = false;
+  double agent_mass_; // [kg]
+  double max_thrust_; // [N]
+  double g_;          // gravitational acceleration
 
   // these flags determine if PX4 has sent acknowledgement
   // messages to us to confirm they have received our commands
