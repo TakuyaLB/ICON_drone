@@ -165,8 +165,8 @@ Visualization Manager:
     - Alpha: 1
       Autocompute Intensity Bounds: true
       Autocompute Value Bounds:
-        Max Value: -9999
-        Min Value: 9999
+        Max Value: 1.774999976158142
+        Min Value: -0.4749999940395355
         Value: true
       Axis: Z
       Channel Name: intensity
@@ -326,6 +326,40 @@ Visualization Manager:
         Reliability Policy: Reliable
         Value: /ctrl_cmd/auxi_ref
       Value: true
+    - Alpha: 1
+      Autocompute Intensity Bounds: true
+      Autocompute Value Bounds:
+        Max Value: 10
+        Min Value: -10
+        Value: true
+      Axis: Z
+      Channel Name: intensity
+      Class: rviz_default_plugins/PointCloud2
+      Color: 255; 255; 255
+      Color Transformer: Intensity
+      Decay Time: 0
+      Enabled: true
+      Invert Rainbow: false
+      Max Color: 255; 255; 255
+      Max Intensity: 4096
+      Min Color: 0; 0; 0
+      Min Intensity: 0
+      Name: /sdf_map/unknown
+      Position Transformer: XYZ
+      Selectable: true
+      Size (Pixels): 3
+      Size (m): 0.009999999776482582
+      Style: Flat Squares
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /sdf_map/unknown
+      Use Fixed Frame: true
+      Use rainbow: true
+      Value: true
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
@@ -386,10 +420,10 @@ Visualization Manager:
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 0.4497976005077362
+      Pitch: 0.7747973203659058
       Target Frame: world
       Value: Orbit (rviz_default_plugins)
-      Yaw: 5.27365779876709
+      Yaw: 5.253657341003418
     Saved: ~
 Window Geometry:
   CameraImage:
@@ -399,9 +433,9 @@ Window Geometry:
   Height: 1105
   Hide Left Dock: false
   Hide Right Dock: false
-  QMainWindow State: 000000ff00000000fd000000010000000000000210000003e9fc0200000003fb0000001600430061006d0065007200610049006d0061006700650100000047000000590000002f00fffffffb000000100044006900730070006c00610079007301000000a70000021d000000f100fffffffb0000000a0056006900650077007301000002cb00000165000000c200ffffff000001a9000003e900000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  QMainWindow State: 000000ff00000000fd000000010000000000000210000003e9fc0200000003fb0000001600430061006d0065007200610049006d0061006700650100000047000000590000002f00fffffffb000000100044006900730070006c00610079007301000000a70000021d000000f100fffffffb0000000a0056006900650077007301000002cb00000165000000c200ffffff00000569000003e900000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
   Views:
     collapsed: false
-  Width: 960
+  Width: 1920
   X: 0
   Y: 0

@@ -43,6 +43,7 @@ namespace fast_planner
                            const nav_msgs::msg::Odometry::ConstSharedPtr& pose);
     void updateESDFCallback();
     void visCallback();
+    void visUnknownCallback();
 
     void publishMapAll();
     void publishMapLocal();
@@ -72,7 +73,7 @@ namespace fast_planner
 
     rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr map_local_pub_, map_local_inflate_pub_, esdf_pub_, map_all_pub_, unknown_pub_, depth_pub_;
     rclcpp::Publisher<visualization_msgs::msg::Marker>::SharedPtr update_range_pub_;
-    rclcpp::TimerBase::SharedPtr esdf_timer_, vis_timer_;
+    rclcpp::TimerBase::SharedPtr esdf_timer_, vis_timer_, vis_unknown_timer_;
 
     // params, depth projection
     double cx_, cy_, fx_, fy_;

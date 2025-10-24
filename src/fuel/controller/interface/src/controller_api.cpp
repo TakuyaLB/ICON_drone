@@ -19,13 +19,7 @@ std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector3d>, bool>
 Controller::getMPCCommand(const Eigen::VectorXd& current_state,
                           const Eigen::VectorXd& ref_state)
 {
-  // normalize yaw to [-pi, pi]
-  Eigen::VectorXd ref_state_normalized = ref_state;
-  while (ref_state_normalized(8) < -M_PI)
-    ref_state_normalized(8) += 2 * M_PI;
-  while (ref_state_normalized(8) > M_PI)
-    ref_state_normalized(8) -= 2 * M_PI;
-  return MPCCasadi_ptr_->getMPCCommand(current_state, ref_state_normalized);
+  return MPCCasadi_ptr_->getMPCCommand(current_state, ref_state);
 }
 
 Eigen::VectorXd Controller::getLQRCommand(const Eigen::VectorXd& current_state,

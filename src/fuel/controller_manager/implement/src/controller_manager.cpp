@@ -35,14 +35,6 @@ namespace ctrl_manager
     RCLCPP_INFO_NODE("Controller instantiated");
     governor_ptr_ = std::make_shared<Governor>(params, voxel_map_ptr_, node_->get_logger());
     RCLCPP_INFO_NODE("Governor instantiated");
-
-    square_path_.clear();
-    square_path_ = {
-      Eigen::Vector4d(0.0, 0.0, 1.0, 0.0),
-      Eigen::Vector4d(0.0, 0.0, 1.0, M_PI / 2),
-      Eigen::Vector4d(0.0, 0.0, 1.0, M_PI - 0.1),
-      Eigen::Vector4d(0.0, 0.0, 1.0, -M_PI / 2)};
-    next_pos_and_yaw_ = square_path_[0];
   }
 
   void ControllerManager::start()
@@ -110,7 +102,9 @@ namespace ctrl_manager
         RCLCPP_WARN_NODE("Local path planning failed at %.1f, %.1f, %.1f, %.1f, use prior local path and replan next iteration", current_state_(0), current_state_(1), current_state_(2), current_state_(8));
         local_path_ = prior_local_path_;
       }
-      path9d_ = pathTo9D(local_path_, current_state_(8), next_pos_and_yaw_(3)); // add yaw to path by interpolation
+
+      // path9d_ = pathTo9D(local_path_, current_state_(8), next_pos_and_yaw_(3)); // add yaw to path by interpolation
+      path9d_ = pathTo9D(local_path_, next_pos_and_yaw_(3), next_pos_and_yaw_(3)); // !!! add yaw to path using the target yaw
       path_planning_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_timer).count() * 1000.0;
 
       // compute the next auxiliary target reference
@@ -153,6 +147,7 @@ namespace ctrl_manager
   bool ControllerManager::handleNewTargetState()
   {
     next_pos_and_yaw_ = topic_manager_ptr_->getNewTarget();
+    normalizeYaw(next_pos_and_yaw_);
     checkInsideMap(next_pos_and_yaw_.head<3>());
     bool global_planner_flag = true; // TODO add global planner later
     if (global_planner_flag) {
@@ -164,16 +159,11 @@ namespace ctrl_manager
 
   void ControllerManager::handleIdleState()
   {
-    Eigen::Vector3d pos_temp = Eigen::Vector3d(0.0, 0.0, 0.0);
-    // RCLCPP_INFO_NODE("Exploration not triggered, hover at (%f,%f,%f,0)", pos_temp(0), pos_temp(1), pos_temp(2));
-    next_pos_and_yaw_(0) = pos_temp(0);
-    next_pos_and_yaw_(1) = pos_temp(1);
-    next_pos_and_yaw_(2) = pos_temp(2);
-    next_pos_and_yaw_(3) = 0.0;
+    next_pos_and_yaw_ = Eigen::Vector4d(0.0, 0.0, 0.0, 0.0);
     local_path_.clear();
     local_path_.push_back(next_pos_and_yaw_.head<3>());
     prior_local_path_ = local_path_;
-    path9d_ = pathTo9D(local_path_, current_state_(8), next_pos_and_yaw_(3));
+    path9d_ = pathTo9D(local_path_, next_pos_and_yaw_(3), next_pos_and_yaw_(3));
     local_planner_flag_ = true;
   }
 
@@ -203,6 +193,15 @@ namespace ctrl_manager
       return false;
     }
     return true;
+  }
+
+  void ControllerManager::normalizeYaw(Eigen::Vector4d& state)
+  {
+    // normalize yaw to [-pi, pi]
+    while (state(3) < -M_PI)
+      state(3) += 2 * M_PI;
+    while (state(3) > M_PI)
+      state(3) -= 2 * M_PI;
   }
 
   void ControllerManager::checkLoopTiming(const std::chrono::time_point<std::chrono::steady_clock>& loop_start, double control_freq)

@@ -91,7 +91,7 @@ namespace fast_planner
     using namespace std::chrono_literals;
     esdf_timer_ = node_->create_wall_timer(std::chrono::milliseconds(50), std::bind(&MapROS::updateESDFCallback, this));
     vis_timer_ = node_->create_wall_timer(std::chrono::milliseconds(50), std::bind(&MapROS::visCallback, this));
-
+    vis_unknown_timer_ = node_->create_wall_timer(std::chrono::milliseconds(200), std::bind(&MapROS::visUnknownCallback, this));
     map_all_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/sdf_map/occupancy_all", 10);
     map_local_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/sdf_map/occupancy_local", 10);
     map_local_inflate_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/sdf_map/occupancy_local_inflate", 10);
@@ -133,6 +133,18 @@ namespace fast_planner
       tpass += 0.05; // Approximate timer period
       if (tpass > 0.1) {
         publishMapAll();
+        tpass = 0.0;
+      }
+    }
+  }
+
+  void MapROS::visUnknownCallback()
+  {
+    if (show_all_map_) {
+      static double tpass = 0.0;
+      tpass += 0.05; // Approximate timer period
+      if (tpass > 0.1) {
+        publishUnknown();
         tpass = 0.0;
       }
     }
@@ -352,10 +364,14 @@ namespace fast_planner
   {
     pcl::PointXYZ pt;
     pcl::PointCloud<pcl::PointXYZ> cloud;
-    Eigen::Vector3i min_cut = map_->md_->local_bound_min_;
-    Eigen::Vector3i max_cut = map_->md_->local_bound_max_;
-    map_->boundIndex(max_cut);
-    map_->boundIndex(min_cut);
+    // To visualize only locally around the agent
+    // Eigen::Vector3i min_cut = map_->md_->local_bound_min_;
+    // Eigen::Vector3i max_cut = map_->md_->local_bound_max_;
+    // map_->boundIndex(max_cut);
+    // map_->boundIndex(min_cut);
+    // To visualize the unknown in the whole map
+    Eigen::Vector3i min_cut = Eigen::Vector3i(0, 0, 0);
+    Eigen::Vector3i max_cut = map_->mp_->map_voxel_num_ - Eigen::Vector3i(1, 1, 1);
 
     for (int x = min_cut(0); x <= max_cut(0); ++x)
       for (int y = min_cut(1); y <= max_cut(1); ++y)

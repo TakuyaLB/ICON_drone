@@ -36,6 +36,7 @@ namespace ctrl_manager
     void handleLandingState();
     void hover();
     bool checkInsideMap(Eigen::Vector3d pos);
+    void normalizeYaw(Eigen::Vector4d& state);
     void checkLoopTiming(const std::chrono::time_point<std::chrono::steady_clock>& loop_start, double control_freq);
     void printCurrentTime();
     void plotTraj();
