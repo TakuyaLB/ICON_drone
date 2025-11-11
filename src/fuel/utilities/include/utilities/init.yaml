@@ -6,7 +6,7 @@ map_update_freq: 10.0 # map update frequency (Hz)
 target_reached_tolerance: 0.3 # if within the tolerance (unit: meter), the target is considered reached
 use_FUEL_flag: false # the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
 MPC_max_time: 0.05 # (s)
-MPC_safety_margin: 0.05 # (m)
+MPC_safety_margin: 0.30 # MPC safety margin after the rotational init for mapping the surrounding (m)
 timeout_map_init: 1.0 # for initialization of map (s); the map update timeout is inverse of map_update_freq
 print_time_flag: true # print time for each component of controller loop
 
@@ -25,13 +25,13 @@ sampling_time: 0.1
 discretization_integration_num_intervals: 200 # the larger, the more accurate
 
 # constraints
-ctrl_input_min: [-25.30, -3.14, -3.14, -3.14] # [thrust, omega_x,..., omega_z] in Newtons and radians
-ctrl_input_max: [8.892, 3.14,  3.14,  3.14]
+ctrl_input_min: [-25.30, -3.14, -3.14, -1.0] # [thrust, omega_x,..., omega_z] in Newtons and radians/s
+ctrl_input_max: [8.892, 3.14,  3.14,  1.0]
 state_max:
 [
   4.0, 8.0, 3.0, # x, y, z in meters
   5.0, 5.0, 5.0,          # x_dot, y_dot, z_dot in m/s
-  0.5, 0.5, 10.0          # roll, pitch, yaw in rad
+  0.5, 0.5, 20.0          # roll, pitch, yaw in rad
 ]
 # state_min is just -state_max
 

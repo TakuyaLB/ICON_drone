@@ -29,21 +29,22 @@ namespace ctrl_manager
   private:
     void startControlLoop();
     void startMapUpdateLoop();
-    void handleIdleState();
+    void handleInitState();
     bool handleNewTargetState();
     void handleExecutingState();
     void handleSafetyHoveringState();
     void handleLandingState();
     void hover();
     bool checkInsideMap(Eigen::Vector3d pos);
-    void normalizeYaw(Eigen::Vector4d& state);
+    double normalizeYaw(double yaw);
+    double wrapTargetYaw(double target_yaw, double current_yaw);
     void checkLoopTiming(const std::chrono::time_point<std::chrono::steady_clock>& loop_start, double control_freq);
     void printCurrentTime();
     void plotTraj();
     std::vector<Eigen::VectorXd> pathTo9D(
       const std::vector<Eigen::Vector3d>& path,
-      double yaw_start,
-      double yaw_target);
+      const double yaw_start,
+      const double yaw_target);
 
   private:
     std::shared_ptr<rclcpp::Node> node_;
@@ -54,31 +55,34 @@ namespace ctrl_manager
 
     // current status and state
     std::atomic<bool> running_flag_{false};
-    std::atomic<ctrl_manager::Status> current_status_{ctrl_manager::IDLE};
+    std::atomic<ctrl_manager::Status> current_status_{ctrl_manager::INIT};
     Eigen::Vector4d next_pos_and_yaw_;             // (pos, yaw)
     Eigen::VectorXd current_state_;                // (pos, pos_dot, roll, pitch, yaw)
     Eigen::VectorXd ref_state_;                    // the equalibrium state at the reference
-    double s_;                                     // how far ref_state_ is along the path
+    double s_ = 0.0;                               // how far ref_state_ is along the path
     double prior_s_ = 0.0;                         // s at the previous iteration
     Eigen::Vector4d ctrl_cmd_;                     // output of the controller for the first optimal control input
-    std::vector<Eigen::Vector3d> predicted_poses_; // output of the controller for the predicted states
+    std::vector<Eigen::Vector4d> predicted_poses_; // output of the controller for the predicted states
     size_t current_index_ = 0;                     // current index into square_path_
     size_t last_used_map_version_ = 0;             // versioning for freshness checks
     std::vector<Eigen::Vector3d> global_path_;     // vector of positions
     std::vector<Eigen::Vector3d> local_path_;
     std::vector<Eigen::VectorXd> path9d_;           // local path in 9D (pos, pos_dot, attitude)
     std::vector<Eigen::Vector3d> prior_local_path_; // local path from previous planning cycle
-    std::vector<Eigen::Vector3d> travelled_traj_;   // the traj that has been executed
+    std::vector<Eigen::Vector4d> travelled_traj_;   // the traj that has been executed
     bool map_flag_ = false;
     bool gazebo_ready_flag_ = false;
     bool local_planner_flag_ = false;
     bool MPC_flag_ = false;        // whether the last MPC optimization was successful
     bool print_time_flag_ = false; // whether to print timing information
-    double path_planning_timer_;
-    double governor_timer_;
-    double controller_timer_;
+    double path_planning_timer_ = 0.0;
+    double governor_timer_ = 0.0;
+    double controller_timer_ = 0.0;
+    int count_gazebo_ready_ = 0;
+    int count_init_rotation_ = 0;
+    double MPC_safety_margin_after_init = 0.0; // MPC safety margin after rotational init for mapping the surrounding
+    double MPC_safety_margin_ = 0.0;           // safety margin for MPC (m)
 
-    // constant parameters
     double ctrl_freq_;
     double map_update_freq_;
     double tolerance_;                         // waypoint switching tolerance (unit: meter)

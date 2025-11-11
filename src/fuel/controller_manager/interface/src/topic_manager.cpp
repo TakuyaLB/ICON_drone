@@ -51,6 +51,10 @@ namespace ctrl_manager
     px4_odom_.odom_orient.x() = msg->pose.pose.orientation.x;
     px4_odom_.odom_orient.y() = msg->pose.pose.orientation.y;
     px4_odom_.odom_orient.z() = msg->pose.pose.orientation.z;
+
+    px4_odom_.odom_angular_rate(0) = msg->twist.twist.angular.x;
+    px4_odom_.odom_angular_rate(1) = msg->twist.twist.angular.y;
+    px4_odom_.odom_angular_rate(2) = msg->twist.twist.angular.z;
   }
 
   void TopicManager::gazeboOdomCallback(const nav_msgs::msg::Odometry::SharedPtr msg)
@@ -96,7 +100,15 @@ namespace ctrl_manager
     Eigen::VectorXd gazebo_odom = convertToState(gazebo_odom_);
     // RCLCPP_INFO_STREAM_NODE("gz odom " << gazebo_odom.format(Eigen::IOFormat(3, Eigen::DontAlignCols, ",", ",", "", "")));
     // RCLCPP_INFO_STREAM_NODE("px4 odom " << px4_odom.format(Eigen::IOFormat(3, Eigen::DontAlignCols, ",", ",", "", "")));
-    return px4_odom;
+    RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 2000, "gz odom: (%.2f, %.2f, %.2f), (%.2f, %.2f, %.2f), (%.2f, %.2f, %.2f), (%.2f, %.2f, %.2f)",
+                         gazebo_odom(0), gazebo_odom(1), gazebo_odom(2),
+                         gazebo_odom(3), gazebo_odom(4), gazebo_odom(5),
+                         gazebo_odom(6), gazebo_odom(7), gazebo_odom(8), gazebo_odom(9), gazebo_odom(10), gazebo_odom(11));
+    RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 2000, "px4 odom: (%.2f, %.2f, %.2f), (%.2f, %.2f, %.2f), (%.2f, %.2f, %.2f), (%.2f, %.2f, %.2f)",
+                         px4_odom(0), px4_odom(1), px4_odom(2),
+                         px4_odom(3), px4_odom(4), px4_odom(5),
+                         px4_odom(6), px4_odom(7), px4_odom(8), px4_odom(9), px4_odom(10), px4_odom(11));
+    return px4_odom.head<9>();
   }
 
   void TopicManager::publishThrustAndOmega(const Eigen::Vector4d& ctrl_cmd) const
@@ -111,30 +123,33 @@ namespace ctrl_manager
 
   Eigen::VectorXd TopicManager::convertToState(const ctrl_manager::OdomWorld& odom_world) const
   {
-    Eigen::VectorXd odom_vec(9);
+    Eigen::VectorXd odom_vec(12);
     odom_vec.head<3>() = odom_world.odom_pos;     // position
     odom_vec.segment<3>(3) = odom_world.odom_vel; // velocity
     Eigen::Matrix3d rot_matrix = odom_world.odom_orient.toRotationMatrix();
     Eigen::Vector3d yaw_pitch_roll = rot_matrix.canonicalEulerAngles(2, 1, 0);
     Eigen::Vector3d roll_pitch_yaw =
       Eigen::Vector3d{yaw_pitch_roll(2), yaw_pitch_roll(1), yaw_pitch_roll(0)};
-    odom_vec.tail<3>() = roll_pitch_yaw;
+    odom_vec.segment<3>(6) = roll_pitch_yaw;
+    odom_vec.segment<3>(9) = odom_world.odom_angular_rate; // angular rates
     return odom_vec;
   }
 
-  void TopicManager::displayTrajWithColor(std::vector<Eigen::Vector3d> path, double resolution, Eigen::Vector4d color,
-                                          int id, int pub_type)
+  void TopicManager::displayTrajWithColor(
+    std::vector<Eigen::Vector4d>& path,
+    double resolution,
+    const Eigen::Vector4d color,
+    int id,
+    int pub_type)
   {
+    // ===== Sphere list for trajectory points =====
     visualization_msgs::msg::Marker mk;
     mk.header.frame_id = "world";
     mk.header.stamp = rclcpp::Clock(RCL_ROS_TIME).now();
-    mk.type = visualization_msgs::msg::Marker::SPHERE_LIST;
-    mk.action = visualization_msgs::msg::Marker::DELETE;
+    mk.ns = "trajectory";
     mk.id = id;
+    mk.type = visualization_msgs::msg::Marker::SPHERE_LIST;
     mk.action = visualization_msgs::msg::Marker::ADD;
-    mk.pose.orientation.x = 0.0;
-    mk.pose.orientation.y = 0.0;
-    mk.pose.orientation.z = 0.0;
     mk.pose.orientation.w = 1.0;
     mk.color.r = color(0);
     mk.color.g = color(1);
@@ -143,14 +158,47 @@ namespace ctrl_manager
     mk.scale.x = resolution;
     mk.scale.y = resolution;
     mk.scale.z = resolution;
+
     geometry_msgs::msg::Point pt;
-    for (int i = 0; i < int(path.size()); i++) {
-      pt.x = path[i](0);
-      pt.y = path[i](1);
-      pt.z = path[i](2);
+    for (auto& p : path) {
+      pt.x = p(0);
+      pt.y = p(1);
+      pt.z = p(2);
       mk.points.push_back(pt);
     }
     traj_pub_[pub_type]->publish(mk);
+
+    // ----- Stick (yaw direction) visualization -----
+    visualization_msgs::msg::Marker dir_mk;
+    dir_mk.header = mk.header;
+    dir_mk.ns = "yaw_direction";
+    dir_mk.id = id + 1000; // unique ID
+    dir_mk.type = visualization_msgs::msg::Marker::LINE_LIST;
+    dir_mk.action = visualization_msgs::msg::Marker::ADD;
+    dir_mk.color = mk.color;
+    dir_mk.scale.x = resolution * 0.1; // line thickness
+
+    dir_mk.points.clear();
+
+    double stick_len = resolution * 3.0; // length of the direction stick
+
+    for (auto& p : path) {
+      geometry_msgs::msg::Point start, end;
+      start.x = p(0);
+      start.y = p(1);
+      start.z = p(2);
+
+      double yaw = p(3);
+      end.x = start.x + stick_len * cos(yaw);
+      end.y = start.y + stick_len * sin(yaw);
+      end.z = start.z;
+
+      dir_mk.points.push_back(start);
+      dir_mk.points.push_back(end);
+    }
+
+    traj_pub_[pub_type]->publish(dir_mk);
+
     rclcpp::sleep_for(std::chrono::milliseconds(1));
   }
 

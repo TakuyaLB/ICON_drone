@@ -15,11 +15,11 @@ Controller::Controller(const utilities::AllParams& params,
   // PID_ptr_ = std::make_shared<PID>(1.0, 0.1); // TODO tune the PD gains
 }
 
-std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector3d>, bool>
+std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, bool>
 Controller::getMPCCommand(const Eigen::VectorXd& current_state,
-                          const Eigen::VectorXd& ref_state)
+                          const Eigen::VectorXd& ref_state, double safety_margin)
 {
-  return MPCCasadi_ptr_->getMPCCommand(current_state, ref_state);
+  return MPCCasadi_ptr_->getMPCCommand(current_state, ref_state, safety_margin);
 }
 
 Eigen::VectorXd Controller::getLQRCommand(const Eigen::VectorXd& current_state,

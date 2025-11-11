@@ -49,7 +49,7 @@ def launch_setup(context, *args, **kwargs):
         "sdf_map/map_size_x": float(lc("map_size_x_")),
         "sdf_map/map_size_y": float(lc("map_size_y_")),
         "sdf_map/map_size_z": float(lc("map_size_z_")),
-        "sdf_map/obstacles_inflation": 0.30,
+        "sdf_map/obstacles_inflation": 0.45,
         "sdf_map/local_bound_inflate": 0.2,
         "sdf_map/local_map_mvarin": 50,
         "sdf_map/ground_height": -1.0,
@@ -212,18 +212,23 @@ def launch_setup(context, *args, **kwargs):
             # prefix="gnome-terminal -- gdb --args", # this one runs GDB in a separate window
             arguments=["--ros-args", "--log-level", "info"],
         ),
-        Node(
-            package="exploration_manager",
-            executable="exploration_node",
-            name="exploration_node",
-            output="screen",
-            remappings=[
-                ("/odom_world", lc("odometry_topic")),
-                ("/map_ros/pose", lc("sensor_pose_topic")),
-                ("/map_ros/depth", lc("depth_topic")),
-                ("/map_ros/cloud", lc("cloud_topic")),
+        TimerAction(
+            period=50.0,  # Delay in seconds
+            actions=[
+                Node(
+                    package="exploration_manager",
+                    executable="exploration_node",
+                    name="exploration_node",
+                    output="screen",
+                    remappings=[
+                        ("/odom_world", lc("odometry_topic")),
+                        ("/map_ros/pose", lc("sensor_pose_topic")),
+                        ("/map_ros/depth", lc("depth_topic")),
+                        ("/map_ros/cloud", lc("cloud_topic")),
+                    ],
+                    parameters=[params],
+                )
             ],
-            parameters=[params],
         ),
         Node(
             package="plan_manage",

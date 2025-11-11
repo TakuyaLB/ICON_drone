@@ -22,7 +22,6 @@ MPCCasadi::MPCCasadi(const utilities::AllParams& params,
   zero_threshold_(params.tunning_params.zero_threshold),
   equilib_yaw_interval_(params.sys_params.equilib_yaw_interval),
   agent_size_(params.sys_params.agent_size),
-  MPC_safety_margin(params.tunning_params.MPC_safety_margin),
   DSM_ptr_(DSM_ptr),
   voxel_map_ptr_(voxel_map_ptr),
   logger_(logger), // std::cout and std::ofstream sometimes doesn't work
@@ -41,9 +40,9 @@ MPCCasadi::MPCCasadi(const utilities::AllParams& params,
 }
 
 // outputs the control input, the predicted trajectory and whether or not the optimization was successful
-std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector3d>, bool>
+std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, bool>
 MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
-                         const Eigen::VectorXd& ref_state)
+                         const Eigen::VectorXd& ref_state, double safety_margin)
 {
   // --- IMPORTANT STUFF ---
   // TODO use column-major format for distance buffers for the SDF map (I think we just have to modify
@@ -61,6 +60,7 @@ MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
   // from the optimization problem and potentially increase performance
   // TODO replace local variables with member variables to reduce memory allocation overhead
 
+  MPC_safety_margin_ = safety_margin;
   casadi::DM ref_state_casadi = eigenToCasadi(ref_state);
   casadi::DM current_state_casadi = eigenToCasadi(current_state);
 
@@ -92,16 +92,20 @@ MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
   // post-processing
   casadi::DM optimal_ctrl_input = optimal_solution(
     casadi::Slice(state_dim_, state_ctrl_input_dim_));
-  std::vector<Eigen::Vector3d> predicted_traj;
+  std::vector<Eigen::Vector4d> predicted_traj;
   predicted_traj.reserve(N_ + 1);
-  for (int i = 0; i < decision_var_dim_; i += state_ctrl_input_dim_)
-    predicted_traj.push_back(casadiToEigen(optimal_solution(casadi::Slice(i, i + 3))));
+  for (int i = 0; i < decision_var_dim_; i += state_ctrl_input_dim_) {
+    casadi::DM pos = optimal_solution(casadi::Slice(i, i + 3));
+    casadi::DM yaw = optimal_solution(i + state_dim_ - 1);
+    casadi::DM pos_and_yaw = casadi::DM::vertcat({pos, yaw});
+    predicted_traj.push_back(casadiToEigen(pos_and_yaw));
+  }
 
   // did the MPC take too long?
   casadi::Dict stats = solver.stats();
   bool success = stats["success"];
 
-  return std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector3d>, bool>(
+  return std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, bool>(
     casadiToEigen(optimal_ctrl_input), predicted_traj, success);
 }
 
@@ -255,7 +259,7 @@ void MPCCasadi::setObstacleAvoidanceConstr()
   casadi::Function SDF = casadi::interpolant("SDF", "linear", SDF_layout_, SDF_map);
   for (int i = 0; i < N_; i++) {
     casadi::SX pos = predicted_states_(casadi::Slice(0, 3), i);
-    constraints_(i) = SDF(pos)[0] - MPC_safety_margin; // SDF(pos) returns a std::vector<casadi::SX>
+    constraints_(i) = SDF(pos)[0] - MPC_safety_margin_; // SDF(pos) returns a std::vector<casadi::SX>
   }
 }
 

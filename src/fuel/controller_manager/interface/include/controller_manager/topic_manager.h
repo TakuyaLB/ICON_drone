@@ -40,8 +40,11 @@ namespace ctrl_manager
     Eigen::VectorXd getOdom() const;
     void publishThrustAndOmega(const Eigen::Vector4d& ctrl_cmd) const;
     Eigen::VectorXd convertToState(const ctrl_manager::OdomWorld& odom_world) const;
-    void displayTrajWithColor(std::vector<Eigen::Vector3d> path, double resolution, Eigen::Vector4d color,
-                              int id, int pub_type);
+    void displayTrajWithColor(std::vector<Eigen::Vector4d>& path,
+                              double resolution,
+                              const Eigen::Vector4d color,
+                              int id,
+                              int pub_type);
 
   private:
     void nextPosAndYawCallback(const quadrotor_msgs::msg::NextPosAndYaw::SharedPtr msg);

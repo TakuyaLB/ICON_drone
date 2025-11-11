@@ -91,10 +91,12 @@ namespace fast_planner
     using namespace std::chrono_literals;
     esdf_timer_ = node_->create_wall_timer(std::chrono::milliseconds(50), std::bind(&MapROS::updateESDFCallback, this));
     vis_timer_ = node_->create_wall_timer(std::chrono::milliseconds(50), std::bind(&MapROS::visCallback, this));
+    vis_dist_timer_ = node_->create_wall_timer(std::chrono::milliseconds(50), std::bind(&MapROS::visDistCallback, this));
     vis_unknown_timer_ = node_->create_wall_timer(std::chrono::milliseconds(200), std::bind(&MapROS::visUnknownCallback, this));
     map_all_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/sdf_map/occupancy_all", 10);
     map_local_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/sdf_map/occupancy_local", 10);
     map_local_inflate_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/sdf_map/occupancy_local_inflate", 10);
+    map_dist_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/sdf_map/dist", 10);
     unknown_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/sdf_map/unknown", 10);
     esdf_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/sdf_map/esdf", 10);
     update_range_pub_ = node_->create_publisher<visualization_msgs::msg::Marker>("/sdf_map/update_range", 10);
@@ -133,6 +135,18 @@ namespace fast_planner
       tpass += 0.05; // Approximate timer period
       if (tpass > 0.1) {
         publishMapAll();
+        tpass = 0.0;
+      }
+    }
+  }
+
+  void MapROS::visDistCallback()
+  {
+    if (show_all_map_) {
+      static double tpass = 0.0;
+      tpass += 0.05; // Approximate timer period
+      if (tpass > 0.1) {
+        publishMapDist();
         tpass = 0.0;
       }
     }
@@ -314,6 +328,35 @@ namespace fast_planner
     std::ofstream file("/home/boboyu/workspaces/plan_ws/src/fast_planner/exploration_manager/resource/curve1.txt",
                        std::ios::app);
     file << "time:" << time_now << ",vol:" << known_volumn << std::endl;
+  }
+
+  void MapROS::publishMapDist()
+  {
+    pcl::PointXYZ pt;
+    pcl::PointCloud<pcl::PointXYZ> cloud1, cloud2;
+    for (int x = map_->mp_->box_min_(0); x < map_->mp_->box_max_(0); ++x)
+      for (int y = map_->mp_->box_min_(1); y < map_->mp_->box_max_(1); ++y)
+        for (int z = map_->mp_->box_min_(2); z < map_->mp_->box_max_(2); ++z)
+          // !!! to visualize distance_buffer_ value
+          if (map_->md_->distance_buffer_[map_->toAddress(x, y, z)] < 0.30) {
+            Eigen::Vector3d pos;
+            map_->indexToPos(Eigen::Vector3i(x, y, z), pos);
+            if (pos(2) > visualization_truncate_height_)
+              continue;
+            if (pos(2) < visualization_truncate_low_)
+              continue;
+            pt.x = pos(0);
+            pt.y = pos(1);
+            pt.z = pos(2);
+            cloud1.push_back(pt);
+          }
+    cloud1.width = cloud1.points.size();
+    cloud1.height = 1;
+    cloud1.is_dense = true;
+    cloud1.header.frame_id = frame_id_;
+    sensor_msgs::msg::PointCloud2 cloud_msg;
+    pcl::toROSMsg(cloud1, cloud_msg);
+    map_dist_pub_->publish(cloud_msg);
   }
 
   void MapROS::publishMapLocal()

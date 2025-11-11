@@ -14,6 +14,7 @@
 namespace ctrl_manager
 {
   enum Status {
+    INIT,
     IDLE,
     NEW_TARGET,
     EXECUTING,

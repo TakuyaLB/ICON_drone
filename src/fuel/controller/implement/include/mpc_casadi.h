@@ -15,9 +15,9 @@ public:
             const std::shared_ptr<VoxelMap> voxel_map_ptr,
             const std::shared_ptr<DynamicSafetyMargin> DSM_ptr,
             const rclcpp::Logger& logger);
-  std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector3d>, bool>
+  std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, bool>
   getMPCCommand(const Eigen::VectorXd& current_state,
-                const Eigen::VectorXd& ref_state);
+                const Eigen::VectorXd& ref_state, double safety_margin);
 
 private:
   casadi::DM eigenToCasadi(const Eigen::MatrixXd& eigen_matrix);
@@ -49,7 +49,7 @@ private:
   int SSC_start_idx_, TSC_idx_;
   double zero_threshold_;
   double equilib_yaw_interval_;
-  double agent_size_, MPC_safety_margin;
+  double agent_size_, MPC_safety_margin_ = 0.0;
   std::shared_ptr<DynamicSafetyMargin> DSM_ptr_;
   std::shared_ptr<VoxelMap> voxel_map_ptr_;
   rclcpp::Logger logger_;

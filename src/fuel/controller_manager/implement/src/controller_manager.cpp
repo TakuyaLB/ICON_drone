@@ -12,7 +12,7 @@ namespace ctrl_manager
   : node_(node),
     next_pos_and_yaw_(Eigen::VectorXd::Zero(params.sys_params.equilib_dim)),
     current_state_(Eigen::VectorXd::Zero(params.sys_params.state_dim)),
-    current_status_(ctrl_manager::IDLE),
+    current_status_(ctrl_manager::INIT),
     ref_state_(Eigen::VectorXd::Zero(params.sys_params.state_dim)),
     ctrl_cmd_(Eigen::VectorXd::Zero(params.sys_params.ctrl_input_dim)),
     ctrl_freq_(params.tunning_params.ctrl_freq),
@@ -20,6 +20,7 @@ namespace ctrl_manager
     timeout_threshold_(static_cast<int>(params.tunning_params.MPC_max_time * 1000)),
     tolerance_(params.tunning_params.target_reached_tolerance),
     print_time_flag_(params.tunning_params.print_time_flag),
+    MPC_safety_margin_after_init(params.tunning_params.MPC_safety_margin),
     row_format_(3, Eigen::DontAlignCols, ",", ",", "", "", "(", ")")
   {
     topic_manager_ptr_ = std::make_shared<TopicManager>(node);
@@ -36,6 +37,9 @@ namespace ctrl_manager
     RCLCPP_INFO_NODE("Controller instantiated");
     governor_ptr_ = std::make_shared<Governor>(params, voxel_map_ptr_, node_->get_logger());
     RCLCPP_INFO_NODE("Governor instantiated");
+
+    local_path_.push_back(Eigen::Vector3d::Zero());
+    prior_local_path_ = local_path_;
   }
 
   void ControllerManager::start()
@@ -61,12 +65,14 @@ namespace ctrl_manager
     while (running_flag_ && rclcpp::ok()) {
       auto loop_start = std::chrono::steady_clock::now();
       current_state_ = topic_manager_ptr_->getOdom();
+      current_state_(8) = normalizeYaw(current_state_(8));
+
       if (topic_manager_ptr_->getNewTargetFlag())
         current_status_ = ctrl_manager::NEW_TARGET;
 
       switch (current_status_.load()) {
-      case ctrl_manager::IDLE:
-        handleIdleState();
+      case ctrl_manager::INIT:
+        handleInitState();
         break;
       case ctrl_manager::NEW_TARGET:
         handleNewTargetState();
@@ -105,7 +111,7 @@ namespace ctrl_manager
       }
 
       // path9d_ = pathTo9D(local_path_, current_state_(8), next_pos_and_yaw_(3)); // add yaw to path by interpolation
-      path9d_ = pathTo9D(local_path_, next_pos_and_yaw_(3), next_pos_and_yaw_(3)); // !!! add yaw to path using the target yaw
+      path9d_ = pathTo9D(local_path_, current_state_(8), next_pos_and_yaw_(3)); // !!! add yaw to path using the target yaw
       path_planning_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_timer).count() * 1000.0;
 
       // compute the next auxiliary target reference
@@ -113,7 +119,10 @@ namespace ctrl_manager
       governor_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_timer).count() * 1000.0 - path_planning_timer_;
 
       // MPC to get control command
-      std::tie(ctrl_cmd_, predicted_poses_, MPC_flag_) = controller_ptr_->getMPCCommand(current_state_, ref_state_);
+      if (current_status_ == ctrl_manager::NEW_TARGET) {
+        MPC_safety_margin_ = MPC_safety_margin_after_init; // larger safety margin after initialization
+      }
+      std::tie(ctrl_cmd_, predicted_poses_, MPC_flag_) = controller_ptr_->getMPCCommand(current_state_, ref_state_, MPC_safety_margin_);
       controller_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_timer).count() * 1000.0 - path_planning_timer_ - governor_timer_;
       if (!MPC_flag_) {
         RCLCPP_WARN_NODE("[FSM] MPC failed at %.1f, %.1f, %.1f, %.1f, switching to hover", current_state_(0), current_state_(1), current_state_(2), current_state_(8));
@@ -148,7 +157,8 @@ namespace ctrl_manager
   bool ControllerManager::handleNewTargetState()
   {
     next_pos_and_yaw_ = topic_manager_ptr_->getNewTarget();
-    normalizeYaw(next_pos_and_yaw_);
+    next_pos_and_yaw_(3) = normalizeYaw(next_pos_and_yaw_(3));
+    next_pos_and_yaw_(3) = wrapTargetYaw(next_pos_and_yaw_(3), current_state_(8));
     checkInsideMap(next_pos_and_yaw_.head<3>());
     bool global_planner_flag = true; // TODO add global planner later
     if (global_planner_flag) {
@@ -158,9 +168,21 @@ namespace ctrl_manager
     return false;
   }
 
-  void ControllerManager::handleIdleState()
+  void ControllerManager::handleInitState()
   {
-    next_pos_and_yaw_ = Eigen::Vector4d(0.0, 0.0, 0.0, 0.0);
+    // initial rotation
+    if (count_init_rotation_ < 6) {
+      double target_yaw = 2 * M_PI / 6 * static_cast<double>(count_init_rotation_);
+      target_yaw = wrapTargetYaw(target_yaw, current_state_(8));
+      next_pos_and_yaw_ = Eigen::Vector4d(0.0, 0.0, 1.0, target_yaw);
+
+      if (abs(normalizeYaw(current_state_(8) - next_pos_and_yaw_(3))) < 0.1) {
+        count_init_rotation_++;
+      }
+    } else {
+      next_pos_and_yaw_ = Eigen::Vector4d(0.0, 0.0, 1.0, 0.0);
+    }
+
     local_path_.clear();
     local_path_.push_back(next_pos_and_yaw_.head<3>());
     prior_local_path_ = local_path_;
@@ -196,23 +218,30 @@ namespace ctrl_manager
     return true;
   }
 
-  void ControllerManager::normalizeYaw(Eigen::Vector4d& state)
+  double ControllerManager::normalizeYaw(double yaw)
   {
-    // normalize yaw to [-pi, pi]
-    while (state(3) < -M_PI)
-      state(3) += 2 * M_PI;
-    while (state(3) > M_PI)
-      state(3) -= 2 * M_PI;
+    while (yaw < -M_PI)
+      yaw += 2 * M_PI;
+    while (yaw > M_PI)
+      yaw -= 2 * M_PI;
+    return yaw;
+  }
+
+  double ControllerManager::wrapTargetYaw(double target_yaw, double current_yaw)
+  {
+    double diff = target_yaw - current_yaw;
+    diff = normalizeYaw(diff); // ensures shortest rotation
+    return current_yaw + diff; // equivalent yaw, nearest to current
   }
 
   void ControllerManager::checkLoopTiming(const std::chrono::time_point<std::chrono::steady_clock>& loop_start, double control_freq)
   {
-    if (print_time_flag_) {
-      RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 2000, "[FSM] Timing: path planning %.3fms, governor %.3fms, controller %.3fms",
-                           path_planning_timer_,
-                           governor_timer_,
-                           controller_timer_);
-    }
+    // if (print_time_flag_) {
+    //   RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 2000, "[FSM] Timing: path planning %.3fms, governor %.3fms, controller %.3fms",
+    //                        path_planning_timer_,
+    //                        governor_timer_,
+    //                        controller_timer_);
+    // }
 
     if (path_planning_timer_ > timeout_threshold_ || governor_timer_ > timeout_threshold_ || controller_timer_ > timeout_threshold_) {
       RCLCPP_WARN_NODE("[FSM] Loop component OVERRUN: path planning %.3fms, governor %.3fms, controller %.3fms",
@@ -244,8 +273,8 @@ namespace ctrl_manager
 
   std::vector<Eigen::VectorXd> ControllerManager::pathTo9D(
     const std::vector<Eigen::Vector3d>& path,
-    double yaw_start,
-    double yaw_target)
+    const double yaw_start,
+    const double yaw_target)
   {
     std::vector<Eigen::VectorXd> path9d;
     if (path.empty()) return path9d;
@@ -253,20 +282,11 @@ namespace ctrl_manager
     size_t N = path.size();
     path9d.reserve(N);
 
-    // normalize to the range [-pi, pi]
     double delta_yaw = yaw_target - yaw_start;
-    while (delta_yaw < -M_PI)
-      delta_yaw += 2 * M_PI;
-    while (delta_yaw > M_PI)
-      delta_yaw -= 2 * M_PI;
 
     for (size_t i = 0; i < N; ++i) {
       double t = (N == 1) ? 0.0 : static_cast<double>(i) / (N - 1);
       double yaw_i = yaw_start + t * delta_yaw;
-
-      // normalize yaw to [-pi, pi]
-      if (yaw_i > M_PI) yaw_i -= 2 * M_PI;
-      if (yaw_i < -M_PI) yaw_i += 2 * M_PI;
 
       Eigen::VectorXd wp(9);
       wp << path[i].x(), path[i].y(), path[i].z(),
@@ -280,28 +300,39 @@ namespace ctrl_manager
 
   void ControllerManager::plotTraj()
   {
-    std::vector<Eigen::Vector3d> agent_vec;
-    agent_vec.push_back(current_state_.head<3>());
+    std::vector<Eigen::Vector4d> agent_vec;
+    Eigen::Vector4d current_state_4d;
+    current_state_4d << current_state_.head<3>(), current_state_(8);
+    agent_vec.push_back(current_state_4d);
     topic_manager_ptr_->displayTrajWithColor(agent_vec, 0.20, Eigen::Vector4d(1, 0, 1, 1), 4,
                                              static_cast<int>(ctrl_manager::PUBTYPE::PUB_AGENT));
 
-    topic_manager_ptr_->displayTrajWithColor(local_path_, 0.05, Eigen::Vector4d(1, 1, 1, 1), 4,
+    std::vector<Eigen::Vector4d> local_path_vec;
+    for (const auto& pos : path9d_) {
+      Eigen::Vector4d pos_4d;
+      pos_4d << pos.head<3>(), pos(8);
+      local_path_vec.push_back(pos_4d);
+    }
+
+    travelled_traj_.push_back(current_state_4d);
+    topic_manager_ptr_->displayTrajWithColor(travelled_traj_, 0.05, Eigen::Vector4d(0, 0, 1, 1), 4,
                                              static_cast<int>(ctrl_manager::PUBTYPE::PUB_TRAVELLED_TRAJ));
 
-    travelled_traj_.push_back(current_state_.head<3>());
-    topic_manager_ptr_->displayTrajWithColor(travelled_traj_, 0.05, Eigen::Vector4d(0, 0, 1, 1), 4,
+    topic_manager_ptr_->displayTrajWithColor(local_path_vec, 0.05, Eigen::Vector4d(1, 1, 1, 1), 4,
                                              static_cast<int>(ctrl_manager::PUBTYPE::PUB_PLANNED_PATH));
 
-    std::vector<Eigen::Vector3d> next_pos_and_yaw_vec;
-    next_pos_and_yaw_vec.push_back(next_pos_and_yaw_.head<3>());
+    std::vector<Eigen::Vector4d> next_pos_and_yaw_vec;
+    next_pos_and_yaw_vec.push_back(next_pos_and_yaw_);
     topic_manager_ptr_->displayTrajWithColor(next_pos_and_yaw_vec, 0.20, Eigen::Vector4d(0, 1, 0, 1), 4,
                                              static_cast<int>(ctrl_manager::PUBTYPE::PUB_NEXT_POS_AND_YAW));
 
     topic_manager_ptr_->displayTrajWithColor(predicted_poses_, 0.05, Eigen::Vector4d(1, 1, 0, 1), 4,
                                              static_cast<int>(ctrl_manager::PUBTYPE::PUB_PREDICTED_POSES));
 
-    std::vector<Eigen::Vector3d> auxi_ref_vec;
-    auxi_ref_vec.push_back(ref_state_.head<3>());
+    std::vector<Eigen::Vector4d> auxi_ref_vec;
+    Eigen::Vector4d ref_state_4d;
+    ref_state_4d << ref_state_.head<3>(), ref_state_(8);
+    auxi_ref_vec.push_back(ref_state_4d);
     topic_manager_ptr_->displayTrajWithColor(auxi_ref_vec, 0.20, Eigen::Vector4d(0.5, 0.5, 0.5, 1), 4,
                                              static_cast<int>(ctrl_manager::PUBTYPE::PUB_AUXI_REF));
   }
