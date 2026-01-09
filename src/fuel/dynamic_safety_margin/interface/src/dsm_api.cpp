@@ -14,9 +14,9 @@ DynamicSafetyMargin::DynamicSafetyMargin(const utilities::AllParams& params, con
  * @param ref_state the target reference for state
  * @return double value of dyanmic safety margin
  */
-double DynamicSafetyMargin::getDSM(const Eigen::VectorXd& current_state, const Eigen::VectorXd& ref_state)
+double DynamicSafetyMargin::getDSM(const Eigen::VectorXd& current_state, const Eigen::VectorXd& ref_state, const std::vector<Eigen::Vector3d>& dynamic_obstacles)
 {
-  double dsm_value = dsm_ptr_->getDSM(current_state, ref_state);
+  double dsm_value = dsm_ptr_->getDSM(current_state, ref_state, dynamic_obstacles);
   return dsm_value;
 }
 

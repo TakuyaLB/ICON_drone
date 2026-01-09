@@ -61,6 +61,10 @@ namespace ctrl_manager
       map_param.clamp_min_log_ = response->clamp_min_log;
       map_param.min_occupancy_log_ = response->min_occupancy_log;
 
+      map_param.buffer_size_ = map_param.map_voxel_num_(0) * map_param.map_voxel_num_(1) * map_param.map_voxel_num_(2);
+      map_param.min_esdf_ = Eigen::Vector3i::Zero();
+      map_param.max_esdf_ = map_param.map_voxel_num_ - Eigen::Vector3i::Ones();
+
       // store the map_param in the voxel_map_ptr
       voxel_map_ptr->map_params_ = map_param;
 

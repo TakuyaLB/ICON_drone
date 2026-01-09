@@ -26,7 +26,7 @@ public:
   {
     parent = NULL;
   }
-  ~Node(){};
+  ~Node() {};
 };
 typedef Node* NodePtr;
 
@@ -50,7 +50,7 @@ public:
   Astar(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> map, const rclcpp::Logger& logger);
   ~Astar();
   void reset();
-  int search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt);
+  int search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt, std::vector<Eigen::Vector3d> dyna_obstacles);
   void setResolution(const double& res);
   static double pathLength(const std::vector<Eigen::Vector3d>& path);
 
@@ -64,6 +64,7 @@ public:
 private:
   void backtrack(const NodePtr& end_node, const Eigen::Vector3d& end);
   void posToIndex(const Eigen::Vector3d& pt, Eigen::Vector3i& idx);
+  double clearanceCost(const Eigen::Vector3d& pos, std::vector<Eigen::Vector3d> dyna_obstacles);
   double getDiagHeu(const Eigen::Vector3d& x1, const Eigen::Vector3d& x2);
   double getManhHeu(const Eigen::Vector3d& x1, const Eigen::Vector3d& x2);
   double getEuclHeu(const Eigen::Vector3d& x1, const Eigen::Vector3d& x2);
@@ -80,6 +81,10 @@ private:
   // parameter
   double margin_;
   int allocate_num_;
+  double astar_clearance_radius_;
+  double astar_clearance_weight_;
+  double astar_clearance_cap_;
+  double astar_clearance_decay_rate_;
   double tie_breaker_;
   double resolution_, inv_resolution_;
   Eigen::Vector3d map_size_3d_, origin_;

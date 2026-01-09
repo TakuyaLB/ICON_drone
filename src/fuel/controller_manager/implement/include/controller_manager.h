@@ -8,12 +8,15 @@
 #include <rclcpp/rclcpp.hpp>
 #include <thread>
 
+#include "actor_trajectory.h"
 #include "controller/controller_api.h"
+#include "controller_manager/map_visual.h"
 #include "controller_manager/service_manager.h"
 #include "controller_manager/topic_manager.h"
 #include "controller_manager_types.h"
 #include "governor/governor_api.h"
 #include "path_planner/path_planner_api.h"
+#include "safe_flight_corridor/safe_flight_corridor_api.h"
 #include "utilities/common_types.h"
 #include "utilities/voxel_map.h"
 
@@ -41,6 +44,8 @@ namespace ctrl_manager
     void checkLoopTiming(const std::chrono::time_point<std::chrono::steady_clock>& loop_start, double control_freq);
     void printCurrentTime();
     void plotTraj();
+    void checkOccupancy(const Eigen::VectorXd& position, const std::string& caller = "");
+    void checkCollision();
     std::vector<Eigen::VectorXd> pathTo9D(
       const std::vector<Eigen::Vector3d>& path,
       const double yaw_start,
@@ -62,11 +67,13 @@ namespace ctrl_manager
     double s_ = 0.0;                               // how far ref_state_ is along the path
     double prior_s_ = 0.0;                         // s at the previous iteration
     Eigen::Vector4d ctrl_cmd_;                     // output of the controller for the first optimal control input
+    std::vector<Eigen::Vector3d> dyna_obstacles_;  // positions of dynamic obstacles
     std::vector<Eigen::Vector4d> predicted_poses_; // output of the controller for the predicted states
     size_t current_index_ = 0;                     // current index into square_path_
     size_t last_used_map_version_ = 0;             // versioning for freshness checks
     std::vector<Eigen::Vector3d> global_path_;     // vector of positions
     std::vector<Eigen::Vector3d> local_path_;
+    std::vector<Eigen::MatrixX4d> hPolys_;          // safe flight corridor polytopes
     std::vector<Eigen::VectorXd> path9d_;           // local path in 9D (pos, pos_dot, attitude)
     std::vector<Eigen::Vector3d> prior_local_path_; // local path from previous planning cycle
     std::vector<Eigen::Vector4d> travelled_traj_;   // the traj that has been executed
@@ -85,17 +92,20 @@ namespace ctrl_manager
 
     double ctrl_freq_;
     double map_update_freq_;
-    double tolerance_;                         // waypoint switching tolerance (unit: meter)
+    double tolerance_ = 0.1;                   // waypoint switching tolerance (unit: meter)
     int timeout_threshold_;                    // timeout threshold for component timing checks (unit: milliseconds)
     Eigen::IOFormat row_format_;               // format for row vectors
     std::vector<Eigen::Vector4d> square_path_; // vector of (pos, yaw)
 
     // pointers to other modules/data
     // TODO decide on whether to use shared_ptr or unique_ptr
+    std::shared_ptr<ActorTrajectory> actor_trajectory_ptr_;
     std::shared_ptr<TopicManager> topic_manager_ptr_;
     std::shared_ptr<ServiceManager> service_manager_ptr_;
     std::shared_ptr<VoxelMap> voxel_map_ptr_;
+    std::shared_ptr<MapVisual> map_visual_ptr_;
     std::shared_ptr<PathPlanner> path_planner_ptr_;
+    std::shared_ptr<SafeFlightCorridor> sfc_ptr_;
     std::shared_ptr<Controller> controller_ptr_;
     std::shared_ptr<Governor> governor_ptr_;
   };

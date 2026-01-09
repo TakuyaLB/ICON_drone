@@ -1,5 +1,8 @@
 #include "utilities/yaml_loader.h"
 
+// TODO split yaml_loader up so that each module (e.g., MPC) computes their own
+// parameters instead of piling them up here in one file
+
 // functions for converting between YAML::Node and Eigen::VectorXd
 namespace YAML
 {
@@ -54,6 +57,7 @@ namespace utilities
     params.tunning_params.MPC_safety_margin = config["MPC_safety_margin"].as<double>();
     params.tunning_params.timeout_map_init = config["timeout_map_init"].as<double>();
     params.tunning_params.print_time_flag = config["print_time_flag"].as<bool>();
+    params.tunning_params.dynamic_obs_inflation = config["dynamic_obs_inflation"].as<Eigen::VectorXd>();
   }
 
   void loadSysParams(AllParams& params, const YAML::Node& config)
@@ -150,8 +154,19 @@ namespace utilities
     params.MPC_params.decision_var_dim = params.MPC_params.N * params.sys_params.state_ctrl_input_dim + state_dim;
     params.MPC_params.decision_var_init = Eigen::VectorXd::Zero(params.MPC_params.decision_var_dim);
 
-    // TODO compute a P and a K for every equilibrium yaw angle
-    solveLQR(params);
+    // compute a P and a K for every equilibrium yaw angle
+    params.MPC_params.P_matrices.resize(params.sys_params.A_matrices.size());
+    params.MPC_params.K_matrices.resize(params.sys_params.A_matrices.size());
+    for (Eigen::Index i = 0; i < params.sys_params.A_matrices.size(); i++) {
+      std::tie(params.MPC_params.P_matrices[i], params.MPC_params.K_matrices[i]) =
+        solveLQR(params.sys_params.A_matrices[i],
+                 params.sys_params.B_matrices[i],
+                 params.MPC_params.Q_matrix,
+                 params.MPC_params.R_matrix,
+                 params.sys_params.state_dim);
+    }
+    params.MPC_params.P_matrix = params.MPC_params.P_matrices[0];
+    params.MPC_params.K_matrix = params.MPC_params.K_matrices[0];
 
     // decision variable upper bound
     Eigen::VectorXd state_ctrl_input_max(params.sys_params.state_ctrl_input_dim);
@@ -212,45 +227,44 @@ namespace utilities
   }
 
   // solver for the discrete Riccati equation;
-  // the algorithm used is from "Structure-Preserving Algorithms for Periodic Discrete-Time Algebraic Riccati Equations"
-  void solveLQR(AllParams& params,
-                double tolerance,
-                int max_iter)
+  // the algorithm used is from "Structure-Preserving Algorithms for Periodic Discrete-Time Algebraic Riccati Equations";
+  // it outputs P and K as a std::pair
+  std::pair<Eigen::MatrixXd, Eigen::MatrixXd>
+  solveLQR(const Eigen::MatrixXd& A,
+           const Eigen::MatrixXd& B,
+           const Eigen::MatrixXd& Q,
+           const Eigen::MatrixXd& R,
+           int state_dim,
+           double tolerance,
+           int max_iter)
   {
-    // declarations and shorthands
-    int iter;
-    Eigen::MatrixXd B = params.sys_params.B_matrix;
-    Eigen::MatrixXd R = params.MPC_params.R_matrix;
-    Eigen::MatrixXd I = Eigen::MatrixXd::Identity(params.sys_params.state_dim, params.sys_params.state_dim);
-    Eigen::MatrixXd A;
-    Eigen::MatrixXd A_next;
-    Eigen::MatrixXd G;
-    Eigen::MatrixXd G_next;
-    Eigen::MatrixXd& P = params.MPC_params.P_matrix;
-    Eigen::MatrixXd P_next;
-
     // initialization
-    A = params.sys_params.A_matrix;
-    G = B * R.inverse() * B.transpose();
-    P = params.MPC_params.Q_matrix;
+    Eigen::MatrixXd A0 = A; // called A0 to differentiate it from A
+    Eigen::MatrixXd G = B * R.inverse() * B.transpose();
+    Eigen::MatrixXd P = Q;
 
     // the solver loop
-    for (iter = 0; iter < max_iter; iter++) {
+    Eigen::MatrixXd I = Eigen::MatrixXd::Identity(state_dim, state_dim);
+    Eigen::MatrixXd A0_next;
+    Eigen::MatrixXd G_next;
+    Eigen::MatrixXd P_next;
+    for (int iter = 0; iter < max_iter; iter++) {
       // compute values for the next iteration
-      A_next = A * (I + G * P).inverse() * A;
-      G_next = G + A * (I + G * P).inverse() * G * A.transpose();
-      P_next = P + A.transpose() * P * (I + G * P).inverse() * A;
+      A0_next = A0 * (I + G * P).inverse() * A0;
+      G_next = G + A0 * (I + G * P).inverse() * G * A0.transpose();
+      P_next = P + A0.transpose() * P * (I + G * P).inverse() * A0;
 
       // update (cwiseAbs() computes the component-wise absolute value)
       if ((P_next - P).cwiseAbs().maxCoeff() < tolerance)
         break;
-      A = A_next;
+      A0 = A0_next;
       G = G_next;
       P = P_next;
     }
 
-    // the LQR gain matrix
-    params.MPC_params.K_matrix = (R + B.transpose() * P * B).inverse() * B.transpose() * P * params.sys_params.A_matrix;
+    // return the LQR cost matrix and gain matrix
+    Eigen::MatrixXd K = (R + B.transpose() * P * B).inverse() * B.transpose() * P * A;
+    return std::make_pair(P, K);
   }
 
   void loadGovernorParams(AllParams& params, const YAML::Node& config)
@@ -277,6 +291,10 @@ namespace utilities
     params.path_planner_params.astar_lambda_heu = config["astar_lambda_heu"].as<double>();
     params.path_planner_params.astar_max_search_time = config["astar_max_search_time"].as<double>();
     params.path_planner_params.astar_allocate_num = config["astar_allocate_num"].as<int>();
+    params.path_planner_params.astar_clearance_radius = config["astar_clearance_radius"].as<double>();
+    params.path_planner_params.astar_clearance_weight = config["astar_clearance_weight"].as<double>();
+    params.path_planner_params.astar_clearance_cap = config["astar_clearance_cap"].as<double>();
+    params.path_planner_params.astar_clearance_decay_rate = config["astar_clearance_decay_rate"].as<double>();
   }
 
 } // namespace utilities

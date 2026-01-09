@@ -12,7 +12,7 @@ class DSM
 public:
   DSM(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> voxel_map_ptr, const rclcpp::Logger& logger);
 
-  double getDSM(const Eigen::VectorXd& current_state, const Eigen::VectorXd& ref_state);
+  double getDSM(const Eigen::VectorXd& current_state, const Eigen::VectorXd& ref_state, const std::vector<Eigen::Vector3d>& dynamic_obstacles);
   double getLyapunovThreshold(const Eigen::VectorXd& current_state,
                               const Eigen::VectorXd& ref_state);
   double getLyapunovValue(const Eigen::VectorXd& current_state,
@@ -20,7 +20,7 @@ public:
 
 private:
   double thrustThreshold() const;
-  double obstacleThreshold() const;
+  double obstacleThreshold(const std::vector<Eigen::Vector3d>& dynamic_obstacles) const;
   double angularRateThreshold() const;
   double mapBoundaryThreshold();
   std::vector<std::pair<Eigen::VectorXd, double>> buildBoxPolyhedral(const Eigen::Vector3d& lower_corner,
@@ -38,6 +38,8 @@ private:
   double scale_factor_angular_rate_;
   Eigen::MatrixXd K_matrix_;
   Eigen::MatrixXd P_matrix_;
+  double dynamic_obstacle_size_;
+  std::vector<Eigen::Vector3d> dynamic_obstacles_;
 
   // DSM variables
   double lyapunov_val_;           // lyapunov value of the state with respect to reference

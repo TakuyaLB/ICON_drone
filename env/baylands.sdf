@@ -5,6 +5,8 @@
       <real_time_factor>1.0</real_time_factor>
       <real_time_update_rate>250</real_time_update_rate>
     </physics>
+   
+  	
     <gravity>0 0 -9.8</gravity>
     <magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>
     <atmosphere type='adiabatic'/>
@@ -38,6 +40,7 @@
       <pose>205 155 -1 0 0 0</pose>
     </include>
     
+
     <!-- Obstacle 1 -->
         <model name="obstacle_box">
       <pose>-6 2 2.5 0 0 0</pose> <!-- x y z roll pitch yaw -->
@@ -164,7 +167,7 @@
       </link>
     </model>
 
-    <model name="obstacle_box_6">
+    <!--<model name="obstacle_box_6">
       <pose>2 -3 2.5 0 0 0</pose>
       <static>true</static>
       <link name="link">
@@ -183,7 +186,7 @@
           </material>
         </visual>
       </link>
-    </model>
+    </model>-->
 
     <model name="obstacle_box_7">
       <pose>3 5 2.5 0 0 0</pose>
@@ -249,8 +252,124 @@
     </model>
 
 
-<!-- Moving Box 1: square path -->
-<actor name="moving_box_1">
+<!-- Walking human actor -->
+<actor name="walking_person_1">
+  <!-- Start pose -->
+  <pose>0 0 0 0 0 0</pose>
+
+  <!-- Visual skin -->
+  <skin>
+    <filename>
+      https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae
+    </filename>
+    <scale>1.0</scale>
+  </skin>
+
+  <!-- Animation -->
+  <animation name="walk">
+    <filename>
+      https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae
+    </filename>
+    <scale>1.0</scale>
+    <interpolate_x>true</interpolate_x>
+  </animation>
+
+  <!-- Motion -->
+  <script>
+    <loop>true</loop>
+    <auto_start>true</auto_start>
+    <trajectory id="1" type="walk" tension="1">
+      <waypoint><time>0.0</time><pose>2 2 1 0 0 0</pose></waypoint>
+      <waypoint><time>10.0</time><pose>-2 2 1 0 0 0</pose></waypoint>
+      <waypoint><time>20.0</time><pose>-2 -2 1 0 0 0</pose></waypoint>
+      <waypoint><time>30.0</time><pose>2 -2 1 0 0 0</pose></waypoint>
+      <waypoint><time>40.0</time><pose>2 2 1 0 0 0</pose></waypoint>
+    </trajectory>
+  </script> 
+</actor>
+
+
+
+<!-- Walking human actor-->
+<actor name="walking_person_2">
+  <!-- Start pose -->
+  <pose>0 0 0 0 0 0</pose>
+
+  <!-- Visual skin -->
+  <skin>
+    <filename>
+      https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae
+    </filename>
+    <scale>1.0</scale>
+  </skin>
+
+  <!-- Animation -->
+  <animation name="walk">
+    <filename>
+      https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae
+    </filename>
+    <scale>1.0</scale>
+    <interpolate_x>true</interpolate_x>
+  </animation>
+
+  <!-- Motion -->
+  <script>
+    <loop>true</loop>
+    <auto_start>true</auto_start>
+    <trajectory id="2" type="walk" tension="1">
+      <waypoint><time>0.0</time><pose>-2.5 -2.5 1 0 0 0</pose></waypoint>
+      <waypoint><time>10.0</time><pose>-2.5 2.5 1 0 0 0</pose></waypoint>
+      <waypoint><time>20.0</time><pose>2.5 2.5 1 0 0 0</pose></waypoint>
+      <waypoint><time>30.0</time><pose>2.5 -2.5 1 0 0 0</pose></waypoint>
+      <waypoint><time>40.0</time><pose>-2.5 -2.5 1 0 0 0</pose></waypoint>
+    </trajectory>
+  </script>
+</actor>
+
+
+
+
+<!-- Walking human actor-->
+<actor name="walking_person_3">
+  <!-- Start pose -->
+  <pose>0 0 0 0 0 0</pose>
+
+  <!-- Visual skin -->
+  <skin>
+    <filename>
+      https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae
+    </filename>
+    <scale>1.0</scale>
+  </skin>
+
+  <!-- Animation -->
+  <animation name="walk">
+    <filename>
+      https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae
+    </filename>
+    <scale>1.0</scale>
+    <interpolate_x>true</interpolate_x>
+  </animation>
+
+  <!-- Motion -->
+  <script>
+    <loop>true</loop>
+    <auto_start>true</auto_start>
+    <trajectory id="3" type="walk" tension="1">
+      <waypoint><time>0.0</time><pose>-1.5 1.5 1 0 0 0</pose></waypoint>
+      <waypoint><time>10.0</time><pose>1.5 1.5 1 0 0 0</pose></waypoint>
+      <waypoint><time>20.0</time><pose>1.5 -1.5 1 0 0 0</pose></waypoint>
+      <waypoint><time>30.0</time><pose>-1.5 -1.5 1 0 0 0</pose></waypoint>
+      <waypoint><time>40.0</time><pose>-1.5 1.5 1 0 0 0</pose></waypoint>
+    </trajectory>
+  </script>
+</actor>
+
+
+
+
+
+<!--<actor name="moving_box_1">
   <link name="link_box1">
     <visual name="visual_box1">
       <geometry>
@@ -276,7 +395,7 @@
   </script>
 </actor>
 
-<!-- Moving Box 2: linear path -->
+
 <actor name="moving_box_2">
   <link name="link_box2">
     <visual name="visual_box2">
@@ -299,7 +418,7 @@
   </script>
 </actor>
 
-<!-- Moving Box 3: square path -->
+
 <actor name="moving_box_3">
   <link name="link_box3">
     <visual name="visual_box3">
@@ -322,8 +441,7 @@
       <waypoint><time>24.0</time><pose>-5 -5 1 0 0 0</pose></waypoint>
     </trajectory>
   </script>
-</actor>
-
+</actor>-->
 
 
     <include>

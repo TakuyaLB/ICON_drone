@@ -45,8 +45,13 @@ namespace utilities
     Eigen::VectorXd decision_var_init; // initial decision varaible for the first time step
     Eigen::MatrixXd Q_matrix;          // stage cost for the state
     Eigen::MatrixXd R_matrix;          // stage cost for the control input
-    Eigen::MatrixXd K_matrix;          // LQR gain matrix
-    Eigen::MatrixXd P_matrix;          // terminal cost matrix
+    // K_matrices are the LQR gain matrices (one for each equilibrium yaw we choose)
+    // and K_matrix is just K_matrices[0];
+    // P_matrices and P_matrix are similar, except they are terminal cost matrices
+    std::vector<Eigen::MatrixXd> K_matrices;
+    std::vector<Eigen::MatrixXd> P_matrices;
+    Eigen::MatrixXd K_matrix;
+    Eigen::MatrixXd P_matrix;
     // this enforces the constraint xi_{i+1} = A * xi_i + B * mu_i
     // using state_space_constr * X = [ x_0, 0, 0,...]
     Eigen::MatrixXd state_space_constr;
@@ -82,19 +87,24 @@ namespace utilities
     double astar_lambda_heu;
     double astar_max_search_time;
     int astar_allocate_num;
+    double astar_clearance_radius;
+    double astar_clearance_weight;
+    double astar_clearance_cap;
+    double astar_clearance_decay_rate;
   };
 
   struct TunningParams {
-    double zero_threshold;           // if |num| < zero_threshold, then num is considered to be 0
-    double ctrl_freq;                // control frequency
-    double map_update_freq;          // map update frequency
-    double target_reached_tolerance; // if within the tolerance, the target is considered reached
-    bool use_FUEL_flag;              // the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
-    double MPC_max_time;             // the max time allowed for the MPC to optimize (excluding time for construction)
-    double MPC_safety_margin;        // (m)
-    double timeout_map_init;         // for initialization of map (s); the map update timeout is inverse of map_update_freq
-    bool use_FUEL;                   // whether to use FUEL high level command for PX4 (next_viewpoint)
-    bool print_time_flag;            // print time for each component of controller loop
+    double zero_threshold;                 // if |num| < zero_threshold, then num is considered to be 0
+    double ctrl_freq;                      // control frequency
+    double map_update_freq;                // map update frequency
+    double target_reached_tolerance;       // if within the tolerance, the target is considered reached
+    bool use_FUEL_flag;                    // the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
+    double MPC_max_time;                   // the max time allowed for the MPC to optimize (excluding time for construction)
+    double MPC_safety_margin;              // (m)
+    double timeout_map_init;               // for initialization of map (s); the map update timeout is inverse of map_update_freq
+    bool use_FUEL;                         // whether to use FUEL high level command for PX4 (next_viewpoint)
+    bool print_time_flag;                  // print time for each component of controller loop
+    Eigen::VectorXd dynamic_obs_inflation; // dynamic obstacle inflation radius [m]
   };
 
   struct AllParams {

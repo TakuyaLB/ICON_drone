@@ -8,7 +8,7 @@ Governor::Governor(const utilities::AllParams& params, const std::shared_ptr<Vox
   pathFG_ptr_ = std::make_shared<PathFG>(params, voxel_map_ptr, logger);
 }
 
-std::pair<double, Eigen::VectorXd> Governor::getGovernorRef(const std::vector<Eigen::VectorXd>& path, const Eigen::VectorXd& current_state, double prior_s)
+std::pair<double, Eigen::VectorXd> Governor::getGovernorRef(const std::vector<Eigen::VectorXd>& path, const Eigen::VectorXd& current_state, double prior_s, const std::vector<Eigen::Vector3d>& dyna_obstacles)
 {
-  return pathFG_ptr_->computePathFGRef(path, current_state, prior_s);
+  return pathFG_ptr_->computePathFGRef(path, current_state, prior_s, dyna_obstacles);
 }

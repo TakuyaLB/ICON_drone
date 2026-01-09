@@ -15,7 +15,7 @@ class PathFG
 {
 public:
   PathFG(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> voxel_map_ptr, const rclcpp::Logger& logger);
-  std::pair<double, Eigen::VectorXd> computePathFGRef(const std::vector<Eigen::VectorXd>& path, const Eigen::VectorXd& x, double prior_s);
+  std::pair<double, Eigen::VectorXd> computePathFGRef(const std::vector<Eigen::VectorXd>& path, const Eigen::VectorXd& x, double prior_s, const std::vector<Eigen::Vector3d>& dyna_obstacles);
 
 private:
   int checkDSMFeasibility(double DSM_val) const;

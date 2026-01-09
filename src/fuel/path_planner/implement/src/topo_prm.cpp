@@ -47,8 +47,6 @@
 //                                 vector<vector<Eigen::Vector3d>>& select_paths) {
 //   ros::Time t1, t2;
 
-//   std::cout << "!!!!!!!!!!!!!!!!!!!!!I am topo_prm!!!!!!!!!!!!!!!!!!!!!!!!" << std::endl;
-
 //   double graph_time, search_time, short_time, prune_time, select_time;
 //   /* ---------- create the topo graph ---------- */
 //   t1 = ros::Time::now();

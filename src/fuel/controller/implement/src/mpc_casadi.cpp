@@ -255,7 +255,7 @@ casadi::SX MPCCasadi::getCost(const casadi::SX& ref_state)
 void MPCCasadi::setObstacleAvoidanceConstr()
 {
   std::vector<double> SDF_map =
-    voxel_map_ptr_->rowMajorToColumnMajor(voxel_map_ptr_->getRawSDFMap(), voxel_map_ptr_);
+    voxel_map_ptr_->rowMajorToColumnMajor(voxel_map_ptr_->getSDFMapDistBuffer(), voxel_map_ptr_);
   casadi::Function SDF = casadi::interpolant("SDF", "linear", SDF_layout_, SDF_map);
   for (int i = 0; i < N_; i++) {
     casadi::SX pos = predicted_states_(casadi::Slice(0, 3), i);

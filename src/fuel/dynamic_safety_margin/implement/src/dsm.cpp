@@ -15,6 +15,7 @@ DSM::DSM(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> vox
   scale_factor_angular_rate_(params.governor_params.scale_factor_angular_rate),
   K_matrix_(params.MPC_params.K_matrix),
   P_matrix_(params.MPC_params.P_matrix),
+  dynamic_obstacle_size_(params.tunning_params.dynamic_obs_inflation[0]),
   voxel_map_ptr_(voxel_map_ptr),
   logger_(logger)
 {
@@ -28,7 +29,7 @@ DSM::DSM(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> vox
  * @return double
  */
 double DSM::getDSM(const Eigen::VectorXd& current_state,
-                   const Eigen::VectorXd& ref_state)
+                   const Eigen::VectorXd& ref_state, const std::vector<Eigen::Vector3d>& dynamic_obstacles)
 {
   // RCLCPP_INFO(logger_, "Calculating DSM...");
 
@@ -44,8 +45,7 @@ double DSM::getDSM(const Eigen::VectorXd& current_state,
 
   double DSM_thrust = scale_factor_thrust_ * (thrustThreshold() - lyapunov_val_);
 
-  auto DSM_obstacle = scale_factor_obstacle_ * (obstacleThreshold());
-  DSM_obstacle = 1000.0; // TODO disable obstacle avoidance for now
+  auto DSM_obstacle = scale_factor_obstacle_ * (obstacleThreshold(dynamic_obstacles) - lyapunov_val_);
 
   double DSM_map_boundary = scale_factor_obstacle_ * (mapBoundaryThreshold() - lyapunov_val_);
 
@@ -68,8 +68,8 @@ double DSM::getLyapunovThreshold(const Eigen::VectorXd& current_state,
   current_state_ = current_state;
   ref_state_ = ref_state;
   double DSM_thrust = scale_factor_thrust_ * thrustThreshold();
-  double DSM_obstacle = scale_factor_obstacle_ * obstacleThreshold();
-  DSM_obstacle = 1000.0; // TODO disable obstacle avoidance for now
+  // double DSM_obstacle = scale_factor_obstacle_ * obstacleThreshold();
+  double DSM_obstacle = 1000.0; // TODO disable obstacle avoidance for now
   double DSM_map_boundary = scale_factor_obstacle_ * mapBoundaryThreshold();
   double DSM_angular_rate = scale_factor_angular_rate_ * angularRateThreshold();
   double min_threshold = std::min({DSM_thrust, DSM_obstacle, DSM_map_boundary, DSM_angular_rate});
@@ -110,18 +110,6 @@ double DSM::thrustThreshold() const
   return thrust_lyapunov_threshold;
 }
 
-/**
- * @brief   Gets the dynamic safety margin of the obstacle constraint, $\Delta^o_i$. Also output the Lyapunov threshold value
- *
- * @return double the lyapunov threshold for obstacle constraints
- */
-double DSM::obstacleThreshold() const
-{
-  Eigen::Vector3d pos = ref_state_.head<3>();
-  double dist_to_obs = voxel_map_ptr_->getDistance(pos);
-  return dist_to_obs - agent_size_;
-}
-
 // /**
 //  * @brief   Gets the dynamic safety margin of the obstacle constraint, $\Delta^o_i$. Also output the Lyapunov threshold value
 //  *
@@ -129,29 +117,41 @@ double DSM::obstacleThreshold() const
 //  */
 // double DSM::obstacleThreshold() const
 // {
-
-//   // Initialize thresholds vector with size equal to number of obstacles
-//   std::vector<double> thresholds(obstacle_pos_.size());
-
-//   // Loop over all obstacles
-//   for (size_t i = 0; i < obstacle_pos_.size(); ++i)
-//   {
-//     Eigen::Vector3d diff = ref_state_.head(3) - obstacle_pos_[i];
-//     Eigen::VectorXd c(9);
-//     c.head(3) = -diff;
-//     c.tail(6).setZero();
-//     c.normalize();
-
-//     double d = c.head(3).dot(obstacle_pos_[i]) - obstacle_sizes_[i] - agent_size_;
-//     double gamma = lyapunovThreshold(d, c);
-
-//     thresholds[i] = gamma;
-//   }
-
-//   double obstacle_lyapunov_threshold = *std::min_element(thresholds.begin(), thresholds.end());
-
-//   return obstacle_lyapunov_threshold;
+//   Eigen::Vector3d pos = ref_state_.head<3>();
+//   double dist_to_obs = voxel_map_ptr_->getDistance(pos);
+//   return dist_to_obs - agent_size_;
 // }
+
+/**
+ * @brief   Gets the dynamic safety margin of the obstacle constraint, $\Delta^o_i$. Also output the Lyapunov threshold value
+ *
+ * @return double the lyapunov threshold for obstacle constraints
+ */
+double DSM::obstacleThreshold(const std::vector<Eigen::Vector3d>& dynamic_obstacles) const
+{
+
+  // Initialize thresholds vector with size equal to number of obstacles
+  std::vector<double> thresholds(dynamic_obstacles.size());
+
+  // Loop over all obstacles
+  for (size_t i = 0; i < dynamic_obstacles.size(); ++i) {
+    Eigen::Vector3d dynamic_obs(dynamic_obstacles[i][0], dynamic_obstacles[i][1], dynamic_obstacles[i][2]);
+    Eigen::Vector3d diff = ref_state_.head(3) - dynamic_obs;
+    Eigen::VectorXd c(9);
+    c.head(3) = -diff;
+    c.tail(6).setZero();
+    c.normalize();
+
+    double d = c.head(3).dot(dynamic_obs) - dynamic_obstacle_size_ - agent_size_;
+    double gamma = lyapunovThreshold(d, c);
+
+    thresholds[i] = gamma;
+  }
+
+  double obstacle_lyapunov_threshold = *std::min_element(thresholds.begin(), thresholds.end());
+
+  return obstacle_lyapunov_threshold;
+}
 
 /**
  * @brief   Gets the dynamic safety margin of the angular rate constraint.

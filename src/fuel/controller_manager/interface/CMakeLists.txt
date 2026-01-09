@@ -2,6 +2,7 @@ add_executable(controller_manager
   controller_manager_main.cpp  
   src/topic_manager.cpp
   src/service_manager.cpp
+  src/map_visual.cpp
 )
 
 target_include_directories(controller_manager
@@ -23,7 +24,12 @@ ament_target_dependencies(controller_manager
   controller
   governor
   utilities
+  cv_bridge
+  message_filters
+  pcl_conversions
+  OpenCV
   Eigen3
+  PCL
 )
 
 install(TARGETS controller_manager

@@ -12,7 +12,7 @@ PathFG::PathFG(const utilities::AllParams& params, const std::shared_ptr<VoxelMa
   dsm_ptr_ = std::make_shared<DynamicSafetyMargin>(params, voxel_map_ptr, logger);
 }
 
-std::pair<double, Eigen::VectorXd> PathFG::computePathFGRef(const std::vector<Eigen::VectorXd>& path, const Eigen::VectorXd& current_state, double prior_s)
+std::pair<double, Eigen::VectorXd> PathFG::computePathFGRef(const std::vector<Eigen::VectorXd>& path, const Eigen::VectorXd& current_state, double prior_s, const std::vector<Eigen::Vector3d>& dyna_obstacles)
 {
   // TODO reset s if the path is new
   double path_size = static_cast<double>(path.size());
@@ -23,7 +23,7 @@ std::pair<double, Eigen::VectorXd> PathFG::computePathFGRef(const std::vector<Ei
     return {prior_s, ref_state};
 
   // if the end of the path is already feasible
-  double DSM_val = dsm_ptr_->getDSM(current_state, ref_state);
+  double DSM_val = dsm_ptr_->getDSM(current_state, ref_state, dyna_obstacles);
   int dsm_feasibility = checkDSMFeasibility(DSM_val);
 
   if (dsm_feasibility == 0 || dsm_feasibility == 1)
@@ -43,7 +43,7 @@ std::pair<double, Eigen::VectorXd> PathFG::computePathFGRef(const std::vector<Ei
       lower_s = s;
     s = lower_s + interpolation_factor_ * (upper_s - lower_s);
     ref_state = getRefState(path, s);
-    DSM_val = dsm_ptr_->getDSM(current_state, ref_state);
+    DSM_val = dsm_ptr_->getDSM(current_state, ref_state, dyna_obstacles);
     dsm_feasibility = checkDSMFeasibility(DSM_val);
     iter++;
   }

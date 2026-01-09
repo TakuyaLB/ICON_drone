@@ -198,8 +198,7 @@ namespace fast_planner
         for (int y = min_esdf[1]; y <= max_esdf[1]; y++) {
           // here fillESDF computes the SDF for a column of points (varying z, fixed x and y)
           fillESDF(
-            [&](int z) // fancy notation for lambda funtions
-            {
+            [&](int z) {
               // the following is the only part that's different from the other branch
               bool in_inflated_obstacle = md_->occupancy_buffer_inflate_[toAddress(x, y, z)] == 1;
               return in_inflated_obstacle ? 0 : std::numeric_limits<double>::max();
@@ -531,7 +530,7 @@ namespace fast_planner
     //               .count(),
     //             dist, pos[0], pos[1], pos[2]);
 
-    // // !!! Serena
+    // // !!!
     // Eigen::Vector3d pos_temp = Eigen::Vector3d::Zero();
     // pos_temp[2] = 0.5;
     // double dist_temp = getDistance(pos_temp);

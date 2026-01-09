@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>safe_flight_corridor</name>
+  <version>0.0.0</version>
+  <description>Safe flight corridor module</description>
+
+  <maintainer email="szhang.bc@gmail.com">ShuZ</maintainer>
+  <license>MIT</license>
+
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>utilities</depend>
+  <depend>rclcpp</depend>
+  <depend>std_msgs</depend>
+  <depend>cv_bridge</depend>
+  <depend>eigen</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

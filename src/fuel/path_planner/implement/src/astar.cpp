@@ -13,6 +13,10 @@ Astar::Astar(const utilities::AllParams& params, const std::shared_ptr<VoxelMap>
   lambda_heu_ = params.path_planner_params.astar_lambda_heu;
   max_search_time_ = params.path_planner_params.astar_max_search_time;
   allocate_num_ = params.path_planner_params.astar_allocate_num;
+  astar_clearance_radius_ = params.path_planner_params.astar_clearance_radius;
+  astar_clearance_weight_ = params.path_planner_params.astar_clearance_weight;
+  astar_clearance_cap_ = params.path_planner_params.astar_clearance_cap;
+  astar_clearance_decay_rate_ = params.path_planner_params.astar_clearance_decay_rate;
 
   tie_breaker_ = 1.0 + 1.0 / 1000;
 
@@ -44,7 +48,7 @@ void Astar::setResolution(const double& res)
   this->inv_resolution_ = 1.0 / resolution_;
 }
 
-int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt)
+int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt, std::vector<Eigen::Vector3d> dyna_obstacles)
 {
   NodePtr cur_node = path_node_pool_[0];
   cur_node->parent = NULL;
@@ -76,7 +80,7 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
     // Early termination if time up
     if ((rclcpp::Clock(RCL_ROS_TIME).now() - t1).seconds() > max_search_time_) {
       early_terminate_cost_ = cur_node->g_score + getDiagHeu(cur_node->position, end_pt);
-      RCLCPP_INFO(logger_, "Astar failed, time up");
+      // RCLCPP_INFO(logger_, "Astar failed, time up");
       return NO_PATH;
     }
 
@@ -99,7 +103,8 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
           // Check safety
           if (!map_->isInBox(nbr_pos))
             continue;
-          if (map_->getInflateOccupancy(nbr_pos) == 1 ||
+          if (map_->getInflateOccupancy(nbr_pos) == -1 ||
+              map_->getInflateOccupancy(nbr_pos) == 1 ||
               map_->getOccupancy(nbr_pos) == VoxelMap::UNKNOWN)
             continue;
 
@@ -109,7 +114,8 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
           dir.normalize();
           for (double l = 0.1; l < len; l += 0.1) {
             Vector3d ckpt = cur_pos + l * dir;
-            if (map_->getInflateOccupancy(ckpt) == 1 ||
+            if (map_->getInflateOccupancy(nbr_pos) == -1 ||
+                map_->getInflateOccupancy(ckpt) == 1 ||
                 map_->getOccupancy(ckpt) == VoxelMap::UNKNOWN) {
               safe = false;
               break;
@@ -125,13 +131,13 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
             continue;
 
           NodePtr neighbor;
-          double tmp_g_score = step.norm() + cur_node->g_score;
+          double tmp_g_score = step.norm() + cur_node->g_score + clearanceCost(nbr_pos, dyna_obstacles);
           auto node_iter = open_set_map_.find(nbr_idx);
           if (node_iter == open_set_map_.end()) {
             neighbor = path_node_pool_[use_node_num_];
             use_node_num_ += 1;
             if (use_node_num_ == allocate_num_) {
-              RCLCPP_INFO(logger_, "Astar failed, run out of node pool");
+              // RCLCPP_INFO(logger_, "Astar failed, run out of node pool");
               return NO_PATH;
             }
             neighbor->index = nbr_idx;
@@ -151,7 +157,7 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
   // cout << "open set empty, no path!" << endl;
   // cout << "use node num: " << use_node_num_ << endl;
   // cout << "iter num: " << iter_num_ << endl;
-  RCLCPP_INFO(logger_, "Astar failed, no path found");
+  // RCLCPP_INFO(logger_, "Astar failed, no path found");
   return NO_PATH;
 }
 
@@ -200,6 +206,30 @@ void Astar::backtrack(const NodePtr& end_node, const Eigen::Vector3d& end)
 std::vector<Eigen::Vector3d> Astar::getPath()
 {
   return path_nodes_;
+}
+
+double Astar::clearanceCost(const Eigen::Vector3d& pos, std::vector<Eigen::Vector3d> dyna_obstacles)
+{
+  double cost = 0.0;
+  double d0 = astar_clearance_radius_; // desired soft clearance
+  double w = astar_clearance_weight_;  // per-obstacle weight
+  double cap = astar_clearance_cap_;   // safety cap
+
+  for (const auto& o : dyna_obstacles) {
+    Eigen::Vector3d obs(o[0], o[1], o[2]);
+    double d = (pos - obs).norm();
+
+    // if (d < d0) {
+    //   double s = 1.0 - d / d0;
+    //   cost += w * s * s;
+    // }
+
+    if (d < d0) {
+      cost += w * std::exp(-astar_clearance_decay_rate_ * d);
+    }
+  }
+
+  return std::min(cost, cap);
 }
 
 double Astar::getDiagHeu(const Eigen::Vector3d& x1, const Eigen::Vector3d& x2)

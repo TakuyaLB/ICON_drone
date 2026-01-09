@@ -11,7 +11,7 @@ class Governor
 {
 public:
   Governor(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> voxel_map_ptr, const rclcpp::Logger& logger);
-  std::pair<double, Eigen::VectorXd> getGovernorRef(const std::vector<Eigen::VectorXd>& path, const Eigen::VectorXd& x, double prior_s);
+  std::pair<double, Eigen::VectorXd> getGovernorRef(const std::vector<Eigen::VectorXd>& path, const Eigen::VectorXd& x, double prior_s, const std::vector<Eigen::Vector3d>& dyna_obstacles);
 
 private:
   std::shared_ptr<PathFG> pathFG_ptr_;

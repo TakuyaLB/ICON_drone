@@ -28,6 +28,7 @@ bool PathPlanner::getRRTPath(const Eigen::Vector3d start_pt, const Eigen::Vector
   std::cout << "getRRTPath failed" << std::endl;
   return false;
 }
+
 bool PathPlanner::getPotentialFieldPath(const Eigen::Vector3d start_pt,
                                         const Eigen::Vector3d end_pt,
                                         std::vector<Eigen::Vector3d>& path)
@@ -39,10 +40,10 @@ bool PathPlanner::getPotentialFieldPath(const Eigen::Vector3d start_pt,
   return false;
 }
 
-bool PathPlanner::getAstarPath(const Eigen::Vector3d start_pt, const Eigen::Vector3d end_pt, std::vector<Eigen::Vector3d>& path)
+bool PathPlanner::getAstarPath(const Eigen::Vector3d start_pt, const Eigen::Vector3d end_pt, std::vector<Eigen::Vector3d>& path, std::vector<Eigen::Vector3d> dyna_obstacles)
 {
   astar_ptr_->reset();
-  if (astar_ptr_->search(start_pt, end_pt)) {
+  if (astar_ptr_->search(start_pt, end_pt, dyna_obstacles)) {
     path = astar_ptr_->getPath();
     return true;
   }
@@ -57,4 +58,10 @@ void PathPlanner::setRRTStarParams(double eta, double goal_radius, double resolu
   rrtstar_ptr_->setGoalRadius(goal_radius);
   rrtstar_ptr_->setResolution(resolution);
 }
+
+int PathPlanner::getInflateOccupancy(const Eigen::Vector3d& pos)
+{
+  return map_->getInflateOccupancy(pos);
+}
+
 // namespace

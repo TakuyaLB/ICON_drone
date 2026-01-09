@@ -111,7 +111,7 @@ Eigen::VectorXd MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
 
   // obstacle avoidance constraints via an SDF
   // NOTE: the last two arguments to casadi::interpolant must be numerical values (not symbols)
-  casadi::Function SDF = casadi::interpolant("SDF", "linear", grid_layout_, voxel_map_ptr_->getRawSDFMap());
+  casadi::Function SDF = casadi::interpolant("SDF", "linear", grid_layout_, voxel_map_ptr_->getSDFMapDistBuffer());
   for (int i = 0; i < N_; i++) {
     casadi::SX pos = predicted_states_(casadi::Slice(0, 3), i);
     constraint_vec.push_back(SDF(pos)[0]); // SDF(pos) returns a std::vector<casadi::SX>

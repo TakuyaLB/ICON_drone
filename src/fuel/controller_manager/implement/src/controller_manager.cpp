@@ -1,5 +1,4 @@
 #include "controller_manager.h"
-#include "controller_manager/topic_manager.h"
 #include <atomic>
 #include <chrono>
 #include <iomanip>
@@ -23,23 +22,58 @@ namespace ctrl_manager
     MPC_safety_margin_after_init(params.tunning_params.MPC_safety_margin),
     row_format_(3, Eigen::DontAlignCols, ",", ",", "", "", "(", ")")
   {
+    node_->set_parameter(rclcpp::Parameter("use_sim_time", true));
+    actor_trajectory_ptr_ = std::make_shared<ActorTrajectory>();
     topic_manager_ptr_ = std::make_shared<TopicManager>(node);
+
     RCLCPP_INFO_NODE("Topic manager instantiated");
     service_manager_ptr_ = std::make_shared<ServiceManager>(node, params);
     RCLCPP_INFO_NODE("Service manager instantiated");
-    voxel_map_ptr_ = std::make_shared<VoxelMap>(node->get_logger());
+    voxel_map_ptr_ = std::make_shared<VoxelMap>(node->get_logger(), params.tunning_params);
+    map_visual_ptr_ = std::make_shared<MapVisual>(node, voxel_map_ptr_);
     service_manager_ptr_->updateMapParam(voxel_map_ptr_);
     service_manager_ptr_->syncUpdateMapData(voxel_map_ptr_);
-    RCLCPP_INFO_NODE("Voxel map instantiated");
-    path_planner_ptr_ = std::make_shared<PathPlanner>(params, voxel_map_ptr_, node_->get_logger());
+    RCLCPP_INFO_NODE("Voxel map and Map visualization instantiated");
+    path_planner_ptr_ = std::make_shared<PathPlanner>(params, voxel_map_ptr_, node->get_logger());
     RCLCPP_INFO_NODE("Path planner instantiated");
-    controller_ptr_ = std::make_shared<Controller>(params, voxel_map_ptr_, node_->get_logger());
+    sfc_ptr_ = std::make_shared<SafeFlightCorridor>(params, voxel_map_ptr_, node->get_logger());
+    RCLCPP_INFO_NODE("Safe flight corridor instantiated");
+    controller_ptr_ = std::make_shared<Controller>(params, voxel_map_ptr_, node->get_logger());
     RCLCPP_INFO_NODE("Controller instantiated");
-    governor_ptr_ = std::make_shared<Governor>(params, voxel_map_ptr_, node_->get_logger());
+    governor_ptr_ = std::make_shared<Governor>(params, voxel_map_ptr_, node->get_logger());
     RCLCPP_INFO_NODE("Governor instantiated");
 
     local_path_.push_back(Eigen::Vector3d::Zero());
     prior_local_path_ = local_path_;
+
+    square_path_.clear();
+    square_path_ = {
+      // Eigen::Vector4d(4.0, 0.0, 1.0, wrapTargetYaw(M_PI, M_PI)),
+      // Eigen::Vector4d(4.0, 0.0, 1.0, wrapTargetYaw(M_PI + 2 * M_PI / 3, M_PI)),
+      // Eigen::Vector4d(4.0, 0.0, 1.0, wrapTargetYaw(M_PI / 3, M_PI + 2 * M_PI / 3)),
+      // Eigen::Vector4d(4.0, 0.0, 1.0, wrapTargetYaw(M_PI, M_PI / 3)),
+
+      Eigen::Vector4d(4.0, 0.0, 1.0, 0),
+      Eigen::Vector4d(4.0, 0.0, 1.0, wrapTargetYaw(2 * M_PI / 3, 0)),
+      Eigen::Vector4d(4.0, 0.0, 1.0, wrapTargetYaw(4 * M_PI / 3, 2 * M_PI / 3)),
+      Eigen::Vector4d(4.0, 0.0, 1.0, wrapTargetYaw(6 * M_PI / 3, 4 * M_PI / 3)),
+      Eigen::Vector4d(4.0, 0.0, 1.0, wrapTargetYaw(M_PI, 6 * M_PI / 3)),
+
+      Eigen::Vector4d(-4.0, 0.0, 1.0, 0),
+      Eigen::Vector4d(-4.0, 0.0, 1.0, wrapTargetYaw(2 * M_PI / 3, 0)),
+      Eigen::Vector4d(-4.0, 0.0, 1.0, wrapTargetYaw(4 * M_PI / 3, 2 * M_PI / 3)),
+      Eigen::Vector4d(-4.0, 0.0, 1.0, wrapTargetYaw(6 * M_PI / 3, 4 * M_PI / 3)),
+      Eigen::Vector4d(-4.0, 0.0, 1.0, wrapTargetYaw(0, 6 * M_PI / 3)),
+
+      Eigen::Vector4d(0.0, 4.0, 1.0, -M_PI / 2),
+      Eigen::Vector4d(0.0, 4.0, 1.0, wrapTargetYaw(-M_PI / 2 + 2 * M_PI / 3, -M_PI / 2)),
+      Eigen::Vector4d(0.0, 4.0, 1.0, wrapTargetYaw(-M_PI / 2 + 4 * M_PI / 3, -M_PI / 2 + 2 * M_PI / 3)),
+      Eigen::Vector4d(0.0, 4.0, 1.0, wrapTargetYaw(-M_PI / 2 + 6 * M_PI / 3, -M_PI / 2 + 4 * M_PI / 3)),
+
+      Eigen::Vector4d(0.0, -4.0, 1.0, M_PI / 2),
+      Eigen::Vector4d(0.0, -4.0, 1.0, wrapTargetYaw(M_PI / 2 + 2 * M_PI / 3, M_PI / 2)),
+      Eigen::Vector4d(0.0, -4.0, 1.0, wrapTargetYaw(M_PI / 2 + 4 * M_PI / 3, M_PI / 2 + 2 * M_PI / 3)),
+      Eigen::Vector4d(0.0, -4.0, 1.0, wrapTargetYaw(M_PI / 2 + 6 * M_PI / 3, M_PI / 2 + 4 * M_PI / 3))};
   }
 
   void ControllerManager::start()
@@ -101,13 +135,16 @@ namespace ctrl_manager
       const auto start_timer = std::chrono::steady_clock::now();
 
       // compute local path (choose getAstarPath or getPotentialFieldPath)
-      local_planner_flag_ = path_planner_ptr_->getAstarPath(current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_);
+      local_planner_flag_ = path_planner_ptr_->getAstarPath(current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_, dyna_obstacles_);
       if (local_planner_flag_) {
         prior_local_path_ = local_path_;
+        sfc_ptr_->getSFC(hPolys_, local_path_);
         prior_s_ = 0.0;
       } else {
-        RCLCPP_WARN_NODE("Local path planning failed at %.1f, %.1f, %.1f, %.1f, use prior local path and replan next iteration", current_state_(0), current_state_(1), current_state_(2), current_state_(8));
         local_path_ = prior_local_path_;
+        if (current_status_ != ctrl_manager::INIT) {
+          RCLCPP_WARN_NODE("Local path planning failed at %.1f, %.1f, %.1f, %.1f, use prior path", current_state_(0), current_state_(1), current_state_(2), current_state_(8));
+        }
       }
 
       // path9d_ = pathTo9D(local_path_, current_state_(8), next_pos_and_yaw_(3)); // add yaw to path by interpolation
@@ -115,7 +152,7 @@ namespace ctrl_manager
       path_planning_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_timer).count() * 1000.0;
 
       // compute the next auxiliary target reference
-      std::tie(s_, ref_state_) = governor_ptr_->getGovernorRef(path9d_, current_state_, prior_s_);
+      std::tie(s_, ref_state_) = governor_ptr_->getGovernorRef(path9d_, current_state_, prior_s_, dyna_obstacles_);
       governor_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_timer).count() * 1000.0 - path_planning_timer_;
 
       // MPC to get control command
@@ -125,8 +162,14 @@ namespace ctrl_manager
       std::tie(ctrl_cmd_, predicted_poses_, MPC_flag_) = controller_ptr_->getMPCCommand(current_state_, ref_state_, MPC_safety_margin_);
       controller_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_timer).count() * 1000.0 - path_planning_timer_ - governor_timer_;
       if (!MPC_flag_) {
-        RCLCPP_WARN_NODE("[FSM] MPC failed at %.1f, %.1f, %.1f, %.1f, switching to hover", current_state_(0), current_state_(1), current_state_(2), current_state_(8));
         hover();
+        prior_s_ = 0.0;
+        if (current_status_ != ctrl_manager::INIT) {
+          checkOccupancy(current_state_, "Current state");
+          checkOccupancy(next_pos_and_yaw_, "Next target");
+          checkCollision();
+          RCLCPP_WARN_NODE("MPC failed at %.1f, %.1f, %.1f, %.1f, hover", current_state_(0), current_state_(1), current_state_(2), current_state_(8));
+        }
       }
 
       topic_manager_ptr_->publishThrustAndOmega(ctrl_cmd_);
@@ -148,6 +191,9 @@ namespace ctrl_manager
       if (service_manager_ptr_->hasNewMap(last_used_map_version_)) {
         last_used_map_version_ = service_manager_ptr_->currentVersion();
       }
+      // Get poses of moving obstacles (based on calculation)
+      dyna_obstacles_ = actor_trajectory_ptr_->getCurrentPositions(node_->now().seconds());
+      voxel_map_ptr_->updateMovingObstacles(dyna_obstacles_);
       checkLoopTiming(loop_start, map_update_freq_);
       rate.sleep();
     }
@@ -156,6 +202,16 @@ namespace ctrl_manager
 
   bool ControllerManager::handleNewTargetState()
   {
+    // // ---------TODO!!! Temp for testing, make the drone fly in a square path--------------
+    // if ((current_state_.head(3) - square_path_[current_index_].head(3)).norm() < tolerance_ &&
+    //     std::abs(normalizeYaw(current_state_(8) - square_path_[current_index_](3))) < tolerance_) {
+    //   current_index_ = (current_index_ + 1) % square_path_.size();
+    // }
+    // next_pos_and_yaw_ = square_path_[current_index_];
+    // topic_manager_ptr_->setNewTargetFlag(false);
+    // return true;
+    // // ------------------------------------------------------------------------------------
+
     next_pos_and_yaw_ = topic_manager_ptr_->getNewTarget();
     next_pos_and_yaw_(3) = normalizeYaw(next_pos_and_yaw_(3));
     next_pos_and_yaw_(3) = wrapTargetYaw(next_pos_and_yaw_(3), current_state_(8));
@@ -212,7 +268,7 @@ namespace ctrl_manager
     Eigen::Vector3i idx;
     voxel_map_ptr_->posToIndex(pos, idx);
     if (!voxel_map_ptr_->isInMap(idx)) {
-      RCLCPP_WARN_NODE("[FSM] The position is outside map, pos: (%.2f, %.2f, %.2f), idx: [%d, %d, %d]", pos(0), pos(1), pos(2), idx(0), idx(1), idx(2));
+      RCLCPP_WARN_NODE("outside map pos: (%.2f, %.2f, %.2f), idx: [%d, %d, %d]", pos(0), pos(1), pos(2), idx(0), idx(1), idx(2));
       return false;
     }
     return true;
@@ -244,7 +300,7 @@ namespace ctrl_manager
     // }
 
     if (path_planning_timer_ > timeout_threshold_ || governor_timer_ > timeout_threshold_ || controller_timer_ > timeout_threshold_) {
-      RCLCPP_WARN_NODE("[FSM] Loop component OVERRUN: path planning %.3fms, governor %.3fms, controller %.3fms",
+      RCLCPP_WARN_NODE("OVERRUN: path planning %.3fms, governor %.3fms, controller %.3fms",
                        path_planning_timer_,
                        governor_timer_,
                        controller_timer_);
@@ -255,9 +311,9 @@ namespace ctrl_manager
     const double utilization = loop_time_s / period_s;
 
     if (utilization >= 1.0) {
-      RCLCPP_WARN_NODE("[FSM] Loop OVERRUN, took %.3fms (period %.3fms)", loop_time_s * 1000.0, period_s * 1000.0);
+      RCLCPP_WARN_NODE("OVERRUN, took %.3fms (period %.3fms)", loop_time_s * 1000.0, period_s * 1000.0);
     } else {
-      // RCLCPP_WARN_NODE("[FSM] Loop OK, took %.3fms (period %.3fms, %.1f%%)", loop_time_s * 1000.0, period_s * 1000.0, utilization * 100.0);
+      // RCLCPP_WARN_NODE("Loop OK, took %.3fms (period %.3fms, %.1f%%)", loop_time_s * 1000.0, period_s * 1000.0, utilization * 100.0);
     }
   }
 
@@ -337,4 +393,37 @@ namespace ctrl_manager
                                              static_cast<int>(ctrl_manager::PUBTYPE::PUB_AUXI_REF));
   }
 
+  void ControllerManager::checkOccupancy(const Eigen::VectorXd& position, const std::string& caller)
+  {
+    Eigen::Vector3d pos_3d = position.head<3>();
+    int occ = voxel_map_ptr_->getOccupancy(pos_3d);
+    if (occ == 0) {
+      RCLCPP_WARN_NODE("Unknown %s [%.1f, %.1f, %.1f]", caller.c_str(), pos_3d.x(), pos_3d.y(), pos_3d.z());
+    } else if (occ == 2) {
+      RCLCPP_WARN_NODE("Occupied %s [%.1f, %.1f, %.1f]", caller.c_str(), pos_3d.x(), pos_3d.y(), pos_3d.z());
+    }
+
+    int occ_inflated = voxel_map_ptr_->getInflateOccupancy(pos_3d);
+    if (occ_inflated == -1) {
+      RCLCPP_WARN_NODE("Not in map %s [%.1f, %.1f, %.1f]", caller.c_str(), pos_3d.x(), pos_3d.y(), pos_3d.z());
+    } else if (occ_inflated == 1) {
+      RCLCPP_WARN_NODE("Inflated Occupied %s [%.1f, %.1f, %.1f]", caller.c_str(), pos_3d.x(), pos_3d.y(), pos_3d.z());
+    }
+
+    double dist = voxel_map_ptr_->getDistance(pos_3d);
+    if (dist <= MPC_safety_margin_after_init + 1e-2) {
+      RCLCPP_WARN_NODE("dist to obs for %s [%.1f, %.1f, %.1f] is %.1f!", caller.c_str(), pos_3d.x(), pos_3d.y(), pos_3d.z(), dist);
+    }
+  }
+
+  void ControllerManager::checkCollision()
+  {
+    for (const auto& obs : dyna_obstacles_) {
+      Eigen::Vector3d obs_vec(obs[0], obs[1], obs[2]);
+      double dist = (current_state_.head<3>() - obs_vec).norm();
+      if (dist < 0.3) {
+        RCLCPP_WARN_NODE("Collision with moving obstacle at [%.1f, %.1f, %.1f], dist %.2f", current_state_(0), current_state_(1), current_state_(2), dist);
+      }
+    }
+  }
 } // namespace ctrl_manager
