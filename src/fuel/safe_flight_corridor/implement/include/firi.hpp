@@ -1,8 +1,5 @@
 /*
     MIT License
-
-    Copyright (c) 2021 Zhepei Wang (wangzhepei@live.com)
-
     Permission is hereby granted, free of charge, to any person obtaining a copy
     of this software and associated documentation files (the "Software"), to deal
     in the Software without restriction, including without limitation the rights
@@ -156,7 +153,8 @@ namespace firi
   inline bool maxVolInsEllipsoid(const Eigen::MatrixX4d& hPoly,
                                  Eigen::Matrix3d& R,
                                  Eigen::Vector3d& p,
-                                 Eigen::Vector3d& r)
+                                 Eigen::Vector3d& r,
+                                 Eigen::Vector3d& interior_point)
   {
     // Find the deepest interior point
     const int M = hPoly.rows();
@@ -174,6 +172,7 @@ namespace firi
       return false;
     }
     const Eigen::Vector3d interior = xlp.head<3>();
+    interior_point = interior;
 
     // Prepare the data for MVIE optimization
     uint8_t* optData = new uint8_t[sizeof(int64_t) + (2 + 3 * M) * sizeof(double)];
@@ -257,6 +256,7 @@ namespace firi
                    const Eigen::Vector3d& a,
                    const Eigen::Vector3d& b,
                    Eigen::MatrixX4d& hPoly,
+                   Eigen::Vector3d& interior_point,
                    const int iterations = 4,
                    const double epsilon = 1.0e-6)
   {
@@ -375,7 +375,7 @@ namespace firi
         break;
       }
 
-      maxVolInsEllipsoid(hPoly, R, p, r);
+      maxVolInsEllipsoid(hPoly, R, p, r, interior_point);
     }
 
     return true;

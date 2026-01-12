@@ -138,14 +138,24 @@ namespace ctrl_manager
       local_planner_flag_ = path_planner_ptr_->getAstarPath(current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_, dyna_obstacles_);
       if (local_planner_flag_) {
         prior_local_path_ = local_path_;
-        sfc_ptr_->getSFC(hPolys_, local_path_);
         prior_s_ = 0.0;
+        // if (current_status_ != ctrl_manager::INIT) {
+        //   if (sfc_ptr_->getSFCWithInterior(sfcPolysWithInterior_, local_path_)) {
+        //   } else {
+        //     sfcPolysWithInterior_.clear();
+        //   }
+        // }
+
       } else {
-        local_path_ = prior_local_path_;
         if (current_status_ != ctrl_manager::INIT) {
+          local_path_.clear();
+          local_path_.push_back(current_state_.head<3>());
+          sfcPolysWithInterior_.clear();
           RCLCPP_WARN_NODE("Local path planning failed at %.1f, %.1f, %.1f, %.1f, use prior path", current_state_(0), current_state_(1), current_state_(2), current_state_(8));
         }
       }
+
+      // visualizeSFC(sfcPolysWithInterior_);
 
       // path9d_ = pathTo9D(local_path_, current_state_(8), next_pos_and_yaw_(3)); // add yaw to path by interpolation
       path9d_ = pathTo9D(local_path_, current_state_(8), next_pos_and_yaw_(3)); // !!! add yaw to path using the target yaw
@@ -426,4 +436,12 @@ namespace ctrl_manager
       }
     }
   }
+
+  void ControllerManager::visualizeSFC(const std::vector<SFCPolyhedronWithInterior>& sfcPolysWithInterior)
+  {
+    if (map_visual_ptr_ && current_status_ != ctrl_manager::INIT) {
+      map_visual_ptr_->publishSFCPolyhedra(sfcPolysWithInterior);
+    }
+  }
+
 } // namespace ctrl_manager

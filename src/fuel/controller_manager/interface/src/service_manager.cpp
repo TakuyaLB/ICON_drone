@@ -154,14 +154,14 @@ namespace ctrl_manager
     // distance_buffer = voxel_map_ptr->rowMajorToColumnMajor(resp->distance_buffer, voxel_map_ptr); //!!! Serena MPC use column major, but Astar may use row major.
     distance_buffer_neg = resp->distance_buffer_neg;
 
-    // checksum verification
-    std::string local_checksum = computeMD5(distance_buffer);
-    std::string distance_buffer_checksum_received = resp->checksum;
-    if (local_checksum != distance_buffer_checksum_received) {
-      RCLCPP_ERROR(node_->get_logger(),
-                   "distance_buffer Checksum mismatch! expected=%s, received=%s",
-                   distance_buffer_checksum_received.c_str(), local_checksum.c_str());
-    }
+    // // checksum verification
+    // std::string local_checksum = computeMD5(distance_buffer);
+    // std::string distance_buffer_checksum_received = resp->checksum;
+    // if (local_checksum != distance_buffer_checksum_received) {
+    //   RCLCPP_ERROR(node_->get_logger(),
+    //                "distance_buffer Checksum mismatch! expected=%s, received=%s",
+    //                distance_buffer_checksum_received.c_str(), local_checksum.c_str());
+    // }
 
     cache_raw_ = occupancy_buffer;
     cache_inflate_ = occupancy_buffer_inflate;

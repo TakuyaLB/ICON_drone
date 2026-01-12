@@ -1,4 +1,5 @@
 #include "controller_manager/map_visual.h"
+#include "controller_manager/sfc_vis_utils.hpp"
 #include <chrono>
 #include <cv_bridge/cv_bridge.h>
 #include <fstream>
@@ -15,7 +16,7 @@ using ApproxSyncPolicyImagePose = message_filters::sync_policies::ApproximateTim
 using ApproxSyncPolicyCloudPose = message_filters::sync_policies::ApproximateTime<
   sensor_msgs::msg::PointCloud2, nav_msgs::msg::Odometry>;
 
-MapVisual::MapVisual(std::shared_ptr<rclcpp::Node> node, std::shared_ptr<VoxelMap> map) : map_(map), node_(node)
+MapVisual::MapVisual(std::shared_ptr<rclcpp::Node>& node, std::shared_ptr<VoxelMap>& map) : map_(map), node_(node)
 {
   init();
 }
@@ -77,6 +78,9 @@ void MapVisual::init()
 
   // update_range_pub_ = node_->create_publisher<visualization_msgs::msg::Marker>("/voxel_map/update_range", 10);
   // depth_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/voxel_map/depth_cloud", 10);
+
+  sfc_mesh_pub_ = node_->create_publisher<visualization_msgs::msg::Marker>("/sfc/mesh", 10);
+  sfc_edge_pub_ = node_->create_publisher<visualization_msgs::msg::Marker>("/sfc/edge", 10);
 
   // depth_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::msg::Image>>(node_, "/map_visual/depth");
   // cloud_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::msg::PointCloud2>>(node_, "/map_visual/cloud");
@@ -556,3 +560,174 @@ void MapVisual::publishMapLocal()
 
 //   esdf_pub_->publish(cloud_msg);
 // }
+
+void MapVisual::publishSFCPolyhedra(const std::vector<SFCPolyhedronWithInterior>& sfcPolys)
+{
+  if (sfcPolys.empty()) {
+    // If no polyhedra, clear existing markers
+    if (!last_sfcPolys_.empty()) {
+      visualization_msgs::msg::Marker clearMarker;
+      clearMarker.header.stamp = node_->get_clock()->now();
+      clearMarker.header.frame_id = frame_id_;
+      clearMarker.action = visualization_msgs::msg::Marker::DELETEALL;
+      clearMarker.ns = "sfc_mesh";
+      sfc_mesh_pub_->publish(clearMarker);
+
+      clearMarker.ns = "sfc_edge";
+      sfc_edge_pub_->publish(clearMarker);
+
+      last_sfcPolys_.clear();
+    }
+    return;
+  }
+
+  // Throttle visualization updates to at most 2 Hz
+  static auto last_sfc_vis_time = std::chrono::steady_clock::now();
+  auto current_time = std::chrono::steady_clock::now();
+  auto time_since_last_vis = std::chrono::duration<double>(current_time - last_sfc_vis_time).count();
+  if (time_since_last_vis < 0.5) {
+    return;
+  }
+
+  // Convert H-representation to triangle meshes
+  Eigen::Matrix3Xd mesh(3, 0), curTris(3, 0), oldTris(3, 0);
+  int total_vertices = 0;
+  int max_total_vertices = 10000;  // Safety limit to prevent memory explosion
+  int max_total_triangles = 30000; // Safety limit for triangle count
+  int total_triangles = 0;
+
+  for (size_t id = 0; id < sfcPolys.size(); id++) {
+    // Safety limits
+    if (total_vertices > max_total_vertices || total_triangles > max_total_triangles) {
+      RCLCPP_WARN(node_->get_logger(), "SFC Visualization: Vertex count limit reached (%d) or Triangle count limit reached (%d), skipping remaining polyhedra", max_total_vertices, max_total_triangles);
+      break;
+    }
+
+    oldTris = mesh;
+    Eigen::Matrix<double, 3, -1, Eigen::ColMajor> vPoly;
+
+    // Convert H-representation to V-representation
+    bool success = false;
+    try {
+      sfc_vis_utils::enumerateVs(sfcPolys[id].hPoly, sfcPolys[id].interiorPoint, vPoly);
+      success = (vPoly.cols() > 0);
+    } catch (const std::exception& e) {
+      RCLCPP_WARN(node_->get_logger(), "SFC Visualization: Exception in vertex enumeration for polyhedron %zu: %s", id, e.what());
+      continue;
+    } catch (...) {
+      RCLCPP_WARN(node_->get_logger(), "SFC Visualization: Unknown exception in vertex enumeration for polyhedron %zu", id);
+      continue;
+    }
+
+    if (!success || vPoly.cols() == 0) {
+      RCLCPP_WARN(node_->get_logger(), "SFC Visualization: Polyhedron %zu failed vertex enumeration or has no vertices", id);
+      continue;
+    }
+
+    total_vertices += vPoly.cols();
+
+    // Convert vertices to triangle mesh using quickhull
+    try {
+      quickhull::QuickHull<double> qh;
+      const double qhullEps = quickhull::defaultEps<double>();
+      auto cvxHull = qh.getConvexHull(vPoly.data(), vPoly.cols(), false, true, qhullEps);
+      const auto& idBuffer = cvxHull.getIndexBuffer();
+
+      if (idBuffer.size() % 3 != 0) {
+        RCLCPP_WARN(node_->get_logger(), "SFC Visualization: Invalid triangle count for polyhedron %zu", id);
+        continue;
+      }
+
+      const int tris_this_poly = idBuffer.size() / 3;
+      total_triangles += tris_this_poly;
+
+      curTris.resize(3, 3 * tris_this_poly);
+      for (size_t i = 0; i < idBuffer.size(); i += 3) {
+        const int base = i / 3;
+        curTris.col(3 * base + 0) = vPoly.col(idBuffer[i]);
+        curTris.col(3 * base + 1) = vPoly.col(idBuffer[i + 1]);
+        curTris.col(3 * base + 2) = vPoly.col(idBuffer[i + 2]);
+      }
+    } catch (const std::exception& e) {
+      RCLCPP_WARN(node_->get_logger(), "SFC Visualization: Exception in mesh generation for polyhedron %zu: %s", id, e.what());
+      continue;
+    } catch (...) {
+      RCLCPP_WARN(node_->get_logger(), "SFC Visualization: Unknown exception in mesh generation for polyhedron %zu", id);
+      continue;
+    }
+
+    // Combine meshes
+    mesh.resize(3, oldTris.cols() + curTris.cols());
+    mesh.leftCols(oldTris.cols()) = oldTris;
+    mesh.rightCols(curTris.cols()) = curTris;
+  }
+
+  // Publish mesh markers
+  if (mesh.cols() > 0) {
+    visualization_msgs::msg::Marker meshMarker, edgeMarker;
+    meshMarker.header.stamp = node_->get_clock()->now();
+    meshMarker.header.frame_id = frame_id_;
+    meshMarker.type = visualization_msgs::msg::Marker::TRIANGLE_LIST;
+    meshMarker.action = visualization_msgs::msg::Marker::ADD;
+    meshMarker.ns = "sfc_mesh";
+    meshMarker.id = 0;
+    meshMarker.scale.x = meshMarker.scale.y = meshMarker.scale.z = 1.0;
+    meshMarker.color.r = 0.5;
+    meshMarker.color.g = 1.0;
+    meshMarker.color.b = 0.5;
+    meshMarker.color.a = 0.1;
+    meshMarker.pose.orientation.w = 1.0;
+
+    edgeMarker = meshMarker;
+    edgeMarker.type = visualization_msgs::msg::Marker::LINE_LIST;
+    edgeMarker.ns = "sfc_edge";
+    edgeMarker.color.r = 0.5;
+    edgeMarker.color.g = 0.8;
+    edgeMarker.color.b = 1.0;
+    edgeMarker.color.a = 0.4;
+    edgeMarker.scale.x = 0.02;
+
+    // Add triangle vertices and edges
+    const int num_triangles = mesh.cols() / 3;
+    meshMarker.points.reserve(mesh.cols());
+    edgeMarker.points.reserve(mesh.cols() * 2); // Each triangle has 3 edges, so 6 points per triangle
+
+    for (int i = 0; i < num_triangles; ++i) {
+      const int base = i * 3;
+      std::array<Eigen::Vector3d, 3> tri_vertices = {
+        mesh.col(base), mesh.col(base + 1), mesh.col(base + 2)};
+
+      // Add triangle to mesh
+      for (const auto& vertex : tri_vertices) {
+        geometry_msgs::msg::Point pt;
+        pt.x = vertex.x();
+        pt.y = vertex.y();
+        pt.z = vertex.z();
+        meshMarker.points.push_back(pt);
+      }
+
+      // Add triangle edges
+      for (size_t j = 0; j < 3; ++j) {
+        const auto& v1 = tri_vertices[j];
+        const auto& v2 = tri_vertices[(j + 1) % 3];
+
+        geometry_msgs::msg::Point pt1, pt2;
+        pt1.x = v1.x();
+        pt1.y = v1.y();
+        pt1.z = v1.z();
+        pt2.x = v2.x();
+        pt2.y = v2.y();
+        pt2.z = v2.z();
+
+        edgeMarker.points.push_back(pt1);
+        edgeMarker.points.push_back(pt2);
+      }
+    }
+
+    sfc_mesh_pub_->publish(meshMarker);
+    sfc_edge_pub_->publish(edgeMarker);
+  }
+
+  last_sfcPolys_ = sfcPolys;
+  last_sfc_vis_time = current_time;
+}

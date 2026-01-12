@@ -115,9 +115,11 @@ namespace sfc_gen
                           const double& progress,
                           const double& range,
                           std::vector<Eigen::MatrixX4d>& hpolys,
+                          std::vector<Eigen::Vector3d>& interior_points,
                           const double eps = 1.0e-6)
   {
     hpolys.clear();
+    interior_points.clear();
     const int n = path.size();
     Eigen::Matrix<double, 6, 4> bd = Eigen::Matrix<double, 6, 4>::Zero();
     bd(0, 0) = 1.0;
@@ -128,6 +130,7 @@ namespace sfc_gen
     bd(5, 2) = -1.0;
 
     Eigen::MatrixX4d hp, gap;
+    Eigen::Vector3d interior_pt, gap_interior_pt;
     Eigen::Vector3d a, b = path[0];
     std::vector<Eigen::Vector3d> valid_pc;
     std::vector<Eigen::Vector3d> bs;
@@ -156,31 +159,41 @@ namespace sfc_gen
           valid_pc.emplace_back(p);
         }
       }
+      if (valid_pc.empty()) {
+        continue;
+      }
       Eigen::Map<const Eigen::Matrix<double, 3, -1, Eigen::ColMajor>> pc(valid_pc[0].data(), 3, valid_pc.size());
 
-      firi::firi(bd, pc, a, b, hp);
+      firi::firi(bd, pc, a, b, hp, interior_pt);
 
       if (hpolys.size() != 0) {
         const Eigen::Vector4d ah(a(0), a(1), a(2), 1.0);
         if (3 <= ((hp * ah).array() > -eps).cast<int>().sum() +
                    ((hpolys.back() * ah).array() > -eps).cast<int>().sum()) {
-          firi::firi(bd, pc, a, a, gap, 1);
+          firi::firi(bd, pc, a, a, gap, gap_interior_pt, 1);
           hpolys.emplace_back(gap);
+          interior_points.emplace_back(gap_interior_pt);
         }
       }
 
       hpolys.emplace_back(hp);
+      interior_points.emplace_back(interior_pt);
     }
   }
 
-  inline void shortCut(std::vector<Eigen::MatrixX4d>& hpolys)
+  inline void shortCut(std::vector<Eigen::MatrixX4d>& hpolys, std::vector<Eigen::Vector3d>& interior_points)
   {
     std::vector<Eigen::MatrixX4d> htemp = hpolys;
+    std::vector<Eigen::Vector3d> interior_temp = interior_points;
+
     if (htemp.size() == 1) {
       Eigen::MatrixX4d headPoly = htemp.front();
+      Eigen::Vector3d headInterior = interior_temp.front();
       htemp.insert(htemp.begin(), headPoly);
+      interior_temp.insert(interior_temp.begin(), headInterior);
     }
     hpolys.clear();
+    interior_points.clear();
 
     int M = htemp.size();
     Eigen::MatrixX4d hPoly;
@@ -203,6 +216,7 @@ namespace sfc_gen
     }
     for (const auto& ele : idices) {
       hpolys.push_back(htemp[ele]);
+      interior_points.push_back(interior_temp[ele]);
     }
   }
 

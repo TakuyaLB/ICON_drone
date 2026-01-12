@@ -571,8 +571,8 @@ namespace fast_planner
     response->distance_buffer_neg = edt_environment_->sdf_map_->md_->distance_buffer_neg_;
     response->distance_buffer = edt_environment_->sdf_map_->md_->distance_buffer_;
 
-    // checksum
-    response->checksum = computeMD5(edt_environment_->sdf_map_->md_->distance_buffer_);
+    // // checksum
+    // response->checksum = computeMD5(edt_environment_->sdf_map_->md_->distance_buffer_);
   }
 
   std::string FastExplorationManager::computeMD5(const std::vector<double>& data)

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "safe_flight_corridor/safe_flight_corridor_api.h"
 #include "utilities/voxel_map.h"
 #include <chrono>
 #include <cv_bridge/cv_bridge.h>
@@ -26,9 +27,11 @@ class VoxelMap;
 class MapVisual
 {
 public:
-  MapVisual(std::shared_ptr<rclcpp::Node> node, std::shared_ptr<VoxelMap> map);
+  MapVisual(std::shared_ptr<rclcpp::Node>& node, std::shared_ptr<VoxelMap>& map);
   ~MapVisual();
   void init();
+
+  void publishSFCPolyhedra(const std::vector<SFCPolyhedronWithInterior>& sfcPolys);
 
 private:
   // void depthPoseCallback(const sensor_msgs::msg::Image::ConstSharedPtr& img,
@@ -68,7 +71,7 @@ private:
   // SynchronizerCloudPose sync_cloud_pose_;
 
   rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr map_local_pub_, map_local_inflate_pub_, esdf_pub_, map_all_pub_, map_dist_pub_, unknown_pub_, depth_pub_;
-  rclcpp::Publisher<visualization_msgs::msg::Marker>::SharedPtr update_range_pub_;
+  rclcpp::Publisher<visualization_msgs::msg::Marker>::SharedPtr update_range_pub_, sfc_mesh_pub_, sfc_edge_pub_;
   rclcpp::TimerBase::SharedPtr esdf_timer_, vis_timer_, vis_dist_timer_, vis_unknown_timer_;
 
   // params, depth projection
@@ -103,4 +106,6 @@ private:
   rclcpp::Time map_start_time_;
 
   friend VoxelMap;
+
+  std::vector<SFCPolyhedronWithInterior> last_sfcPolys_;
 };

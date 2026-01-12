@@ -8,7 +8,7 @@ Panels:
         - //ctrl_cmd/travel_traj1/Topic1
         - //sdf_map/dist1/Topic1
       Splitter Ratio: 0.5
-    Tree Height: 349
+    Tree Height: 192
   - Class: rviz_common/Views
     Expanded:
       - /Current View1
@@ -253,8 +253,7 @@ Visualization Manager:
       Enabled: true
       Name: /ctrl_cmd/travel_traj
       Namespaces:
-        trajectory: true
-        yaw_direction: true
+        {}
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -267,8 +266,7 @@ Visualization Manager:
       Enabled: true
       Name: /ctrl_cmd/agent
       Namespaces:
-        trajectory: true
-        yaw_direction: true
+        {}
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -281,8 +279,7 @@ Visualization Manager:
       Enabled: true
       Name: /ctrl_cmd/planned_path
       Namespaces:
-        trajectory: true
-        yaw_direction: true
+        {}
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -295,8 +292,7 @@ Visualization Manager:
       Enabled: true
       Name: /ctrl_cmd/next_pos_and_yaw
       Namespaces:
-        trajectory: true
-        yaw_direction: true
+        {}
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -309,8 +305,7 @@ Visualization Manager:
       Enabled: true
       Name: /ctrl_cmd/predicted_poses
       Namespaces:
-        trajectory: true
-        yaw_direction: true
+        {}
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -323,8 +318,7 @@ Visualization Manager:
       Enabled: true
       Name: /ctrl_cmd/auxi_ref
       Namespaces:
-        trajectory: true
-        yaw_direction: true
+        {}
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -469,6 +463,32 @@ Visualization Manager:
       Use Fixed Frame: true
       Use rainbow: true
       Value: true
+    - Class: rviz_default_plugins/Marker
+      Enabled: true
+      Name: /sfc/edge
+      Namespaces:
+        {}
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /sfc/edge
+      Value: true
+    - Class: rviz_default_plugins/Marker
+      Enabled: true
+      Name: /sfc/mesh
+      Namespaces:
+        {}
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /sfc/mesh
+      Value: true
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
@@ -514,7 +534,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 15.74102783203125
+      Distance: 18.373411178588867
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
@@ -529,22 +549,22 @@ Visualization Manager:
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 1.5697963237762451
+      Pitch: 1.1797966957092285
       Target Frame: world
       Value: Orbit (rviz_default_plugins)
-      Yaw: 4.698700904846191
+      Yaw: 5.663721561431885
     Saved: ~
 Window Geometry:
   CameraImage:
     collapsed: false
   Displays:
     collapsed: false
-  Height: 1105
+  Height: 819
   Hide Left Dock: false
   Hide Right Dock: false
-  QMainWindow State: 000000ff00000000fd000000010000000000000210000003e9fc0200000003fb0000001600430061006d0065007200610049006d0061006700650100000047000000590000002f00fffffffb000000100044006900730070006c00610079007301000000a70000021d000000f100fffffffb0000000a0056006900650077007301000002cb00000165000000c200ffffff00000569000003e900000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  QMainWindow State: 000000ff00000000fd000000010000000000000210000002cbfc0200000003fb0000001600430061006d0065007200610049006d00610067006501000000470000003f0000002f00fffffffb000000100044006900730070006c006100790073010000008d00000180000000f100fffffffb0000000a005600690065007700730100000214000000fe000000c200ffffff00000389000002cb00000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
   Views:
     collapsed: false
-  Width: 1920
-  X: 1920
-  Y: 0
+  Width: 1440
+  X: 48
+  Y: 92

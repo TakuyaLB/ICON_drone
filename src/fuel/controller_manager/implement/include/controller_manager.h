@@ -51,6 +51,8 @@ namespace ctrl_manager
       const double yaw_start,
       const double yaw_target);
 
+    void visualizeSFC(const std::vector<SFCPolyhedronWithInterior>& sfcPolysWithInterior);
+
   private:
     std::shared_ptr<rclcpp::Node> node_;
 
@@ -73,7 +75,7 @@ namespace ctrl_manager
     size_t last_used_map_version_ = 0;             // versioning for freshness checks
     std::vector<Eigen::Vector3d> global_path_;     // vector of positions
     std::vector<Eigen::Vector3d> local_path_;
-    std::vector<Eigen::MatrixX4d> hPolys_;          // safe flight corridor polytopes
+    std::vector<SFCPolyhedronWithInterior> sfcPolysWithInterior_;
     std::vector<Eigen::VectorXd> path9d_;           // local path in 9D (pos, pos_dot, attitude)
     std::vector<Eigen::Vector3d> prior_local_path_; // local path from previous planning cycle
     std::vector<Eigen::Vector4d> travelled_traj_;   // the traj that has been executed

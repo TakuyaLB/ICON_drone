@@ -10,7 +10,7 @@ SFC::SFC(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> vox
 {
 }
 
-bool SFC::getSFC(std::vector<Eigen::MatrixX4d>& hPolys, const std::vector<Eigen::Vector3d>& path)
+bool SFC::getSFCWithInterior(std::vector<Eigen::MatrixX4d>& hPolys, std::vector<Eigen::Vector3d>& interior_points, const std::vector<Eigen::Vector3d>& path)
 {
 
   Eigen::Vector3d lowCorner = voxel_map_ptr_->map_params_.map_min_boundary_;
@@ -26,7 +26,8 @@ bool SFC::getSFC(std::vector<Eigen::MatrixX4d>& hPolys, const std::vector<Eigen:
                        highCorner,
                        progress,
                        range,
-                       hPolys);
-  sfc_gen::shortCut(hPolys);
+                       hPolys,
+                       interior_points);
+  sfc_gen::shortCut(hPolys, interior_points);
   return true;
 }

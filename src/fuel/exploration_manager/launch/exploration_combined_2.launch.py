@@ -49,7 +49,7 @@ def launch_setup(context, *args, **kwargs):
         "sdf_map/map_size_x": float(lc("map_size_x_")),
         "sdf_map/map_size_y": float(lc("map_size_y_")),
         "sdf_map/map_size_z": float(lc("map_size_z_")),
-        "sdf_map/obstacles_inflation": 0.3,
+        "sdf_map/obstacles_inflation": 0.45,
         "sdf_map/local_bound_inflate": 0.2,
         "sdf_map/local_map_mvarin": 50,
         "sdf_map/ground_height": -1.0,
@@ -171,6 +171,10 @@ def launch_setup(context, *args, **kwargs):
         "cmu_exploration": False,
     }
 
+    # Get the install path for environment setup
+    install_path = os.path.normpath(os.path.join(this_dir, "../../../../install"))
+    setup_bash_path = os.path.join(install_path, "setup.bash")
+
     return [
         SetEnvironmentVariable(
             name="RCUTILS_CONSOLE_OUTPUT_FORMAT", value="[{severity}]: {message}"
@@ -186,19 +190,23 @@ def launch_setup(context, *args, **kwargs):
             ],
             output="both",
         ),
-        Node(
-            package="drone_circle_pkg",
-            executable="drone_circle_node",
-            name="drone_circle_node",
+        # Launch drone_circle_node with proper environment
+        ExecuteProcess(
+            cmd=[
+                "bash",
+                "-c",
+                f"source {setup_bash_path} && ros2 run drone_circle_pkg drone_circle_node --ros-args --log-level info",
+            ],
             output="both",
-            arguments=["--ros-args", "--log-level", "info"],
         ),
-        Node(
-            package="px4_odometry_converter",
-            executable="odom_converter_node",
-            name="odom_converter_node",
+        # Launch px4_odometry_converter with proper environment
+        ExecuteProcess(
+            cmd=[
+                "bash",
+                "-c",
+                f"source {setup_bash_path} && ros2 run px4_odometry_converter odom_converter_node --ros-args --log-level info",
+            ],
             output="both",
-            arguments=["--ros-args", "--log-level", "info"],
         ),
         Node(
             package="controller_manager",
