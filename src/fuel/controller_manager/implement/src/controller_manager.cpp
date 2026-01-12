@@ -46,6 +46,7 @@ namespace ctrl_manager
     local_path_.push_back(Eigen::Vector3d::Zero());
     prior_local_path_ = local_path_;
 
+    dyna_obstacles_.clear();
     square_path_.clear();
     square_path_ = {
       // Eigen::Vector4d(4.0, 0.0, 1.0, wrapTargetYaw(M_PI, M_PI)),
@@ -202,8 +203,10 @@ namespace ctrl_manager
         last_used_map_version_ = service_manager_ptr_->currentVersion();
       }
       // Get poses of moving obstacles (based on calculation)
-      dyna_obstacles_ = actor_trajectory_ptr_->getCurrentPositions(node_->now().seconds());
-      voxel_map_ptr_->updateMovingObstacles(dyna_obstacles_);
+      if (actor_trajectory_ptr_->anyActiveActor()) {
+        dyna_obstacles_ = actor_trajectory_ptr_->getCurrentPositions(node_->now().seconds());
+        voxel_map_ptr_->updateMovingObstacles(dyna_obstacles_);
+      }
       checkLoopTiming(loop_start, map_update_freq_);
       rate.sleep();
     }

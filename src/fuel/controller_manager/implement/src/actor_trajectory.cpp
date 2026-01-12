@@ -11,19 +11,19 @@ ActorTrajectory::ActorTrajectory()
                            {30.0, {2.0, -2.0, 1.0}},
                            {40.0, {2.0, 2.0, 1.0}}});
 
-  // Actor 2
-  trajectories_.push_back({{0.0, {-2.5, -2.5, 1.0}},
-                           {10.0, {-2.5, 2.5, 1.0}},
-                           {20.0, {2.5, 2.5, 1.0}},
-                           {30.0, {2.5, -2.5, 1.0}},
-                           {40.0, {-2.5, -2.5, 1.0}}});
+  // // Actor 2
+  // trajectories_.push_back({{0.0, {-2.5, -2.5, 1.0}},
+  //                          {10.0, {-2.5, 2.5, 1.0}},
+  //                          {20.0, {2.5, 2.5, 1.0}},
+  //                          {30.0, {2.5, -2.5, 1.0}},
+  //                          {40.0, {-2.5, -2.5, 1.0}}});
 
-  // Actor 3
-  trajectories_.push_back({{0.0, {-1.5, 1.5, 1.0}},
-                           {10.0, {1.5, 1.5, 1.0}},
-                           {20.0, {1.5, -1.5, 1.0}},
-                           {30.0, {-1.5, -1.5, 1.0}},
-                           {40.0, {-1.5, 1.5, 1.0}}});
+  // // Actor 3
+  // trajectories_.push_back({{0.0, {-1.5, 1.5, 1.0}},
+  //                          {10.0, {1.5, 1.5, 1.0}},
+  //                          {20.0, {1.5, -1.5, 1.0}},
+  //                          {30.0, {-1.5, -1.5, 1.0}},
+  //                          {40.0, {-1.5, 1.5, 1.0}}});
 }
 
 std::vector<Eigen::Vector3d> ActorTrajectory::getCurrentPositions(double time)
@@ -58,4 +58,9 @@ std::vector<Eigen::Vector3d> ActorTrajectory::getCurrentPositions(double time)
   }
 
   return positions;
+}
+
+bool ActorTrajectory::anyActiveActor()
+{
+  return !trajectories_.empty();
 }

@@ -454,12 +454,10 @@ void VoxelMap::getSurfInBox(std::vector<Eigen::Vector3d>& points,
         double dist = distance_buffer_[addr];
 
         // Use exact match for discretized distance (within small epsilon for floating point)
-        if (std::abs(dist - snapped_distance) < 1e-6) {
+        if (std::abs(dist - snapped_distance) < 1e-3) {
           Eigen::Vector3d pos;
           indexToPos(idx, pos);
 
-          // Note: We don't need double-check of bounding box since we're already iterating within bounds
-          // The voxel-based bounding is more efficient than coordinate checking
           points.push_back(pos);
         }
       }
