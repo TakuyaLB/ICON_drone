@@ -440,7 +440,7 @@ namespace ctrl_manager
     }
   }
 
-  void ControllerManager::visualizeSFC(const std::vector<SFCPolyhedronWithInterior>& sfcPolysWithInterior)
+  void ControllerManager::visualizeSFC(const std::vector<utilities::SFCPolyhedronWithInterior>& sfcPolysWithInterior)
   {
     if (map_visual_ptr_ && current_status_ != ctrl_manager::INIT) {
       map_visual_ptr_->publishSFCPolyhedra(sfcPolysWithInterior);

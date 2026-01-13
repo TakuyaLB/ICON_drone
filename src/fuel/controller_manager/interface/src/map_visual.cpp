@@ -561,7 +561,7 @@ void MapVisual::publishMapLocal()
 //   esdf_pub_->publish(cloud_msg);
 // }
 
-void MapVisual::publishSFCPolyhedra(const std::vector<SFCPolyhedronWithInterior>& sfcPolys)
+void MapVisual::publishSFCPolyhedra(const std::vector<utilities::SFCPolyhedronWithInterior>& sfcPolys)
 {
   if (sfcPolys.empty()) {
     // If no polyhedra, clear existing markers

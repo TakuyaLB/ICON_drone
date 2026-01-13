@@ -31,7 +31,7 @@ public:
   ~MapVisual();
   void init();
 
-  void publishSFCPolyhedra(const std::vector<SFCPolyhedronWithInterior>& sfcPolys);
+  void publishSFCPolyhedra(const std::vector<utilities::SFCPolyhedronWithInterior>& sfcPolys);
 
 private:
   // void depthPoseCallback(const sensor_msgs::msg::Image::ConstSharedPtr& img,
@@ -107,5 +107,5 @@ private:
 
   friend VoxelMap;
 
-  std::vector<SFCPolyhedronWithInterior> last_sfcPolys_;
+  std::vector<utilities::SFCPolyhedronWithInterior> last_sfcPolys_;
 };

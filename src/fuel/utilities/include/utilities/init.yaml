@@ -68,3 +68,11 @@ astar_clearance_weight: 2000.0
 astar_clearance_cap: 100000.0
 astar_clearance_decay_rate: 0.9
 
+# safe flight corridor parameters
+sfc_path_boundary_buffer: 4.0        # Buffer around path for surface point extraction [m]
+sfc_surface_point_margin: 0.15       # Margin for surface point sampling [m]
+sfc_progress_value: 5.0              # Progress parameter for convex cover algorithm
+sfc_range_value: 3.0                 # Range parameter for convex cover algorithm  
+sfc_max_polyhedra_count: 50          # Maximum number of polyhedra to generate (0 = unlimited)
+sfc_min_polyhedron_volume: 0.01      # Minimum volume threshold for valid polyhedra [m^3]
+sfc_enable_shortcut: true            # Whether to apply shortcut optimization

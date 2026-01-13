@@ -24,4 +24,5 @@ namespace utilities
   void loadMPCParams(AllParams& params, const YAML::Node& config);
   void loadGovernorParams(AllParams& params, const YAML::Node& config);
   void loadPathPlannerParams(AllParams& params, const YAML::Node& config);
+  void loadSFCParams(AllParams& params, const YAML::Node& config);
 } // namespace utilities

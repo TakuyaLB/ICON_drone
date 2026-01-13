@@ -42,6 +42,7 @@ namespace utilities
     loadMPCParams(params, config);
     loadGovernorParams(params, config);
     loadPathPlannerParams(params, config);
+    loadSFCParams(params, config);
 
     return params;
   }
@@ -295,6 +296,17 @@ namespace utilities
     params.path_planner_params.astar_clearance_weight = config["astar_clearance_weight"].as<double>();
     params.path_planner_params.astar_clearance_cap = config["astar_clearance_cap"].as<double>();
     params.path_planner_params.astar_clearance_decay_rate = config["astar_clearance_decay_rate"].as<double>();
+  }
+
+  void loadSFCParams(AllParams& params, const YAML::Node& config)
+  {
+    params.sfc_params.path_boundary_buffer = config["sfc_path_boundary_buffer"].as<double>();
+    params.sfc_params.surface_point_margin = config["sfc_surface_point_margin"].as<double>();
+    params.sfc_params.progress_value = config["sfc_progress_value"].as<double>();
+    params.sfc_params.range_value = config["sfc_range_value"].as<double>();
+    params.sfc_params.max_polyhedra_count = config["sfc_max_polyhedra_count"].as<int>();
+    params.sfc_params.min_polyhedron_volume = config["sfc_min_polyhedron_volume"].as<double>();
+    params.sfc_params.enable_shortcut = config["sfc_enable_shortcut"].as<bool>();
   }
 
 } // namespace utilities

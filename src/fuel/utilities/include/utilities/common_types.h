@@ -107,12 +107,34 @@ namespace utilities
     Eigen::VectorXd dynamic_obs_inflation; // dynamic obstacle inflation radius [m]
   };
 
+  // Safe Flight Corridor data structures
+  struct SFCPolyhedronWithInterior {
+    Eigen::MatrixX4d hPoly;        // H-representation (half-planes)
+    Eigen::Vector3d interiorPoint; // interior point
+
+    SFCPolyhedronWithInterior() = default;
+    SFCPolyhedronWithInterior(const Eigen::MatrixX4d& h, const Eigen::Vector3d& interior)
+    : hPoly(h), interiorPoint(interior) {}
+  };
+
+  struct SFCParams {
+    double path_boundary_buffer;  // Buffer around path for surface point extraction [m]
+    double surface_point_margin;  // Margin for surface point sampling [m]
+    double progress_value;        // Progress parameter for convex cover algorithm
+    double range_value;           // Range parameter for convex cover algorithm
+    int max_polyhedra_count;      // Maximum number of polyhedra to generate
+    double min_polyhedron_volume; // Minimum volume threshold for valid polyhedra [m^3]
+    bool enable_shortcut;         // Whether to apply shortcut optimization
+  };
+
   struct AllParams {
     SysParams sys_params;
     Constraints constraints;
     MPCParams MPC_params;
     GovernorParams governor_params;
     PathPlannerParams path_planner_params;
+    SFCParams sfc_params;
     TunningParams tunning_params;
   };
+
 } // namespace utilities
