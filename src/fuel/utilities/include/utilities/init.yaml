@@ -69,10 +69,25 @@ astar_clearance_cap: 100000.0
 astar_clearance_decay_rate: 0.9
 
 # safe flight corridor parameters
+# Algorithm selection: 0 = SFCPolyH (polyhedron-based), 1 = SFCBox (box-based from Btraj)
+sfc_algorithm: 0                      # Which SFC algorithm to use (0=SFCPolyH, 1=SFCBox)
+
+# Common SFC parameters
 sfc_path_boundary_buffer: 4.0        # Buffer around path for surface point extraction [m]
 sfc_surface_point_margin: 0.15       # Margin for surface point sampling [m]
-sfc_progress_value: 5.0              # Progress parameter for convex cover algorithm
-sfc_range_value: 3.0                 # Range parameter for convex cover algorithm  
 sfc_max_polyhedra_count: 50          # Maximum number of polyhedra to generate (0 = unlimited)
 sfc_min_polyhedron_volume: 0.01      # Minimum volume threshold for valid polyhedra [m^3]
+
+# SFCPolyH specific parameters (original polyhedron-based algorithm)
+sfc_progress_value: 5.0              # Progress parameter for convex cover algorithm
+sfc_range_value: 3.0                 # Range parameter for convex cover algorithm  
 sfc_enable_shortcut: true            # Whether to apply shortcut optimization
+
+# SFCBox specific parameters (Btraj box-based algorithm)
+sfc_box_resolution: 0.2              # Grid resolution for box inflation [m]
+sfc_box_cloud_margin: 0.25           # Obstacle inflation margin [m]
+sfc_box_cube_margin: 0.1             # Cube safety margin [m]
+sfc_box_max_inflate_iter: 100        # Maximum inflation iterations
+sfc_box_step_length: 2               # Inflation step length (voxels)
+sfc_box_max_vel: 5.0                 # Maximum velocity for time allocation [m/s]
+sfc_box_max_acc: 3.0                 # Maximum acceleration for time allocation [m/s^2]

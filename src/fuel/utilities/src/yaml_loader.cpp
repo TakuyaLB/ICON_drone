@@ -300,13 +300,29 @@ namespace utilities
 
   void loadSFCParams(AllParams& params, const YAML::Node& config)
   {
+    // Algorithm selection
+    int algorithm_int = config["sfc_algorithm"].as<int>();
+    params.sfc_params.algorithm = static_cast<SFCParams::SFCAlgorithm>(algorithm_int);
+
+    // Common parameters
     params.sfc_params.path_boundary_buffer = config["sfc_path_boundary_buffer"].as<double>();
     params.sfc_params.surface_point_margin = config["sfc_surface_point_margin"].as<double>();
-    params.sfc_params.progress_value = config["sfc_progress_value"].as<double>();
-    params.sfc_params.range_value = config["sfc_range_value"].as<double>();
     params.sfc_params.max_polyhedra_count = config["sfc_max_polyhedra_count"].as<int>();
     params.sfc_params.min_polyhedron_volume = config["sfc_min_polyhedron_volume"].as<double>();
+
+    // SFCPolyH specific parameters
+    params.sfc_params.progress_value = config["sfc_progress_value"].as<double>();
+    params.sfc_params.range_value = config["sfc_range_value"].as<double>();
     params.sfc_params.enable_shortcut = config["sfc_enable_shortcut"].as<bool>();
+
+    // SFCBox specific parameters
+    params.sfc_params.box_resolution = config["sfc_box_resolution"].as<double>();
+    params.sfc_params.box_cloud_margin = config["sfc_box_cloud_margin"].as<double>();
+    params.sfc_params.box_cube_margin = config["sfc_box_cube_margin"].as<double>();
+    params.sfc_params.box_max_inflate_iter = config["sfc_box_max_inflate_iter"].as<int>();
+    params.sfc_params.box_step_length = config["sfc_box_step_length"].as<int>();
+    params.sfc_params.box_max_vel = config["sfc_box_max_vel"].as<double>();
+    params.sfc_params.box_max_acc = config["sfc_box_max_acc"].as<double>();
   }
 
 } // namespace utilities

@@ -118,13 +118,32 @@ namespace utilities
   };
 
   struct SFCParams {
+    // Algorithm selection
+    enum class SFCAlgorithm {
+      POLYH = 0, // Original polyhedron-based algorithm (SFCPolyH)
+      BOX = 1    // Btraj box-based algorithm (SFCBox)
+    };
+    SFCAlgorithm algorithm; // Which SFC algorithm to use
+
+    // Common parameters
     double path_boundary_buffer;  // Buffer around path for surface point extraction [m]
     double surface_point_margin;  // Margin for surface point sampling [m]
-    double progress_value;        // Progress parameter for convex cover algorithm
-    double range_value;           // Range parameter for convex cover algorithm
     int max_polyhedra_count;      // Maximum number of polyhedra to generate
     double min_polyhedron_volume; // Minimum volume threshold for valid polyhedra [m^3]
-    bool enable_shortcut;         // Whether to apply shortcut optimization
+
+    // SFCPolyH specific parameters (original algorithm)
+    double progress_value; // Progress parameter for convex cover algorithm
+    double range_value;    // Range parameter for convex cover algorithm
+    bool enable_shortcut;  // Whether to apply shortcut optimization
+
+    // SFCBox specific parameters (Btraj algorithm)
+    double box_resolution;    // Grid resolution for box inflation [m]
+    double box_cloud_margin;  // Obstacle inflation margin [m]
+    double box_cube_margin;   // Cube safety margin [m]
+    int box_max_inflate_iter; // Maximum inflation iterations
+    int box_step_length;      // Inflation step length
+    double box_max_vel;       // Maximum velocity for time allocation [m/s]
+    double box_max_acc;       // Maximum acceleration for time allocation [m/s^2]
   };
 
   struct AllParams {

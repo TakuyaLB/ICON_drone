@@ -23,8 +23,8 @@
 #ifndef SFC_GEN_HPP
 #define SFC_GEN_HPP
 
-#include "firi.hpp"
-#include "geo_utils.hpp"
+#include "sfc_polyh_firi.hpp"
+#include "sfc_polyh_geo_utils.hpp"
 
 #include <ompl/base/DiscreteMotionValidator.h>
 #include <ompl/base/SpaceInformation.h>

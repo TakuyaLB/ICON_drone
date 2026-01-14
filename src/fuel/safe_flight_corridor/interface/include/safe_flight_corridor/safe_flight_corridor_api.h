@@ -7,17 +7,37 @@
 #include <rclcpp/rclcpp.hpp>
 #include <vector>
 
-class SFC;
+class SFCPolyH;
+class SFCBox;
 
+/**
+ * @brief SafeFlightCorridor API with integrated algorithm selection
+ *
+ * This class provides a unified API for Safe Flight Corridor generation,
+ * supporting both polyhedron-based and box-based algorithms:
+ * - SFCPolyH: Original polyhedron-based algorithm (convex polyhedra)
+ * - SFCBox: Btraj box-based algorithm (axis-aligned boxes)
+ */
 class SafeFlightCorridor
 {
 public:
   SafeFlightCorridor(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> map, const rclcpp::Logger& logger);
-  bool getSFCWithInterior(std::vector<utilities::SFCPolyhedronWithInterior>& sfcPolys, const std::vector<Eigen::Vector3d>& path);
+  ~SafeFlightCorridor();
+
+  /**
+   * @brief Generate safe flight corridor using selected algorithm
+   * @param sfcPolys Output vector of SFC polyhedra with interior points
+   * @param path Input waypoint path
+   * @return true if successful, false otherwise
+   */
+  bool getSFC(std::vector<utilities::SFCPolyhedronWithInterior>& sfcPolys, const std::vector<Eigen::Vector3d>& path);
 
 private:
   utilities::AllParams params_;
   std::shared_ptr<VoxelMap> map_;
-  std::shared_ptr<SFC> sfc_ptr_;
   rclcpp::Logger logger_;
+
+  // Algorithm implementations
+  std::unique_ptr<SFCPolyH> sfc_polyh_; // Polyhedron-based algorithm
+  std::unique_ptr<SFCBox> sfc_box_;     // Box-based algorithm (Btraj)
 };

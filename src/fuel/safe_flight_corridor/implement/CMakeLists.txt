@@ -1,5 +1,9 @@
 add_library(safe_flight_corridor_algorithms SHARED
-  src/sfc.cpp
+  src/sfc_polyh.cpp
+  src/sfc_box.cpp
+  src/sfc_box_types.cpp
+  src/sfc_box_generator.cpp
+  src/sfc_box_bridge.cpp
 )
 
 target_include_directories(safe_flight_corridor_algorithms

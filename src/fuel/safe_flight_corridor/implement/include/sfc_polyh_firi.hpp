@@ -24,8 +24,8 @@
 #ifndef FIRI_HPP
 #define FIRI_HPP
 
-#include "lbfgs.hpp"
-#include "sdlp.hpp"
+#include "sfc_polyh_lbfgs.hpp"
+#include "sfc_polyh_sdlp.hpp"
 
 #include <Eigen/Eigen>
 

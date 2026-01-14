@@ -1,20 +1,22 @@
-#include "sfc.h"
-#include "sfc_gen.hpp"
+#include "sfc_polyh.h"
+#include "sfc_polyh_sfc_gen.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <utility>
 
-// Algorithm adopted from paper: Fast Iterative Region Inflation for Computing Large 2-D/3-D Convex Regions of Obstacle-Free Space
-SFC::SFC(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> voxel_map_ptr, const rclcpp::Logger& logger)
+SFCPolyH::SFCPolyH(const utilities::AllParams& params,
+                   const std::shared_ptr<VoxelMap> voxel_map_ptr,
+                   const rclcpp::Logger& logger)
 : sfc_params_(params.sfc_params), voxel_map_ptr_(voxel_map_ptr), logger_(logger)
 {
+  RCLCPP_INFO(logger_, "Initialized SFCPolyH (polyhedron-based algorithm)");
 }
 
-void SFC::computePathBoundaries(const std::vector<Eigen::Vector3d>& path,
-                                Eigen::Vector3d& lowCorner,
-                                Eigen::Vector3d& highCorner,
-                                double margin) const
+void SFCPolyH::computePathBoundaries(const std::vector<Eigen::Vector3d>& path,
+                                     Eigen::Vector3d& lowCorner,
+                                     Eigen::Vector3d& highCorner,
+                                     double margin) const
 {
   if (path.empty()) {
     // Fallback to entire map if path is empty
@@ -39,15 +41,20 @@ void SFC::computePathBoundaries(const std::vector<Eigen::Vector3d>& path,
   highCorner += margin_vec;
 }
 
-bool SFC::getSFCWithInterior(std::vector<utilities::SFCPolyhedronWithInterior>& sfcPolys, const std::vector<Eigen::Vector3d>& path)
+bool SFCPolyH::getSFC(std::vector<utilities::SFCPolyhedronWithInterior>& sfcPolys,
+                      const std::vector<Eigen::Vector3d>& path)
 {
   // Clear output container
   sfcPolys.clear();
 
-  // Eigen::Vector3d lowCorner = voxel_map_ptr_->map_params_.map_min_boundary_;
-  // Eigen::Vector3d highCorner = voxel_map_ptr_->map_params_.map_max_boundary_;
+  if (path.empty()) {
+    RCLCPP_WARN(logger_, "SFCPolyH generation failed - empty path provided");
+    return false;
+  }
 
-  // Compute bounding box around the path with buffer instead of using entire map
+  RCLCPP_INFO(logger_, "Generating SFC using SFCPolyH (polyhedron-based) algorithm");
+
+  // Compute bounding box around the path with buffer
   Eigen::Vector3d lowCorner, highCorner;
   computePathBoundaries(path, lowCorner, highCorner, sfc_params_.path_boundary_buffer);
 
@@ -68,22 +75,25 @@ bool SFC::getSFCWithInterior(std::vector<utilities::SFCPolyhedronWithInterior>& 
                        sfc_params_.range_value,
                        hPolys,
                        interior_points);
+
   if (sfc_params_.enable_shortcut) {
     sfc_gen::shortCut(hPolys, interior_points);
   }
 
   if (hPolys.empty() || interior_points.empty()) {
-    RCLCPP_WARN(logger_, "SFC generation failed - no polyhedra generated");
+    RCLCPP_WARN(logger_, "SFCPolyH generation failed - no polyhedra generated");
     return false;
   }
 
   if (hPolys.size() != interior_points.size()) {
-    RCLCPP_WARN(logger_, "SFC generation failed - polyhedra count (%zu) doesn't match interior points count (%zu)", hPolys.size(), interior_points.size());
+    RCLCPP_WARN(logger_, "SFCPolyH generation failed - polyhedra count (%zu) doesn't match interior points count (%zu)",
+                hPolys.size(), interior_points.size());
     return false;
   }
 
   if (sfc_params_.max_polyhedra_count > 0 && hPolys.size() > static_cast<size_t>(sfc_params_.max_polyhedra_count)) {
-    RCLCPP_WARN(logger_, "Too many polyhedra generated (%zu), limiting to %d", hPolys.size(), sfc_params_.max_polyhedra_count);
+    RCLCPP_WARN(logger_, "Too many polyhedra generated (%zu), limiting to %d",
+                hPolys.size(), sfc_params_.max_polyhedra_count);
     hPolys.resize(sfc_params_.max_polyhedra_count);
     interior_points.resize(sfc_params_.max_polyhedra_count);
   }
@@ -92,21 +102,23 @@ bool SFC::getSFCWithInterior(std::vector<utilities::SFCPolyhedronWithInterior>& 
   for (size_t i = 0; i < hPolys.size(); ++i) {
     // Validate the H-representation matrix
     if (hPolys[i].rows() < 4 || hPolys[i].cols() != 4) {
-      RCLCPP_WARN(logger_, "Invalid H-matrix dimensions for polyhedron %zu: %ldx%ld", i, hPolys[i].rows(), hPolys[i].cols());
+      RCLCPP_WARN(logger_, "Invalid H-matrix dimensions for polyhedron %zu: %ldx%ld",
+                  i, hPolys[i].rows(), hPolys[i].cols());
       continue;
     }
 
     if (interior_points[i].allFinite() && hPolys[i].allFinite()) {
       sfcPolys.emplace_back(hPolys[i], interior_points[i]);
     } else {
-      RCLCPP_WARN(logger_, "Invalid interior point or hPolys for polyhedron %zu (non-finite values)", i);
+      RCLCPP_WARN(logger_, "Polyhedron %zu contains non-finite values, skipping", i);
     }
   }
 
   if (sfcPolys.empty()) {
-    RCLCPP_WARN(logger_, "SFC generation failed - no valid polyhedra after validation");
+    RCLCPP_WARN(logger_, "No valid polyhedra after SFCPolyH filtering");
     return false;
   }
 
+  RCLCPP_INFO(logger_, "Successfully generated %zu SFC polyhedra using SFCPolyH algorithm", sfcPolys.size());
   return true;
 }
