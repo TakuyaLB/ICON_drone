@@ -64,6 +64,7 @@ public:
 private:
   void backtrack(const NodePtr& end_node, const Eigen::Vector3d& end);
   void posToIndex(const Eigen::Vector3d& pt, Eigen::Vector3i& idx);
+  bool isPositionValid(const Eigen::Vector3d& pos);
   double clearanceCost(const Eigen::Vector3d& pos, std::vector<Eigen::Vector3d> dyna_obstacles);
   double getDiagHeu(const Eigen::Vector3d& x1, const Eigen::Vector3d& x2);
   double getManhHeu(const Eigen::Vector3d& x1, const Eigen::Vector3d& x2);
@@ -85,6 +86,7 @@ private:
   double astar_clearance_weight_;
   double astar_clearance_cap_;
   double astar_clearance_decay_rate_;
+  double MPC_safety_margin_;
   double tie_breaker_;
   double resolution_, inv_resolution_;
   Eigen::Vector3d map_size_3d_, origin_;

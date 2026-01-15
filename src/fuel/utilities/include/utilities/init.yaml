@@ -10,7 +10,6 @@ MPC_safety_margin: 0.30 # MPC safety margin after the rotational init for mappin
 timeout_map_init: 1.0 # for initialization of map (s); the map update timeout is inverse of map_update_freq
 print_time_flag: true # print time for each component of controller loop
 dynamic_obs_inflation: [0.3, 0.3, 1.15] # dynamic obstacle inflation radius for occupancy_buffer_inflate_[m]
-sfc_obstacle_distance_threshold: 0.3 # minimum distance to obstacles for SFC generation [m]
 
 # system parameters
 g: 9.81 # gravitational acceleration

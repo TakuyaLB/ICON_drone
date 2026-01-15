@@ -18,6 +18,8 @@ Astar::Astar(const utilities::AllParams& params, const std::shared_ptr<VoxelMap>
   astar_clearance_cap_ = params.path_planner_params.astar_clearance_cap;
   astar_clearance_decay_rate_ = params.path_planner_params.astar_clearance_decay_rate;
 
+  MPC_safety_margin_ = params.tunning_params.MPC_safety_margin;
+
   tie_breaker_ = 1.0 + 1.0 / 1000;
 
   /* ---------- map params ---------- */
@@ -100,12 +102,8 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
           if (step.norm() < 1e-3)
             continue;
           nbr_pos = cur_pos + step;
-          // Check safety
-          if (!map_->isInBox(nbr_pos))
-            continue;
-          if (map_->getInflateOccupancy(nbr_pos) == -1 ||
-              map_->getInflateOccupancy(nbr_pos) == 1 ||
-              map_->getOccupancy(nbr_pos) == VoxelMap::UNKNOWN)
+          // Check safety using distance-based validation
+          if (!isPositionValid(nbr_pos))
             continue;
 
           bool safe = true;
@@ -114,9 +112,7 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
           dir.normalize();
           for (double l = 0.1; l < len; l += 0.1) {
             Vector3d ckpt = cur_pos + l * dir;
-            if (map_->getInflateOccupancy(nbr_pos) == -1 ||
-                map_->getInflateOccupancy(ckpt) == 1 ||
-                map_->getOccupancy(ckpt) == VoxelMap::UNKNOWN) {
+            if (!isPositionValid(ckpt)) {
               safe = false;
               break;
             }
@@ -279,4 +275,19 @@ std::vector<Eigen::Vector3d> Astar::getVisited()
 void Astar::posToIndex(const Eigen::Vector3d& pt, Eigen::Vector3i& idx)
 {
   idx = ((pt - origin_) * inv_resolution_).array().floor().cast<int>();
+}
+
+bool Astar::isPositionValid(const Eigen::Vector3d& pos)
+{
+  // Check if position is within map bounds
+  if (!map_->isInBox(pos))
+    return false;
+
+  // Use distance-based check with MPC_safety_margin
+  double dist = map_->getDistance(pos);
+  if (dist < MPC_safety_margin_ + 1e-6) {
+    return false;
+  } else {
+    return true;
+  }
 }

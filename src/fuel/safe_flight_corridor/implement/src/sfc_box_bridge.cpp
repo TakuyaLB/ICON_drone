@@ -22,7 +22,7 @@ void SFCBoxBridge::initializeSFCBoxParams()
   sfc_box_params_.is_proj_cube = false;   // 3D cubes
   sfc_box_params_.max_vel = 5.0;          // Default reasonable velocity [m/s]
   sfc_box_params_.max_acc = 3.0;          // Default reasonable acceleration [m/s^2]
-  sfc_box_params_.obstacle_distance_threshold = params_.tunning_params.sfc_obstacle_distance_threshold;
+  sfc_box_params_.obstacle_distance_threshold = params_.tunning_params.MPC_safety_margin;
 
   // Get map dimensions from voxel map
   Eigen::Vector3d map_size = map_->map_params_.map_max_boundary_ - map_->map_params_.map_min_boundary_;

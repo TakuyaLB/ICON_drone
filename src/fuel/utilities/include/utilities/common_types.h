@@ -94,18 +94,17 @@ namespace utilities
   };
 
   struct TunningParams {
-    double zero_threshold;                  // if |num| < zero_threshold, then num is considered to be 0
-    double ctrl_freq;                       // control frequency
-    double map_update_freq;                 // map update frequency
-    double target_reached_tolerance;        // if within the tolerance, the target is considered reached
-    bool use_FUEL_flag;                     // the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
-    double MPC_max_time;                    // the max time allowed for the MPC to optimize (excluding time for construction)
-    double MPC_safety_margin;               // (m)
-    double timeout_map_init;                // for initialization of map (s); the map update timeout is inverse of map_update_freq
-    bool use_FUEL;                          // whether to use FUEL high level command for PX4 (next_viewpoint)
-    bool print_time_flag;                   // print time for each component of controller loop
-    Eigen::VectorXd dynamic_obs_inflation;  // dynamic obstacle inflation radius [m]
-    double sfc_obstacle_distance_threshold; // minimum distance to obstacles for SFC generation [m]
+    double zero_threshold;                 // if |num| < zero_threshold, then num is considered to be 0
+    double ctrl_freq;                      // control frequency
+    double map_update_freq;                // map update frequency
+    double target_reached_tolerance;       // if within the tolerance, the target is considered reached
+    bool use_FUEL_flag;                    // the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
+    double MPC_max_time;                   // the max time allowed for the MPC to optimize (excluding time for construction)
+    double MPC_safety_margin;              // (m)
+    double timeout_map_init;               // for initialization of map (s); the map update timeout is inverse of map_update_freq
+    bool use_FUEL;                         // whether to use FUEL high level command for PX4 (next_viewpoint)
+    bool print_time_flag;                  // print time for each component of controller loop
+    Eigen::VectorXd dynamic_obs_inflation; // dynamic obstacle inflation radius [m]
   };
 
   // Safe Flight Corridor data structures
