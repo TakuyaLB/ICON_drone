@@ -4,6 +4,7 @@
 #include "utilities/voxel_map.h"
 #include <Eigen/Dense>
 #include <memory>
+#include <rclcpp/rclcpp.hpp>
 #include <vector>
 
 namespace sfc_box
@@ -20,8 +21,11 @@ namespace sfc_box
      * @brief Constructor
      * @param params SFCBox SFC parameters
      * @param voxel_map_ptr Pointer to the voxel map
+     * @param logger ROS2 logger for debugging and info messages
      */
-    SFCBoxGenerator(const SFCBoxParams& params, std::shared_ptr<VoxelMap> voxel_map_ptr);
+    SFCBoxGenerator(const SFCBoxParams& params,
+                    std::shared_ptr<VoxelMap> voxel_map_ptr,
+                    const rclcpp::Logger& logger);
 
     /**
      * @brief Generate safe flight corridor cubes along a path
@@ -45,6 +49,7 @@ namespace sfc_box
   private:
     SFCBoxParams params_;
     std::shared_ptr<VoxelMap> voxel_map_ptr_;
+    rclcpp::Logger logger_;
 
     // Map boundaries and properties
     Eigen::Vector3d map_origin_;

@@ -31,18 +31,6 @@ public:
   bool getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
               const std::vector<Eigen::Vector3d>& path);
 
-  /**
-   * @brief Get the SFCBox SFC parameters
-   * @return Reference to SFCBox parameters
-   */
-  const sfc_box::SFCBoxParams& getSFCBoxParams() const;
-
-  /**
-   * @brief Set custom SFCBox SFC parameters
-   * @param params Custom SFCBox parameters
-   */
-  void setSFCBoxParams(const sfc_box::SFCBoxParams& params);
-
 private:
   utilities::AllParams params_;
   std::shared_ptr<VoxelMap> voxel_map_ptr_;

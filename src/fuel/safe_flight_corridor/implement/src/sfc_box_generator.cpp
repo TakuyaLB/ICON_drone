@@ -2,12 +2,15 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <rclcpp/rclcpp.hpp>
 
 namespace sfc_box
 {
 
-  SFCBoxGenerator::SFCBoxGenerator(const SFCBoxParams& params, std::shared_ptr<VoxelMap> voxel_map_ptr)
-  : params_(params), voxel_map_ptr_(voxel_map_ptr)
+  SFCBoxGenerator::SFCBoxGenerator(const SFCBoxParams& params,
+                                   std::shared_ptr<VoxelMap> voxel_map_ptr,
+                                   const rclcpp::Logger& logger)
+  : params_(params), voxel_map_ptr_(voxel_map_ptr), logger_(logger)
   {
     initializeMapParams();
   }
@@ -34,10 +37,6 @@ namespace sfc_box
   {
     cubes.clear();
 
-    if (path.empty()) {
-      return false;
-    }
-
     Cube lstcube;
 
     for (size_t i = 0; i < path.size(); ++i) {
@@ -50,6 +49,8 @@ namespace sfc_box
       auto result = inflateCube(cube, lstcube);
 
       if (!result.second) {
+        RCLCPP_WARN(logger_, "SFCBoxGenerator: Inflation failed at waypoint %zu at [%.3f, %.3f, %.3f]",
+                    i, pt[0], pt[1], pt[2]);
         continue; // Skip this point if inflation failed
       }
 
@@ -89,6 +90,7 @@ namespace sfc_box
       auto result = inflateCube(cube, lstcube);
 
       if (!result.second) {
+        RCLCPP_WARN(logger_, "SFCBoxGenerator: Inflation failed at waypoint %zu", i);
         continue; // Skip this point if inflation failed
       }
 
@@ -139,7 +141,6 @@ namespace sfc_box
 
     cube.vertex.resize(8, 3);
 
-    // Set vertices exactly as in SFCBox
     cube.vertex.row(0) = Eigen::Vector3d(x_u, y_l, z_u); // P1
     cube.vertex.row(1) = Eigen::Vector3d(x_u, y_u, z_u); // P2
     cube.vertex.row(2) = Eigen::Vector3d(x_l, y_u, z_u); // P3
@@ -170,14 +171,24 @@ namespace sfc_box
       vertex_idx.row(i) = grid_idx.transpose();
     }
 
+    /*
+               P4------------P3
+               /|           /|              ^
+              / |          / |              | z
+            P1--|---------P2 |              |
+             |  P8--------|--p7             |
+             | /          | /               /--------> y
+             |/           |/               /
+            P5------------P6              / x
+    */
+
+    // Y- now is the left side : (p1 -- p4 -- p8 -- p5) face sweep
+    // ############################################################################################################
+
     Eigen::MatrixXi vertex_idx_lst = vertex_idx;
 
     int iter = 0;
     while (iter < params_.max_inflate_iter) {
-      /*
-       * Y- face inflation (left side: P1-P4-P8-P5)
-       * This is EXACTLY from SFCBox algorithm - sweep Y- direction
-       */
       bool collide = false;
       int y_lo = std::max(0, vertex_idx(0, 1) - params_.step_length);
       int id_x, id_y, id_z; // Declare loop variables outside scope
@@ -448,9 +459,9 @@ namespace sfc_box
   {
     Eigen::Vector3d relative_pos = pt - map_origin_;
     Eigen::Vector3i grid_idx;
-    grid_idx[0] = static_cast<int>(std::round(relative_pos[0] * inv_resolution_));
-    grid_idx[1] = static_cast<int>(std::round(relative_pos[1] * inv_resolution_));
-    grid_idx[2] = static_cast<int>(std::round(relative_pos[2] * inv_resolution_));
+    grid_idx[0] = static_cast<int>(std::floor(relative_pos[0] * inv_resolution_));
+    grid_idx[1] = static_cast<int>(std::floor(relative_pos[1] * inv_resolution_));
+    grid_idx[2] = static_cast<int>(std::floor(relative_pos[2] * inv_resolution_));
     return grid_idx;
   }
 

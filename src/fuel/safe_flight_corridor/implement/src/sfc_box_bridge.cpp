@@ -7,43 +7,12 @@ SFCBoxBridge::SFCBoxBridge(const utilities::AllParams& params,
                            const rclcpp::Logger& logger)
 : params_(params), map_(map), logger_(logger)
 {
-  initializeSFCBoxParams();
-  sfc_box_generator_ = std::make_unique<sfc_box::SFCBoxGenerator>(sfc_box_params_, map_);
-}
-
-void SFCBoxBridge::initializeSFCBoxParams()
-{
-  // Convert ICON parameters to SFCBox parameters
-  sfc_box_params_.resolution = params_.path_planner_params.astar_resolution;
-  sfc_box_params_.cloud_margin = params_.tunning_params.MPC_safety_margin;
-  sfc_box_params_.cube_margin = params_.sfc_params.surface_point_margin;
-  sfc_box_params_.max_inflate_iter = 100; // Default from SFCBox
-  sfc_box_params_.step_length = 2;        // Default from SFCBox
-  sfc_box_params_.is_proj_cube = false;   // 3D cubes
-  sfc_box_params_.max_vel = 5.0;          // Default reasonable velocity [m/s]
-  sfc_box_params_.max_acc = 3.0;          // Default reasonable acceleration [m/s^2]
-  sfc_box_params_.obstacle_distance_threshold = params_.tunning_params.MPC_safety_margin;
-
-  // Get map dimensions from voxel map
-  Eigen::Vector3d map_size = map_->map_params_.map_max_boundary_ - map_->map_params_.map_min_boundary_;
-  sfc_box_params_.x_size = map_size[0];
-  sfc_box_params_.y_size = map_size[1];
-  sfc_box_params_.z_size = map_size[2];
-
-  RCLCPP_INFO(logger_, "Initialized SFCBox SFC parameters:");
-  RCLCPP_INFO(logger_, "  Resolution: %.3f m", sfc_box_params_.resolution);
-  RCLCPP_INFO(logger_, "  Cloud margin: %.3f m", sfc_box_params_.cloud_margin);
-  RCLCPP_INFO(logger_, "  Cube margin: %.3f m", sfc_box_params_.cube_margin);
-  RCLCPP_INFO(logger_, "  Max inflate iterations: %d", sfc_box_params_.max_inflate_iter);
-  RCLCPP_INFO(logger_, "  Obstacle distance threshold: %.3f m", sfc_box_params_.obstacle_distance_threshold);
-  RCLCPP_INFO(logger_, "  Map size: [%.1f, %.1f, %.1f] m",
-              sfc_box_params_.x_size, sfc_box_params_.y_size, sfc_box_params_.z_size);
 }
 
 void SFCBoxBridge::setSFCBoxParams(const sfc_box::SFCBoxParams& params)
 {
   sfc_box_params_ = params;
-  sfc_box_generator_ = std::make_unique<sfc_box::SFCBoxGenerator>(sfc_box_params_, map_);
+  sfc_box_generator_ = std::make_unique<sfc_box::SFCBoxGenerator>(sfc_box_params_, map_, logger_);
 }
 
 bool SFCBoxBridge::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
@@ -51,19 +20,9 @@ bool SFCBoxBridge::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
 {
   sfcPolys.clear();
 
-  if (path.empty()) {
-    RCLCPP_WARN(logger_, "SFCBox SFC: Empty path provided");
-    return false;
-  }
-
   // Generate SFCBox cubes
   std::vector<sfc_box::Cube> cubes;
   bool success = sfc_box_generator_->generateSFC(path, cubes);
-
-  if (!success || cubes.empty()) {
-    RCLCPP_WARN(logger_, "SFCBox SFC generation failed - no valid cubes generated");
-    return false;
-  }
 
   // Convert cubes to ICON polyhedron format
   convertCubesToPolyhedra(cubes, sfcPolys);

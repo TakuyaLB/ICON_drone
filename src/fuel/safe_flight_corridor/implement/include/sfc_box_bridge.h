@@ -37,12 +37,6 @@ public:
               const std::vector<Eigen::Vector3d>& path);
 
   /**
-   * @brief Get the SFCBox SFC parameters
-   * @return Reference to SFCBox parameters
-   */
-  const sfc_box::SFCBoxParams& getSFCBoxParams() const { return sfc_box_params_; }
-
-  /**
    * @brief Set custom SFCBox SFC parameters
    * @param params Custom SFCBox parameters
    */

@@ -7,7 +7,6 @@ SFCBox::SFCBox(const utilities::AllParams& params,
                const rclcpp::Logger& logger)
 : params_(params), voxel_map_ptr_(voxel_map_ptr), logger_(logger)
 {
-  RCLCPP_INFO(logger_, "Initialized SFCBox (box-based algorithm from SFCBox)");
   initializeSFCBoxParams();
 }
 
@@ -68,14 +67,4 @@ bool SFCBox::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
                 success ? "true" : "false", sfcPolys.size());
     return false;
   }
-}
-
-const sfc_box::SFCBoxParams& SFCBox::getSFCBoxParams() const
-{
-  return SFCBox_bridge_->getSFCBoxParams();
-}
-
-void SFCBox::setSFCBoxParams(const sfc_box::SFCBoxParams& params)
-{
-  SFCBox_bridge_->setSFCBoxParams(params);
 }
