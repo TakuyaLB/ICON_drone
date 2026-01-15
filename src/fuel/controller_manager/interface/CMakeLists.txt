@@ -21,6 +21,7 @@ ament_target_dependencies(controller_manager
   geometry_msgs
   quadrotor_msgs
   path_planner
+  safe_flight_corridor
   controller
   governor
   utilities

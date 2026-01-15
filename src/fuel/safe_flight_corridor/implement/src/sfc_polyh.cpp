@@ -41,7 +41,7 @@ void SFCPolyH::computePathBoundaries(const std::vector<Eigen::Vector3d>& path,
   highCorner += margin_vec;
 }
 
-bool SFCPolyH::getSFC(std::vector<utilities::SFCPolyhedronWithInterior>& sfcPolys,
+bool SFCPolyH::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
                       const std::vector<Eigen::Vector3d>& path)
 {
   // Clear output container
@@ -51,8 +51,6 @@ bool SFCPolyH::getSFC(std::vector<utilities::SFCPolyhedronWithInterior>& sfcPoly
     RCLCPP_WARN(logger_, "SFCPolyH generation failed - empty path provided");
     return false;
   }
-
-  RCLCPP_INFO(logger_, "Generating SFC using SFCPolyH (polyhedron-based) algorithm");
 
   // Compute bounding box around the path with buffer
   Eigen::Vector3d lowCorner, highCorner;
@@ -118,7 +116,5 @@ bool SFCPolyH::getSFC(std::vector<utilities::SFCPolyhedronWithInterior>& sfcPoly
     RCLCPP_WARN(logger_, "No valid polyhedra after SFCPolyH filtering");
     return false;
   }
-
-  RCLCPP_INFO(logger_, "Successfully generated %zu SFC polyhedra using SFCPolyH algorithm", sfcPolys.size());
   return true;
 }

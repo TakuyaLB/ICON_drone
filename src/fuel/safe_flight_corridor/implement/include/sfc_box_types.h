@@ -9,7 +9,7 @@ namespace sfc_box
 
   /**
    * @brief Cube structure representing a 3D cuboid in the safe flight corridor
-   * Adapted from Btraj implementation for ICON integration
+   * Adapted from SFCBox implementation for ICON integration
    */
   struct Cube {
     // 8x3 matrix storing vertex coordinates: 8 vertices, each with (x,y,z)
@@ -82,18 +82,19 @@ namespace sfc_box
   };
 
   /**
-   * @brief Parameters for Btraj-style SFC generation
+   * @brief Parameters for SFCBox-style SFC generation
    */
   struct SFCBoxParams {
-    double resolution;             // Grid resolution [m]
-    double cloud_margin;           // Obstacle inflation margin [m]
-    double cube_margin;            // Cube safety margin [m]
-    int max_inflate_iter;          // Maximum inflation iterations
-    int step_length;               // Inflation step length
-    bool is_proj_cube;             // Whether to project cubes to 2D
-    double max_vel;                // Maximum velocity [m/s]
-    double max_acc;                // Maximum acceleration [m/s^2]
-    double x_size, y_size, z_size; // Map dimensions [m]
+    double resolution;                  // Grid resolution [m]
+    double cloud_margin;                // Obstacle inflation margin [m]
+    double cube_margin;                 // Cube safety margin [m]
+    int max_inflate_iter;               // Maximum inflation iterations
+    int step_length;                    // Inflation step length
+    bool is_proj_cube;                  // Whether to project cubes to 2D
+    double max_vel;                     // Maximum velocity [m/s]
+    double max_acc;                     // Maximum acceleration [m/s^2]
+    double x_size, y_size, z_size;      // Map dimensions [m]
+    double obstacle_distance_threshold; // Minimum distance to obstacles [m]
   };
 
 } // namespace sfc_box

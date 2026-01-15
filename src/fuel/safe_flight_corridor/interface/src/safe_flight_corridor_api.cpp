@@ -11,7 +11,7 @@ SafeFlightCorridor::SafeFlightCorridor(const utilities::AllParams& params, const
 }
 SafeFlightCorridor::~SafeFlightCorridor() = default;
 
-bool SafeFlightCorridor::getSFC(std::vector<utilities::SFCPolyhedronWithInterior>& sfcPolys, const std::vector<Eigen::Vector3d>& path)
+bool SafeFlightCorridor::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys, const std::vector<Eigen::Vector3d>& path)
 {
   sfcPolys.clear();
 

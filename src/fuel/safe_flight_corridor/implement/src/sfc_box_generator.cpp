@@ -6,13 +6,13 @@
 namespace sfc_box
 {
 
-  BtrajSFCGenerator::BtrajSFCGenerator(const SFCBoxParams& params, std::shared_ptr<VoxelMap> voxel_map_ptr)
+  SFCBoxGenerator::SFCBoxGenerator(const SFCBoxParams& params, std::shared_ptr<VoxelMap> voxel_map_ptr)
   : params_(params), voxel_map_ptr_(voxel_map_ptr)
   {
     initializeMapParams();
   }
 
-  void BtrajSFCGenerator::initializeMapParams()
+  void SFCBoxGenerator::initializeMapParams()
   {
     map_min_boundary_ = voxel_map_ptr_->map_params_.map_min_boundary_;
     map_max_boundary_ = voxel_map_ptr_->map_params_.map_max_boundary_;
@@ -30,7 +30,7 @@ namespace sfc_box
     max_z_id_ = static_cast<int>(map_size[2] * inv_resolution_);
   }
 
-  bool BtrajSFCGenerator::generateSFC(const std::vector<Eigen::Vector3d>& path, std::vector<Cube>& cubes)
+  bool SFCBoxGenerator::generateSFC(const std::vector<Eigen::Vector3d>& path, std::vector<Cube>& cubes)
   {
     cubes.clear();
 
@@ -67,9 +67,9 @@ namespace sfc_box
     return !cubes.empty();
   }
 
-  bool BtrajSFCGenerator::generateSFC(const std::vector<Eigen::Vector3d>& path,
-                                      const std::vector<double>& time_segments,
-                                      std::vector<Cube>& cubes)
+  bool SFCBoxGenerator::generateSFC(const std::vector<Eigen::Vector3d>& path,
+                                    const std::vector<double>& time_segments,
+                                    std::vector<Cube>& cubes)
   {
     cubes.clear();
 
@@ -104,10 +104,10 @@ namespace sfc_box
     return !cubes.empty();
   }
 
-  Cube BtrajSFCGenerator::generateCube(const Eigen::Vector3d& pt)
+  Cube SFCBoxGenerator::generateCube(const Eigen::Vector3d& pt)
   {
     /*
-     * Direct implementation from Btraj generateCube function
+     * Direct implementation from SFCBox generateCube function
      * Vertex layout:
                P4(3)----------P3(2)
                /|           /|              ^
@@ -120,10 +120,10 @@ namespace sfc_box
      */
     Cube cube;
 
-    // Clamp point to map boundaries (equivalent to Btraj's clamping)
+    // Clamp point to map boundaries (equivalent to SFCBox's clamping)
     Eigen::Vector3d clamped_pt = clampToMap(pt);
 
-    // Convert to grid coordinates and back (equivalent to Btraj's LocationToGridIndex/GridIndexToLocation)
+    // Convert to grid coordinates and back (equivalent to SFCBox's LocationToGridIndex/GridIndexToLocation)
     Eigen::Vector3i grid_index = worldToGrid(clamped_pt);
     Eigen::Vector3d pc_coord = gridToWorld(grid_index);
 
@@ -139,7 +139,7 @@ namespace sfc_box
 
     cube.vertex.resize(8, 3);
 
-    // Set vertices exactly as in Btraj
+    // Set vertices exactly as in SFCBox
     cube.vertex.row(0) = Eigen::Vector3d(x_u, y_l, z_u); // P1
     cube.vertex.row(1) = Eigen::Vector3d(x_u, y_u, z_u); // P2
     cube.vertex.row(2) = Eigen::Vector3d(x_l, y_u, z_u); // P3
@@ -154,10 +154,10 @@ namespace sfc_box
     return cube;
   }
 
-  std::pair<Cube, bool> BtrajSFCGenerator::inflateCube(const Cube& cube, const Cube& lstcube)
+  std::pair<Cube, bool> SFCBoxGenerator::inflateCube(const Cube& cube, const Cube& lstcube)
   {
     /*
-     * Direct implementation from Btraj inflateCube function
+     * Direct implementation from SFCBox inflateCube function
      * This is the core SFC algorithm - iteratively inflate cube faces until collision
      */
     Cube cubeMax = cube;
@@ -176,7 +176,7 @@ namespace sfc_box
     while (iter < params_.max_inflate_iter) {
       /*
        * Y- face inflation (left side: P1-P4-P8-P5)
-       * This is EXACTLY from Btraj algorithm - sweep Y- direction
+       * This is EXACTLY from SFCBox algorithm - sweep Y- direction
        */
       bool collide = false;
       int y_lo = std::max(0, vertex_idx(0, 1) - params_.step_length);
@@ -375,7 +375,7 @@ namespace sfc_box
 
       cubeMax.setVertex(vertex_coord, params_.resolution);
 
-      // Check if the new cube is contained within the last cube (Btraj logic)
+      // Check if the new cube is contained within the last cube (SFCBox logic)
       if (isContains(lstcube, cubeMax)) {
         return std::make_pair(lstcube, false);
       }
@@ -386,17 +386,17 @@ namespace sfc_box
     return std::make_pair(cubeMax, true);
   }
 
-  bool BtrajSFCGenerator::isContains(const Cube& cube1, const Cube& cube2) const
+  bool SFCBoxGenerator::isContains(const Cube& cube1, const Cube& cube2) const
   {
-    // Direct implementation from Btraj isContains function
+    // Direct implementation from SFCBox isContains function
     // Check if cube1 contains cube2 by comparing vertex positions
     return cube1.vertex(0, 0) >= cube2.vertex(0, 0) && cube1.vertex(0, 1) <= cube2.vertex(0, 1) && cube1.vertex(0, 2) >= cube2.vertex(0, 2) &&
            cube1.vertex(6, 0) <= cube2.vertex(6, 0) && cube1.vertex(6, 1) >= cube2.vertex(6, 1) && cube1.vertex(6, 2) <= cube2.vertex(6, 2);
   }
 
-  void BtrajSFCGenerator::corridorSimplify(std::vector<Cube>& cubes)
+  void SFCBoxGenerator::corridorSimplify(std::vector<Cube>& cubes)
   {
-    // Direct implementation from Btraj corridorSimplify function
+    // Direct implementation from SFCBox corridorSimplify function
     std::vector<Cube> simplified_cubes;
 
     // Mark cubes as invalid if they are contained within others
@@ -420,19 +420,31 @@ namespace sfc_box
     cubes = simplified_cubes;
   }
 
-  bool BtrajSFCGenerator::isOccupied(int x, int y, int z) const
+  bool SFCBoxGenerator::isOccupied(int x, int y, int z) const
   {
     // Convert grid coordinates to world coordinates
     Eigen::Vector3i grid_idx(x, y, z);
     Eigen::Vector3d world_pos = gridToWorld(grid_idx);
 
     // Check if the position is occupied in the voxel map
-    // Use getOccupancy instead of isOccupied, and check for OCCUPIED state
-    int occupancy = voxel_map_ptr_->getOccupancy(world_pos);
-    return occupancy == VoxelMap::OCCUPIED;
+    // // Use getOccupancy instead of isOccupied, and check for OCCUPIED state
+    // int occupancy = voxel_map_ptr_->getOccupancy(world_pos);
+    // if (occupancy == VoxelMap::OCCUPIED || occupancy == VoxelMap::UNKNOWN) {
+    //   return true;
+    // } else {
+    //   return false;
+    // }
+
+    // Use getDistance to determine occupancy
+    double dist = voxel_map_ptr_->getDistance(world_pos);
+    if (dist < params_.obstacle_distance_threshold + 1e-6) {
+      return true;
+    } else {
+      return false;
+    }
   }
 
-  Eigen::Vector3i BtrajSFCGenerator::worldToGrid(const Eigen::Vector3d& pt) const
+  Eigen::Vector3i SFCBoxGenerator::worldToGrid(const Eigen::Vector3d& pt) const
   {
     Eigen::Vector3d relative_pos = pt - map_origin_;
     Eigen::Vector3i grid_idx;
@@ -442,7 +454,7 @@ namespace sfc_box
     return grid_idx;
   }
 
-  Eigen::Vector3d BtrajSFCGenerator::gridToWorld(const Eigen::Vector3i& index) const
+  Eigen::Vector3d SFCBoxGenerator::gridToWorld(const Eigen::Vector3i& index) const
   {
     Eigen::Vector3d world_pos;
     world_pos[0] = map_origin_[0] + (index[0] + 0.5) * params_.resolution;
@@ -451,7 +463,7 @@ namespace sfc_box
     return world_pos;
   }
 
-  Eigen::Vector3d BtrajSFCGenerator::clampToMap(const Eigen::Vector3d& pt) const
+  Eigen::Vector3d SFCBoxGenerator::clampToMap(const Eigen::Vector3d& pt) const
   {
     Eigen::Vector3d clamped = pt;
     clamped[0] = std::max(std::min(pt[0], map_max_boundary_[0] - params_.resolution), map_min_boundary_[0] + params_.resolution);
@@ -460,7 +472,7 @@ namespace sfc_box
     return clamped;
   }
 
-  void BtrajSFCGenerator::timeAllocation(std::vector<Cube>& cubes)
+  void SFCBoxGenerator::timeAllocation(std::vector<Cube>& cubes)
   {
     if (cubes.empty()) return;
 

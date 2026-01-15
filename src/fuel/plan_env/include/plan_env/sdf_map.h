@@ -33,9 +33,9 @@ namespace fast_planner
     ~SDFMap();
 
     enum OCCUPANCY {
-      UNKNOWN,
-      FREE,
-      OCCUPIED
+      UNKNOWN = 0,
+      FREE = 1,
+      OCCUPIED = 2
     };
 
     void initMap(std::shared_ptr<rclcpp::Node> nh);

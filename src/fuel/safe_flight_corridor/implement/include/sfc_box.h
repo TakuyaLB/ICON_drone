@@ -11,7 +11,7 @@
 /**
  * @brief SFCBox - Box-based Safe Flight Corridor generator
  *
- * This algorithm is based on the Btraj repository's cube inflation approach.
+ * This algorithm is based on the SFCBox repository's cube inflation approach.
  * It generates axis-aligned box-shaped safe flight corridors using iterative
  * 6-directional face expansion until collision.
  */
@@ -28,30 +28,30 @@ public:
    * @param path Input waypoint path
    * @return true if successful, false otherwise
    */
-  bool getSFC(std::vector<utilities::SFCPolyhedronWithInterior>& sfcPolys,
+  bool getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
               const std::vector<Eigen::Vector3d>& path);
 
   /**
-   * @brief Get the Btraj SFC parameters
-   * @return Reference to Btraj parameters
+   * @brief Get the SFCBox SFC parameters
+   * @return Reference to SFCBox parameters
    */
-  const sfc_box::SFCBoxParams& getBtrajParams() const;
+  const sfc_box::SFCBoxParams& getSFCBoxParams() const;
 
   /**
-   * @brief Set custom Btraj SFC parameters
-   * @param params Custom Btraj parameters
+   * @brief Set custom SFCBox SFC parameters
+   * @param params Custom SFCBox parameters
    */
-  void setBtrajParams(const sfc_box::SFCBoxParams& params);
+  void setSFCBoxParams(const sfc_box::SFCBoxParams& params);
 
 private:
   utilities::AllParams params_;
   std::shared_ptr<VoxelMap> voxel_map_ptr_;
   rclcpp::Logger logger_;
 
-  std::unique_ptr<BtrajSFCBridge> btraj_bridge_;
+  std::unique_ptr<SFCBoxBridge> SFCBox_bridge_;
 
   /**
-   * @brief Initialize Btraj parameters from ICON parameters
+   * @brief Initialize SFCBox parameters from ICON parameters
    */
-  void initializeBtrajParams();
+  void initializeSFCBoxParams();
 };

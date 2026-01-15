@@ -10,18 +10,18 @@ namespace sfc_box
 {
 
   /**
-   * @brief Btraj-style Safe Flight Corridor generator
-   * Implements the cube inflation algorithm from Btraj repository
+   * @brief SFCBox-style Safe Flight Corridor generator
+   * Implements the cube inflation algorithm from SFCBox repository
    */
-  class BtrajSFCGenerator
+  class SFCBoxGenerator
   {
   public:
     /**
      * @brief Constructor
-     * @param params Btraj SFC parameters
+     * @param params SFCBox SFC parameters
      * @param voxel_map_ptr Pointer to the voxel map
      */
-    BtrajSFCGenerator(const SFCBoxParams& params, std::shared_ptr<VoxelMap> voxel_map_ptr);
+    SFCBoxGenerator(const SFCBoxParams& params, std::shared_ptr<VoxelMap> voxel_map_ptr);
 
     /**
      * @brief Generate safe flight corridor cubes along a path

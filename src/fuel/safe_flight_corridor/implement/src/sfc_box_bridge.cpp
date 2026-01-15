@@ -2,70 +2,68 @@
 #include <algorithm>
 #include <cmath>
 
-BtrajSFCBridge::BtrajSFCBridge(const utilities::AllParams& params,
-                               const std::shared_ptr<VoxelMap> map,
-                               const rclcpp::Logger& logger)
+SFCBoxBridge::SFCBoxBridge(const utilities::AllParams& params,
+                           const std::shared_ptr<VoxelMap> map,
+                           const rclcpp::Logger& logger)
 : params_(params), map_(map), logger_(logger)
 {
-  initializeBtrajParams();
-  btraj_generator_ = std::make_unique<sfc_box::BtrajSFCGenerator>(btraj_params_, map_);
+  initializeSFCBoxParams();
+  sfc_box_generator_ = std::make_unique<sfc_box::SFCBoxGenerator>(sfc_box_params_, map_);
 }
 
-void BtrajSFCBridge::initializeBtrajParams()
+void SFCBoxBridge::initializeSFCBoxParams()
 {
-  // Convert ICON parameters to Btraj parameters
-  btraj_params_.resolution = params_.path_planner_params.astar_resolution;
-  btraj_params_.cloud_margin = params_.tunning_params.MPC_safety_margin;
-  btraj_params_.cube_margin = params_.sfc_params.surface_point_margin;
-  btraj_params_.max_inflate_iter = 100; // Default from Btraj
-  btraj_params_.step_length = 2;        // Default from Btraj
-  btraj_params_.is_proj_cube = false;   // 3D cubes
-  btraj_params_.max_vel = 5.0;          // Default reasonable velocity [m/s]
-  btraj_params_.max_acc = 3.0;          // Default reasonable acceleration [m/s^2]
+  // Convert ICON parameters to SFCBox parameters
+  sfc_box_params_.resolution = params_.path_planner_params.astar_resolution;
+  sfc_box_params_.cloud_margin = params_.tunning_params.MPC_safety_margin;
+  sfc_box_params_.cube_margin = params_.sfc_params.surface_point_margin;
+  sfc_box_params_.max_inflate_iter = 100; // Default from SFCBox
+  sfc_box_params_.step_length = 2;        // Default from SFCBox
+  sfc_box_params_.is_proj_cube = false;   // 3D cubes
+  sfc_box_params_.max_vel = 5.0;          // Default reasonable velocity [m/s]
+  sfc_box_params_.max_acc = 3.0;          // Default reasonable acceleration [m/s^2]
+  sfc_box_params_.obstacle_distance_threshold = params_.tunning_params.sfc_obstacle_distance_threshold;
 
   // Get map dimensions from voxel map
   Eigen::Vector3d map_size = map_->map_params_.map_max_boundary_ - map_->map_params_.map_min_boundary_;
-  btraj_params_.x_size = map_size[0];
-  btraj_params_.y_size = map_size[1];
-  btraj_params_.z_size = map_size[2];
+  sfc_box_params_.x_size = map_size[0];
+  sfc_box_params_.y_size = map_size[1];
+  sfc_box_params_.z_size = map_size[2];
 
-  RCLCPP_INFO(logger_, "Initialized Btraj SFC parameters:");
-  RCLCPP_INFO(logger_, "  Resolution: %.3f m", btraj_params_.resolution);
-  RCLCPP_INFO(logger_, "  Cloud margin: %.3f m", btraj_params_.cloud_margin);
-  RCLCPP_INFO(logger_, "  Cube margin: %.3f m", btraj_params_.cube_margin);
-  RCLCPP_INFO(logger_, "  Max inflate iterations: %d", btraj_params_.max_inflate_iter);
+  RCLCPP_INFO(logger_, "Initialized SFCBox SFC parameters:");
+  RCLCPP_INFO(logger_, "  Resolution: %.3f m", sfc_box_params_.resolution);
+  RCLCPP_INFO(logger_, "  Cloud margin: %.3f m", sfc_box_params_.cloud_margin);
+  RCLCPP_INFO(logger_, "  Cube margin: %.3f m", sfc_box_params_.cube_margin);
+  RCLCPP_INFO(logger_, "  Max inflate iterations: %d", sfc_box_params_.max_inflate_iter);
+  RCLCPP_INFO(logger_, "  Obstacle distance threshold: %.3f m", sfc_box_params_.obstacle_distance_threshold);
   RCLCPP_INFO(logger_, "  Map size: [%.1f, %.1f, %.1f] m",
-              btraj_params_.x_size, btraj_params_.y_size, btraj_params_.z_size);
+              sfc_box_params_.x_size, sfc_box_params_.y_size, sfc_box_params_.z_size);
 }
 
-void BtrajSFCBridge::setBtrajParams(const sfc_box::SFCBoxParams& params)
+void SFCBoxBridge::setSFCBoxParams(const sfc_box::SFCBoxParams& params)
 {
-  btraj_params_ = params;
-  btraj_generator_ = std::make_unique<sfc_box::BtrajSFCGenerator>(btraj_params_, map_);
+  sfc_box_params_ = params;
+  sfc_box_generator_ = std::make_unique<sfc_box::SFCBoxGenerator>(sfc_box_params_, map_);
 }
 
-bool BtrajSFCBridge::getSFC(std::vector<utilities::SFCPolyhedronWithInterior>& sfcPolys,
-                            const std::vector<Eigen::Vector3d>& path)
+bool SFCBoxBridge::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
+                          const std::vector<Eigen::Vector3d>& path)
 {
   sfcPolys.clear();
 
   if (path.empty()) {
-    RCLCPP_WARN(logger_, "Btraj SFC: Empty path provided");
+    RCLCPP_WARN(logger_, "SFCBox SFC: Empty path provided");
     return false;
   }
 
-  RCLCPP_INFO(logger_, "Generating Btraj SFC for path with %zu waypoints", path.size());
-
-  // Generate Btraj cubes
+  // Generate SFCBox cubes
   std::vector<sfc_box::Cube> cubes;
-  bool success = btraj_generator_->generateSFC(path, cubes);
+  bool success = sfc_box_generator_->generateSFC(path, cubes);
 
   if (!success || cubes.empty()) {
-    RCLCPP_WARN(logger_, "Btraj SFC generation failed - no valid cubes generated");
+    RCLCPP_WARN(logger_, "SFCBox SFC generation failed - no valid cubes generated");
     return false;
   }
-
-  RCLCPP_INFO(logger_, "Generated %zu Btraj cubes", cubes.size());
 
   // Convert cubes to ICON polyhedron format
   convertCubesToPolyhedra(cubes, sfcPolys);
@@ -73,20 +71,11 @@ bool BtrajSFCBridge::getSFC(std::vector<utilities::SFCPolyhedronWithInterior>& s
   // Validate and filter the polyhedra
   size_t valid_count = validateAndFilterPolyhedra(sfcPolys);
 
-  RCLCPP_INFO(logger_, "Converted to %zu valid SFC polyhedra", valid_count);
-
-  // Debug: Print details of first few polyhedra
-  for (size_t i = 0; i < std::min(static_cast<size_t>(3), sfcPolys.size()); ++i) {
-    RCLCPP_INFO(logger_, "Polyhedron %zu: %d constraints, interior [%.3f,%.3f,%.3f]",
-                i, static_cast<int>(sfcPolys[i].hPoly.rows()),
-                sfcPolys[i].interiorPoint[0], sfcPolys[i].interiorPoint[1], sfcPolys[i].interiorPoint[2]);
-  }
-
   return valid_count > 0;
 }
 
-void BtrajSFCBridge::convertCubesToPolyhedra(const std::vector<sfc_box::Cube>& cubes,
-                                             std::vector<utilities::SFCPolyhedronWithInterior>& sfcPolys)
+void SFCBoxBridge::convertCubesToPolyhedra(const std::vector<sfc_box::Cube>& cubes,
+                                           std::vector<utilities::SFCPolyhedron>& sfcPolys)
 {
   sfcPolys.clear();
   sfcPolys.reserve(cubes.size());
@@ -99,39 +88,116 @@ void BtrajSFCBridge::convertCubesToPolyhedra(const std::vector<sfc_box::Cube>& c
     // Convert cube to H-representation
     Eigen::MatrixX4d hPoly = cube.toHRepresentation();
 
-    // Use cube center as interior point
+    // Use cube center as interior point, but validate and adjust if needed
     Eigen::Vector3d interiorPoint = cube.center;
+
+    // Validate that the cube center satisfies all constraints
+    bool centerValid = true;
+    double maxViolation = 0.0;
+    for (int i = 0; i < hPoly.rows(); ++i) {
+      double value = hPoly(i, 0) * interiorPoint[0] +
+                     hPoly(i, 1) * interiorPoint[1] +
+                     hPoly(i, 2) * interiorPoint[2] +
+                     hPoly(i, 3);
+      if (value > 1e-10) { // Small tolerance for numerical precision
+        centerValid = false;
+        maxViolation = std::max(maxViolation, value);
+      }
+    }
+
+    if (!centerValid) {
+      // If center is not valid, try to find a better interior point
+      // Use a simple approach: shrink the cube slightly and use that center
+      RCLCPP_DEBUG(logger_, "Cube center violates constraints by %.6f, adjusting...", maxViolation);
+
+      // Calculate a safer interior point by moving toward the cube center
+      // from the boundaries by a small margin
+      double margin = 0.01; // 1cm margin
+
+      interiorPoint[0] = (cube.box[0].first + cube.box[0].second) / 2.0;
+      interiorPoint[1] = (cube.box[1].first + cube.box[1].second) / 2.0;
+      interiorPoint[2] = (cube.box[2].first + cube.box[2].second) / 2.0;
+
+      // Shrink boundaries slightly
+      double x_range = cube.box[0].second - cube.box[0].first;
+      double y_range = cube.box[1].second - cube.box[1].first;
+      double z_range = cube.box[2].second - cube.box[2].first;
+
+      if (x_range > 2 * margin) {
+        double x_shrink = std::min(margin, x_range * 0.1);
+        if (interiorPoint[0] - cube.box[0].first < x_shrink) {
+          interiorPoint[0] = cube.box[0].first + x_shrink;
+        } else if (cube.box[0].second - interiorPoint[0] < x_shrink) {
+          interiorPoint[0] = cube.box[0].second - x_shrink;
+        }
+      }
+
+      if (y_range > 2 * margin) {
+        double y_shrink = std::min(margin, y_range * 0.1);
+        if (interiorPoint[1] - cube.box[1].first < y_shrink) {
+          interiorPoint[1] = cube.box[1].first + y_shrink;
+        } else if (cube.box[1].second - interiorPoint[1] < y_shrink) {
+          interiorPoint[1] = cube.box[1].second - y_shrink;
+        }
+      }
+
+      if (z_range > 2 * margin) {
+        double z_shrink = std::min(margin, z_range * 0.1);
+        if (interiorPoint[2] - cube.box[2].first < z_shrink) {
+          interiorPoint[2] = cube.box[2].first + z_shrink;
+        } else if (cube.box[2].second - interiorPoint[2] < z_shrink) {
+          interiorPoint[2] = cube.box[2].second - z_shrink;
+        }
+      }
+
+      // Validate the adjusted point
+      bool adjustedValid = true;
+      for (int i = 0; i < hPoly.rows(); ++i) {
+        double value = hPoly(i, 0) * interiorPoint[0] +
+                       hPoly(i, 1) * interiorPoint[1] +
+                       hPoly(i, 2) * interiorPoint[2] +
+                       hPoly(i, 3);
+        if (value > 1e-8) {
+          adjustedValid = false;
+          break;
+        }
+      }
+
+      if (!adjustedValid) {
+        RCLCPP_WARN(logger_, "Failed to find valid interior point for cube, skipping");
+        continue;
+      } else {
+        RCLCPP_DEBUG(logger_, "Successfully adjusted interior point");
+      }
+    }
 
     // Validate the H-representation
     if (hPoly.rows() >= 4 && hPoly.cols() == 4 &&
         hPoly.allFinite() && interiorPoint.allFinite()) {
 
       sfcPolys.emplace_back(hPoly, interiorPoint);
-
-      RCLCPP_DEBUG(logger_, "Converted cube with center [%.3f, %.3f, %.3f] to polyhedron",
-                   interiorPoint[0], interiorPoint[1], interiorPoint[2]);
     } else {
-      RCLCPP_WARN(logger_, "Invalid cube conversion - skipping");
+      RCLCPP_WARN(logger_, "Invalid cube conversion - skipping (rows=%d, cols=%d)",
+                  static_cast<int>(hPoly.rows()), static_cast<int>(hPoly.cols()));
     }
   }
 }
 
-size_t BtrajSFCBridge::validateAndFilterPolyhedra(std::vector<utilities::SFCPolyhedronWithInterior>& sfcPolys)
+size_t SFCBoxBridge::validateAndFilterPolyhedra(std::vector<utilities::SFCPolyhedron>& sfcPolys)
 {
-  std::vector<utilities::SFCPolyhedronWithInterior> validPolys;
+  std::vector<utilities::SFCPolyhedron> validPolys;
   validPolys.reserve(sfcPolys.size());
 
-  for (auto& poly : sfcPolys) {
+  for (size_t idx = 0; idx < sfcPolys.size(); ++idx) {
+    auto& poly = sfcPolys[idx];
+
     // Check for finite values
     if (!poly.hPoly.allFinite() || !poly.interiorPoint.allFinite()) {
-      RCLCPP_DEBUG(logger_, "Filtering out polyhedron with non-finite values");
       continue;
     }
 
     // Check minimum dimensions
     if (poly.hPoly.rows() < 4 || poly.hPoly.cols() != 4) {
-      RCLCPP_DEBUG(logger_, "Filtering out polyhedron with invalid dimensions: %ldx%ld",
-                   poly.hPoly.rows(), poly.hPoly.cols());
       continue;
     }
 
@@ -148,19 +214,19 @@ size_t BtrajSFCBridge::validateAndFilterPolyhedra(std::vector<utilities::SFCPoly
       // Handle axis-aligned constraints
       if (std::abs(a) > 0.9 && std::abs(b) < 0.1 && std::abs(c) < 0.1) {
         if (a > 0)
-          x_max = std::min(x_max, d); // x <= d
+          x_max = std::min(x_max, -d); // ax + by + cz + d <= 0 => ax <= -d => x <= -d/a
         else
-          x_min = std::max(x_min, -d); // -x <= d => x >= -d
+          x_min = std::max(x_min, -d / a); // -ax + by + cz + d <= 0 => ax >= d => x >= d/a
       } else if (std::abs(b) > 0.9 && std::abs(a) < 0.1 && std::abs(c) < 0.1) {
         if (b > 0)
-          y_max = std::min(y_max, d); // y <= d
+          y_max = std::min(y_max, -d);
         else
-          y_min = std::max(y_min, -d); // -y <= d => y >= -d
+          y_min = std::max(y_min, -d / b);
       } else if (std::abs(c) > 0.9 && std::abs(a) < 0.1 && std::abs(b) < 0.1) {
         if (c > 0)
-          z_max = std::min(z_max, d); // z <= d
+          z_max = std::min(z_max, -d);
         else
-          z_min = std::max(z_min, -d); // -z <= d => z >= -d
+          z_min = std::max(z_min, -d / c);
       }
     }
 
@@ -169,8 +235,6 @@ size_t BtrajSFCBridge::validateAndFilterPolyhedra(std::vector<utilities::SFCPoly
     // Filter by minimum volume if specified
     if (params_.sfc_params.min_polyhedron_volume > 0 &&
         volume < params_.sfc_params.min_polyhedron_volume) {
-      RCLCPP_DEBUG(logger_, "Filtering out polyhedron with volume %.6f < %.6f",
-                   volume, params_.sfc_params.min_polyhedron_volume);
       continue;
     }
 

@@ -16,7 +16,7 @@ class SFCBox;
  * This class provides a unified API for Safe Flight Corridor generation,
  * supporting both polyhedron-based and box-based algorithms:
  * - SFCPolyH: Original polyhedron-based algorithm (convex polyhedra)
- * - SFCBox: Btraj box-based algorithm (axis-aligned boxes)
+ * - SFCBox: Box-based algorithm (axis-aligned boxes)
  */
 class SafeFlightCorridor
 {
@@ -30,7 +30,7 @@ public:
    * @param path Input waypoint path
    * @return true if successful, false otherwise
    */
-  bool getSFC(std::vector<utilities::SFCPolyhedronWithInterior>& sfcPolys, const std::vector<Eigen::Vector3d>& path);
+  bool getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys, const std::vector<Eigen::Vector3d>& path);
 
 private:
   utilities::AllParams params_;
@@ -39,5 +39,5 @@ private:
 
   // Algorithm implementations
   std::unique_ptr<SFCPolyH> sfc_polyh_; // Polyhedron-based algorithm
-  std::unique_ptr<SFCBox> sfc_box_;     // Box-based algorithm (Btraj)
+  std::unique_ptr<SFCBox> sfc_box_;     // Box-based algorithm
 };

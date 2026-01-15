@@ -94,26 +94,27 @@ namespace utilities
   };
 
   struct TunningParams {
-    double zero_threshold;                 // if |num| < zero_threshold, then num is considered to be 0
-    double ctrl_freq;                      // control frequency
-    double map_update_freq;                // map update frequency
-    double target_reached_tolerance;       // if within the tolerance, the target is considered reached
-    bool use_FUEL_flag;                    // the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
-    double MPC_max_time;                   // the max time allowed for the MPC to optimize (excluding time for construction)
-    double MPC_safety_margin;              // (m)
-    double timeout_map_init;               // for initialization of map (s); the map update timeout is inverse of map_update_freq
-    bool use_FUEL;                         // whether to use FUEL high level command for PX4 (next_viewpoint)
-    bool print_time_flag;                  // print time for each component of controller loop
-    Eigen::VectorXd dynamic_obs_inflation; // dynamic obstacle inflation radius [m]
+    double zero_threshold;                  // if |num| < zero_threshold, then num is considered to be 0
+    double ctrl_freq;                       // control frequency
+    double map_update_freq;                 // map update frequency
+    double target_reached_tolerance;        // if within the tolerance, the target is considered reached
+    bool use_FUEL_flag;                     // the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
+    double MPC_max_time;                    // the max time allowed for the MPC to optimize (excluding time for construction)
+    double MPC_safety_margin;               // (m)
+    double timeout_map_init;                // for initialization of map (s); the map update timeout is inverse of map_update_freq
+    bool use_FUEL;                          // whether to use FUEL high level command for PX4 (next_viewpoint)
+    bool print_time_flag;                   // print time for each component of controller loop
+    Eigen::VectorXd dynamic_obs_inflation;  // dynamic obstacle inflation radius [m]
+    double sfc_obstacle_distance_threshold; // minimum distance to obstacles for SFC generation [m]
   };
 
   // Safe Flight Corridor data structures
-  struct SFCPolyhedronWithInterior {
+  struct SFCPolyhedron {
     Eigen::MatrixX4d hPoly;        // H-representation (half-planes)
     Eigen::Vector3d interiorPoint; // interior point
 
-    SFCPolyhedronWithInterior() = default;
-    SFCPolyhedronWithInterior(const Eigen::MatrixX4d& h, const Eigen::Vector3d& interior)
+    SFCPolyhedron() = default;
+    SFCPolyhedron(const Eigen::MatrixX4d& h, const Eigen::Vector3d& interior)
     : hPoly(h), interiorPoint(interior) {}
   };
 
@@ -121,7 +122,7 @@ namespace utilities
     // Algorithm selection
     enum class SFCAlgorithm {
       POLYH = 0, // Original polyhedron-based algorithm (SFCPolyH)
-      BOX = 1    // Btraj box-based algorithm (SFCBox)
+      BOX = 1    // SFCBox box-based algorithm (SFCBox)
     };
     SFCAlgorithm algorithm; // Which SFC algorithm to use
 
@@ -136,7 +137,7 @@ namespace utilities
     double range_value;    // Range parameter for convex cover algorithm
     bool enable_shortcut;  // Whether to apply shortcut optimization
 
-    // SFCBox specific parameters (Btraj algorithm)
+    // SFCBox specific parameters (SFCBox algorithm)
     double box_resolution;    // Grid resolution for box inflation [m]
     double box_cloud_margin;  // Obstacle inflation margin [m]
     double box_cube_margin;   // Cube safety margin [m]

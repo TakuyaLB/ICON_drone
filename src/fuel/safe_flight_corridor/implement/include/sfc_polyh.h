@@ -26,7 +26,7 @@ public:
    * @param path Input waypoint path
    * @return true if successful, false otherwise
    */
-  bool getSFC(std::vector<utilities::SFCPolyhedronWithInterior>& sfcPolys,
+  bool getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
               const std::vector<Eigen::Vector3d>& path);
 
 private:

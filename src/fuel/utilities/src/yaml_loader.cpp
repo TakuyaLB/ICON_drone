@@ -59,6 +59,7 @@ namespace utilities
     params.tunning_params.timeout_map_init = config["timeout_map_init"].as<double>();
     params.tunning_params.print_time_flag = config["print_time_flag"].as<bool>();
     params.tunning_params.dynamic_obs_inflation = config["dynamic_obs_inflation"].as<Eigen::VectorXd>();
+    params.tunning_params.sfc_obstacle_distance_threshold = config["sfc_obstacle_distance_threshold"].as<double>();
   }
 
   void loadSysParams(AllParams& params, const YAML::Node& config)
