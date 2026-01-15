@@ -93,7 +93,6 @@ namespace sfc_box
     bool is_proj_cube;                  // Whether to project cubes to 2D
     double max_vel;                     // Maximum velocity [m/s]
     double max_acc;                     // Maximum acceleration [m/s^2]
-    double x_size, y_size, z_size;      // Map dimensions [m]
     double obstacle_distance_threshold; // Minimum distance to obstacles [m]
   };
 
