@@ -10,7 +10,7 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 import os
 from ament_index_python.packages import get_package_share_directory
-from launch.actions import LogInfo
+
 
 def launch_setup(context, *args, **kwargs):
     def lc(name):
@@ -21,7 +21,6 @@ def launch_setup(context, *args, **kwargs):
     launch_drone_circle_script = os.path.normpath(
         os.path.join(this_dir, "../../../drone_circle_pkg/launch_drone_circle.sh")
     )
-    # launch_drone_circle_script = "/home/harry/ICON/src/drone_circle_pkg/launch_drone_circle.sh"
     rviz_config = os.path.normpath(
         os.path.join(this_dir, "../../exploration_manager/config/ros2_fuel.rviz")
     )
@@ -170,7 +169,6 @@ def launch_setup(context, *args, **kwargs):
         "fsm/thresh_replan3": 1.5,
         "fsm/replan_time": 0.2,
         "cmu_exploration": False,
-        "use_sim_time": True,
     }
 
     # Get the install path for environment setup
@@ -178,8 +176,6 @@ def launch_setup(context, *args, **kwargs):
     setup_bash_path = os.path.join(install_path, "setup.bash")
 
     return [
-        LogInfo(msg=f"Target Script: {launch_drone_circle_script}"),
-
         SetEnvironmentVariable(
             name="RCUTILS_CONSOLE_OUTPUT_FORMAT", value="[{severity}]: {message}"
         ),
@@ -191,7 +187,6 @@ def launch_setup(context, *args, **kwargs):
                 "bash",
                 "-c",
                 f'"{launch_drone_circle_script}"; exec bash',
-                # f"bash /home/harry/ICON/src/drone_circle_pkg/launch_drone_circle.sh; exec bash",
             ],
             output="both",
         ),
