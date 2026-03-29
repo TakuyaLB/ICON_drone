@@ -51,11 +51,12 @@ gnome-terminal -- bash -c "$Q_GROUND_CONTROL_CMD && exit"
 # quoting from the page for integrating ROS 2 with Gazebo Harmonic:
 # The syntax is /TOPIC@ROS_MSG@GZ_MSG, such that TOPIC is the Gazebo internal topic,
 # ROS_MSG is the ROS message type for this topic, and GZ_MSG is the Gazebo message type.
-gnome-terminal -- bash -c "source $SETUP_PATH && sleep 31s && ros2 run ros_gz_bridge parameter_bridge \
+gnome-terminal -- bash -c "source $SETUP_PATH && sleep 21s && ros2 run ros_gz_bridge parameter_bridge \
 /world/baylands/model/x500_depth_0/link/camera_link/sensor/IMX214/image@sensor_msgs/msg/Image@ignition.msgs.Image \
 /camera_info@sensor_msgs/msg/CameraInfo@ignition.msgs.CameraInfo \
 /model/x500_depth_0/odometry@nav_msgs/msg/Odometry@gz.msgs.Odometry \
 /depth_camera/points@sensor_msgs/msg/PointCloud2@gz.msgs.PointCloudPacked \
 /depth_camera@sensor_msgs/msg/Image@gz.msgs.Image \
 /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock \
+/lidar_points/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked \
 /world/baylands/model/x500_depth_0/link/base_link/sensor/imu_sensor/imu@sensor_msgs/msg/Imu[gz.msgs.IMU && exit"

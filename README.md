@@ -134,3 +134,25 @@ Currently I have debugged it so that the nodes are subscribed to the correct top
     <odom_publish_frequency>50</odom_publish_frequency>
   </plugin>
   ```
+
+# Update March 29th 2026
+
+- Added 3D lidar to the drone, please see `env/model_with_lidar.sdf`, put this in the px4 model folder to use, the lidar topic is named `/lidar_points/points`. Make sure only only one of `cloud_topic` and `depth_topic` gets valid topic input when launch or it will cause problem. For example, if using lidar point cloud, make sure `depth_topic` in launch file is some null depth topic like `/depth_camera11`.
+
+- Added a local map inside `/src/fuel/plan_env/src/sdf_map.cpp` and `sdf_map.h`.
+```sh
+#Variables added:
+md_->occupancy_buffer_local_ = std::vector<double>(buffer_size, 0.0); 
+md_->occupancy_buffer_local_inflate_ = std::vector<char>(buffer_size, 0); 
+md_->distance_buffer_local_ = std::vector<double>(buffer_size, mp_->default_dist_); 
+md_->distance_buffer_local_neg_ = std::vector<double>(buffer_size, mp_->default_dist_); 
+
+#Functions added:
+int getLocalOccupancy(const Eigen::Vector3d& pos);
+int getLocalOccupancy(const Eigen::Vector3i& id);
+int getLocalInflateOccupancy(const Eigen::Vector3d& pos);
+int getLocalInflateOccupancy(const Eigen::Vector3i& id);
+double getLocalDistance(const Eigen::Vector3d& pos);
+double getLocalDistance(const Eigen::Vector3i& id);
+```
+- The static map is now dynamic awared. 
