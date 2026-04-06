@@ -31,7 +31,7 @@ ctrl_input_max: [8.892, 3.14,  3.14,  1.0]
 state_max:
 [
   # !!! NOTE: The map boundaries need to match those in the launch file used by other modules
-  6.0, 5.0, 3.0,          # x, y, z in meters
+  7.5, 6.0, 3.0,          # x, y, z in meters
   5.0, 5.0, 5.0,          # x_dot, y_dot, z_dot in m/s
   0.5, 0.5, 20.0          # roll, pitch, yaw in rad
 ]
@@ -63,7 +63,8 @@ astar_resolution: 0.2
 astar_lambda_heu: 1000.0
 astar_max_search_time: 0.001
 astar_allocate_num: 1000000
-astar_clearance_radius: 1.5 # For dynamic obstacles
+astar_clearance_radius: 0.0 # For dynamic obstacles
+astar_safety_margin: 0.30 # For all obstacles
 astar_clearance_weight: 2000.0
 astar_clearance_cap: 100000.0
 astar_clearance_decay_rate: 0.9

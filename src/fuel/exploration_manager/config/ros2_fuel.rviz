@@ -8,7 +8,7 @@ Panels:
         - //ctrl_cmd/travel_traj1/Topic1
         - //sdf_map/dist1/Topic1
       Splitter Ratio: 0.5
-    Tree Height: 192
+    Tree Height: 567
   - Class: rviz_common/Views
     Expanded:
       - /Current View1
@@ -253,7 +253,8 @@ Visualization Manager:
       Enabled: true
       Name: /ctrl_cmd/travel_traj
       Namespaces:
-        {}
+        trajectory: true
+        yaw_direction: true
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -266,7 +267,8 @@ Visualization Manager:
       Enabled: true
       Name: /ctrl_cmd/agent
       Namespaces:
-        {}
+        trajectory: true
+        yaw_direction: true
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -279,7 +281,8 @@ Visualization Manager:
       Enabled: true
       Name: /ctrl_cmd/planned_path
       Namespaces:
-        {}
+        trajectory: true
+        yaw_direction: true
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -292,7 +295,8 @@ Visualization Manager:
       Enabled: true
       Name: /ctrl_cmd/next_pos_and_yaw
       Namespaces:
-        {}
+        trajectory: true
+        yaw_direction: true
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -305,7 +309,8 @@ Visualization Manager:
       Enabled: true
       Name: /ctrl_cmd/predicted_poses
       Namespaces:
-        {}
+        trajectory: true
+        yaw_direction: true
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -318,7 +323,8 @@ Visualization Manager:
       Enabled: true
       Name: /ctrl_cmd/auxi_ref
       Namespaces:
-        {}
+        trajectory: true
+        yaw_direction: true
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -407,7 +413,7 @@ Visualization Manager:
       Color: 255; 255; 255
       Color Transformer: Intensity
       Decay Time: 0
-      Enabled: true
+      Enabled: false
       Invert Rainbow: false
       Max Color: 255; 255; 255
       Max Intensity: 4096
@@ -428,7 +434,7 @@ Visualization Manager:
         Value: /voxel_map/dist
       Use Fixed Frame: true
       Use rainbow: true
-      Value: true
+      Value: false
     - Alpha: 1
       Autocompute Intensity Bounds: true
       Autocompute Value Bounds:
@@ -534,7 +540,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 18.373411178588867
+      Distance: 26.478445053100586
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
@@ -549,22 +555,22 @@ Visualization Manager:
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 1.1797966957092285
+      Pitch: 1.089797019958496
       Target Frame: world
       Value: Orbit (rviz_default_plugins)
-      Yaw: 5.663721561431885
+      Yaw: 5.528720378875732
     Saved: ~
 Window Geometry:
   CameraImage:
     collapsed: false
   Displays:
     collapsed: false
-  Height: 819
+  Height: 1505
   Hide Left Dock: false
   Hide Right Dock: false
-  QMainWindow State: 000000ff00000000fd000000010000000000000210000002cbfc0200000003fb0000001600430061006d0065007200610049006d00610067006501000000470000003f0000002f00fffffffb000000100044006900730070006c006100790073010000008d00000180000000f100fffffffb0000000a005600690065007700730100000214000000fe000000c200ffffff00000389000002cb00000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  QMainWindow State: 000000ff00000000fd00000001000000000000021000000579fc0200000003fb0000001600430061006d0065007200610049006d00610067006501000000470000007d0000002f00fffffffb000000100044006900730070006c00610079007301000000cb000002f7000000f100fffffffb0000000a0056006900650077007301000003c9000001f7000000c200ffffff000002e90000057900000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
   Views:
     collapsed: false
-  Width: 1440
-  X: 48
-  Y: 92
+  Width: 1280
+  X: 3200
+  Y: 0

@@ -83,13 +83,14 @@ private:
   double margin_;
   int allocate_num_;
   double astar_clearance_radius_;
+  double astar_safety_margin_;
   double astar_clearance_weight_;
   double astar_clearance_cap_;
   double astar_clearance_decay_rate_;
-  double MPC_safety_margin_;
   double tie_breaker_;
   double resolution_, inv_resolution_;
   Eigen::Vector3d map_size_3d_, origin_;
   std::shared_ptr<VoxelMap> map_;
   rclcpp::Logger logger_;
+  int step_count = 0;
 };

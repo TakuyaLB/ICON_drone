@@ -49,7 +49,7 @@ def launch_setup(context, *args, **kwargs):
         "sdf_map/map_size_x": float(lc("map_size_x_")),
         "sdf_map/map_size_y": float(lc("map_size_y_")),
         "sdf_map/map_size_z": float(lc("map_size_z_")),
-        "sdf_map/obstacles_inflation": 0.45,
+        "sdf_map/obstacles_inflation": 0.3,
         "sdf_map/local_bound_inflate": 0.2,
         "sdf_map/local_map_mvarin": 50,
         "sdf_map/ground_height": -1.0,
@@ -309,12 +309,12 @@ def generate_launch_description():
     return LaunchDescription(
         [
             # !!! NOTE: The map boundaries need to match those in the init.yaml file used by MPC
-            DeclareLaunchArgument("map_size_x_", default_value="12.0"),
-            DeclareLaunchArgument("box_min_x", default_value="-6.0"),
-            DeclareLaunchArgument("box_max_x", default_value="6.0"),
-            DeclareLaunchArgument("map_size_y_", default_value="10.0"),
-            DeclareLaunchArgument("box_min_y", default_value="-5.0"),
-            DeclareLaunchArgument("box_max_y", default_value="5.0"),
+            DeclareLaunchArgument("map_size_x_", default_value="15.0"),
+            DeclareLaunchArgument("box_min_x", default_value="-7.5"),
+            DeclareLaunchArgument("box_max_x", default_value="7.5"),
+            DeclareLaunchArgument("map_size_y_", default_value="12.0"),
+            DeclareLaunchArgument("box_min_y", default_value="-6.0"),
+            DeclareLaunchArgument("box_max_y", default_value="6.0"),
             DeclareLaunchArgument("map_size_z_", default_value="3.5"),
             DeclareLaunchArgument("box_min_z", default_value="-0.5"),
             DeclareLaunchArgument("box_max_z", default_value="3.0"),

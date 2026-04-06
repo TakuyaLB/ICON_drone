@@ -37,7 +37,7 @@ namespace ctrl_manager
     void handleExecutingState();
     void handleSafetyHoveringState();
     void handleLandingState();
-    void hover();
+    void hover(const Eigen::VectorXd& ref_state_hover);
     bool checkInsideMap(Eigen::Vector3d pos);
     double normalizeYaw(double yaw);
     double wrapTargetYaw(double target_yaw, double current_yaw);
@@ -79,9 +79,12 @@ namespace ctrl_manager
     std::vector<Eigen::VectorXd> path9d_;           // local path in 9D (pos, pos_dot, attitude)
     std::vector<Eigen::Vector3d> prior_local_path_; // local path from previous planning cycle
     std::vector<Eigen::Vector4d> travelled_traj_;   // the traj that has been executed
+    Eigen::VectorXd ref_state_hover_;
     bool map_flag_ = false;
     bool gazebo_ready_flag_ = false;
     bool local_planner_flag_ = false;
+    bool prior_planner_flag_ = false;
+    bool prior_controller_flag_ = false;
     bool MPC_flag_ = false;        // whether the last MPC optimization was successful
     bool print_time_flag_ = false; // whether to print timing information
     double path_planning_timer_ = 0.0;

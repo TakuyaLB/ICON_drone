@@ -45,6 +45,7 @@ namespace ctrl_manager
 
     local_path_.push_back(Eigen::Vector3d::Zero());
     prior_local_path_ = local_path_;
+    ref_state_hover_ = Eigen::VectorXd::Zero(params.sys_params.state_dim);
 
     dyna_obstacles_.clear();
     square_path_.clear();
@@ -126,9 +127,19 @@ namespace ctrl_manager
       }
 
       // Check if map is valid
-      if (!map_flag_) {
+      if (map_flag_) {
+        prior_planner_flag_ = true;
+      } else {
         RCLCPP_WARN_NODE("[FSM] No valid map, hover at current position");
-        hover();
+        if (prior_planner_flag_) {
+          ref_state_hover_ << current_state_(0),
+            current_state_(1),
+            current_state_(2),
+            0.0, 0.0, 0.0,
+            0.0, 0.0, current_state_(8);
+          prior_planner_flag_ = false;
+        }
+        hover(ref_state_hover_);
         rate.sleep();
         continue;
       }
@@ -138,21 +149,27 @@ namespace ctrl_manager
       // compute local path (choose getAstarPath or getPotentialFieldPath)
       local_planner_flag_ = path_planner_ptr_->getAstarPath(current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_, dyna_obstacles_);
       if (local_planner_flag_) {
+        prior_planner_flag_ = true;
         prior_local_path_ = local_path_;
         prior_s_ = 0.0;
-        // if (current_status_ != ctrl_manager::INIT) {
-        //   if (sfc_ptr_->getSFC(sfc_polys_, local_path_)) {
-        //   } else {
-        //     sfc_polys_.clear();
-        //   }
-        // }
-
+        if (current_status_ != ctrl_manager::INIT) {
+          // if (sfc_ptr_->getSFC(sfc_polys_, local_path_)) {
+          // } else {
+          //   sfc_polys_.clear();
+          // }
+        }
       } else {
         if (current_status_ != ctrl_manager::INIT) {
-          local_path_.clear();
-          local_path_.push_back(current_state_.head<3>());
+          // first time planner fails
+          if (prior_planner_flag_) {
+            local_path_.clear();
+            local_path_.push_back(current_state_.head<3>());
+            prior_local_path_ = local_path_;
+            prior_planner_flag_ = false;
+          }
+          local_path_ = prior_local_path_;
           sfc_polys_.clear();
-          RCLCPP_WARN_NODE("Local path planning failed at %.1f, %.1f, %.1f, %.1f, use prior path", current_state_(0), current_state_(1), current_state_(2), current_state_(8));
+          RCLCPP_WARN_NODE("Local path planning failed at %.1f, %.1f, %.1f, %.1f", current_state_(0), current_state_(1), current_state_(2), current_state_(8));
         }
       }
 
@@ -172,14 +189,25 @@ namespace ctrl_manager
       }
       std::tie(ctrl_cmd_, predicted_poses_, MPC_flag_) = controller_ptr_->getMPCCommand(current_state_, ref_state_, MPC_safety_margin_);
       controller_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_timer).count() * 1000.0 - path_planning_timer_ - governor_timer_;
-      if (!MPC_flag_) {
-        hover();
+      if (MPC_flag_) {
+        prior_controller_flag_ = true;
+      } else {
+        if (prior_controller_flag_ && current_status_ != ctrl_manager::INIT) {
+          // ref_state_hover_ << current_state_(0),
+          //   current_state_(1),
+          //   current_state_(2),
+          //   0.0, 0.0, 0.0,
+          //   0.0, 0.0, current_state_(8);
+          ref_state_hover_ << ref_state_;
+          prior_controller_flag_ = false;
+        }
+        hover(ref_state_hover_);
         prior_s_ = 0.0;
         if (current_status_ != ctrl_manager::INIT) {
           checkOccupancy(current_state_, "Current state");
           checkOccupancy(next_pos_and_yaw_, "Next target");
           checkCollision();
-          RCLCPP_WARN_NODE("MPC failed at %.1f, %.1f, %.1f, %.1f, hover", current_state_(0), current_state_(1), current_state_(2), current_state_(8));
+          RCLCPP_WARN_NODE("MPC failed at %.1f, %.1f, %.1f, %.1f, hover at %.1f, %.1f, %.1f, %.1f", current_state_(0), current_state_(1), current_state_(2), current_state_(8), ref_state_hover_(0), ref_state_hover_(1), ref_state_hover_(2), ref_state_hover_(8));
         }
       }
 
@@ -240,16 +268,19 @@ namespace ctrl_manager
   void ControllerManager::handleInitState()
   {
     // initial rotation
-    if (count_init_rotation_ < 6) {
+    if (count_init_rotation_ < 7) {
       double target_yaw = 2 * M_PI / 6 * static_cast<double>(count_init_rotation_);
       target_yaw = wrapTargetYaw(target_yaw, current_state_(8));
       next_pos_and_yaw_ = Eigen::Vector4d(0.0, 0.0, 1.0, target_yaw);
-
-      if (abs(normalizeYaw(current_state_(8) - next_pos_and_yaw_(3))) < 0.1) {
+      ref_state_hover_ = next_pos_and_yaw_;
+      if (
+        (abs(normalizeYaw(current_state_(8) - next_pos_and_yaw_(3))) + (current_state_.head<3>() - next_pos_and_yaw_.head<3>()).norm()) < 0.1) {
         count_init_rotation_++;
       }
     } else {
-      next_pos_and_yaw_ = Eigen::Vector4d(0.0, 0.0, 1.0, 0.0);
+      // move forward into free space after init rotation
+      next_pos_and_yaw_ = Eigen::Vector4d(0.5, 0.0, 1.0, 0.0);
+      ref_state_hover_ = next_pos_and_yaw_;
     }
 
     local_path_.clear();
@@ -263,15 +294,8 @@ namespace ctrl_manager
   void ControllerManager::handleSafetyHoveringState() {}
   void ControllerManager::handleLandingState() {}
 
-  void ControllerManager::hover()
+  void ControllerManager::hover(const Eigen::VectorXd& ref_state_hover)
   {
-    Eigen::VectorXd ref_state_hover(9);
-    ref_state_hover << current_state_(0),
-      current_state_(1),
-      current_state_(2),
-      0.0, 0.0, 0.0,
-      0.0, 0.0, current_state_(8);
-
     ctrl_cmd_ = controller_ptr_->getLQRCommand(current_state_, ref_state_hover);
     topic_manager_ptr_->publishThrustAndOmega(ctrl_cmd_);
   }

@@ -88,6 +88,7 @@ namespace utilities
     double astar_max_search_time;
     int astar_allocate_num;
     double astar_clearance_radius;
+    double astar_safety_margin;
     double astar_clearance_weight;
     double astar_clearance_cap;
     double astar_clearance_decay_rate;
