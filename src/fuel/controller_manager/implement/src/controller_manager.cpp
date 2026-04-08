@@ -167,18 +167,7 @@ namespace ctrl_manager
       bool need_replan = !local_planner_flag_ || target_changed || map_changed;
       if (need_replan) {
         // compute local path (planner selected by path_planner_choice in init.yaml)
-        if (path_planner_choice_ == "rrt") {
-          local_planner_flag_ = path_planner_ptr_->getRRTPath(current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_, dyna_obstacles_);
-        } else if (path_planner_choice_ == "rrt_star") {
-          local_planner_flag_ = path_planner_ptr_->getRRTStarPath(current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_, dyna_obstacles_);
-        } else if (path_planner_choice_ == "astar") {
-          local_planner_flag_ = path_planner_ptr_->getAstarPath(current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_, dyna_obstacles_);
-        } else if (path_planner_choice_ == "potential_field") {
-          local_planner_flag_ = path_planner_ptr_->getPotentialFieldPath(current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_);
-        } else {
-          RCLCPP_ERROR_NODE("Unknown path_planner_choice: %s, falling back to RRT", path_planner_choice_.c_str());
-          local_planner_flag_ = path_planner_ptr_->getRRTPath(current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_, dyna_obstacles_);
-        }
+        local_planner_flag_ = path_planner_ptr_->getPath(path_planner_choice_, current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_, dyna_obstacles_);
         if (local_planner_flag_) {
           prior_local_path_ = local_path_;
           prior_target_ = next_pos_and_yaw_;

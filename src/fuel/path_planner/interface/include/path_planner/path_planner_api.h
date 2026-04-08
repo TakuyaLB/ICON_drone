@@ -15,14 +15,14 @@ class PathPlanner
 {
 public:
   PathPlanner(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> map, const rclcpp::Logger& logger);
-  bool getRRTPath(const Eigen::Vector3d start_pt, const Eigen::Vector3d end_pt,
-                  std::vector<Eigen::Vector3d>& path,
-                  const std::vector<Eigen::Vector3d>& dyna_obstacles = {});
-  bool getRRTStarPath(const Eigen::Vector3d start_pt, const Eigen::Vector3d end_pt,
-                      std::vector<Eigen::Vector3d>& path,
-                      const std::vector<Eigen::Vector3d>& dyna_obstacles = {});
-  bool getPotentialFieldPath(const Eigen::Vector3d start_pt, const Eigen::Vector3d end_pt, std::vector<Eigen::Vector3d>& path);
-  bool getAstarPath(const Eigen::Vector3d start_pt, const Eigen::Vector3d end_pt, std::vector<Eigen::Vector3d>& path, std::vector<Eigen::Vector3d> dyna_obstacles);
+
+  /// Unified entry point: dispatches to the planner selected by @p choice
+  /// ("rrt", "rrt_star", "astar", "potential_field").
+  bool getPath(const std::string& choice,
+               const Eigen::Vector3d start_pt, const Eigen::Vector3d end_pt,
+               std::vector<Eigen::Vector3d>& path,
+               const std::vector<Eigen::Vector3d>& dyna_obstacles = {});
+
   int getInflateOccupancy(const Eigen::Vector3d& pos);
 
 private:

@@ -18,39 +18,29 @@ PathPlanner::PathPlanner(const utilities::AllParams& params, const std::shared_p
   RCLCPP_INFO(logger, "PotentialField initialized");
 }
 
-bool PathPlanner::getRRTPath(const Eigen::Vector3d start_pt, const Eigen::Vector3d end_pt,
-                             std::vector<Eigen::Vector3d>& path,
-                             const std::vector<Eigen::Vector3d>& dyna_obstacles)
+bool PathPlanner::getPath(const std::string& choice,
+                          const Eigen::Vector3d start_pt, const Eigen::Vector3d end_pt,
+                          std::vector<Eigen::Vector3d>& path,
+                          const std::vector<Eigen::Vector3d>& dyna_obstacles)
 {
-  return rrt_planner_ptr_->search(start_pt, end_pt, /*use_rrt_star=*/false, path, dyna_obstacles);
-}
-
-bool PathPlanner::getRRTStarPath(const Eigen::Vector3d start_pt, const Eigen::Vector3d end_pt,
-                                 std::vector<Eigen::Vector3d>& path,
-                                 const std::vector<Eigen::Vector3d>& dyna_obstacles)
-{
-  return rrt_planner_ptr_->search(start_pt, end_pt, /*use_rrt_star=*/true, path, dyna_obstacles);
-}
-
-bool PathPlanner::getPotentialFieldPath(const Eigen::Vector3d start_pt,
-                                        const Eigen::Vector3d end_pt,
-                                        std::vector<Eigen::Vector3d>& path)
-{
-  path.clear();
-  if (potential_field_ptr_->calcNavField(start_pt, end_pt, path)) {
-    return true;
+  if (choice == "rrt") {
+    return rrt_planner_ptr_->search(start_pt, end_pt, /*use_rrt_star=*/false, path, dyna_obstacles);
+  } else if (choice == "rrt_star") {
+    return rrt_planner_ptr_->search(start_pt, end_pt, /*use_rrt_star=*/true, path, dyna_obstacles);
+  } else if (choice == "astar") {
+    astar_ptr_->reset();
+    if (astar_ptr_->search(start_pt, end_pt, std::vector<Eigen::Vector3d>(dyna_obstacles))) {
+      path = astar_ptr_->getPath();
+      return true;
+    }
+    return false;
+  } else if (choice == "potential_field") {
+    path.clear();
+    return potential_field_ptr_->calcNavField(start_pt, end_pt, path);
+  } else {
+    RCLCPP_ERROR(logger_, "Unknown path_planner_choice: %s, falling back to RRT", choice.c_str());
+    return rrt_planner_ptr_->search(start_pt, end_pt, /*use_rrt_star=*/false, path, dyna_obstacles);
   }
-  return false;
-}
-
-bool PathPlanner::getAstarPath(const Eigen::Vector3d start_pt, const Eigen::Vector3d end_pt, std::vector<Eigen::Vector3d>& path, std::vector<Eigen::Vector3d> dyna_obstacles)
-{
-  astar_ptr_->reset();
-  if (astar_ptr_->search(start_pt, end_pt, dyna_obstacles)) {
-    path = astar_ptr_->getPath();
-    return true;
-  }
-  return false;
 }
 
 int PathPlanner::getInflateOccupancy(const Eigen::Vector3d& pos)
