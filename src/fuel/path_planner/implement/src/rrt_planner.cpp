@@ -43,6 +43,10 @@ bool RRTPlanner::isStateValid(const Eigen::Vector3d& pos) const
   if (map_->getInflateOccupancy(pos) != 0)
     return false; // 0 = free, anything else = occupied / unknown
 
+  // static obstacles — enforce additional safety margin via signed distance
+  if (map_->getDistance(pos) < safety_margin_)
+    return false;
+
   // dynamic obstacles
   for (const auto& obs : dyna_obstacles_) {
     if ((pos - obs).norm() < dyna_obstacle_radius_)

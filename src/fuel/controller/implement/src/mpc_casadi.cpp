@@ -266,11 +266,7 @@ casadi::Function MPCCasadi::getSDFMap()
   return SDF;
 }
 
-// obstacle repulsion cost: penalizes predicted positions that are closer than
-// repulsion_threshold_ to an obstacle using a quadratic * exponential penalty;
-// cost_repulsion = sum_{k=0}^{N} w_rep * (d_thresh - dist_k)^2 * exp(alpha * (d_thresh - dist_k))
-// The quadratic factor ensures C1 continuity at the threshold boundary,
-// while the exponential factor causes the cost to blow up near obstacles.
+// penalizes predicted positions that are too close to obstacles
 casadi::SX MPCCasadi::getRepulsionCost(casadi::Function SDF)
 {
   casadi::SX repulsion_cost = 0.0;
@@ -279,7 +275,7 @@ casadi::SX MPCCasadi::getRepulsionCost(casadi::Function SDF)
     casadi::SX dist = SDF(pos)[0];
     casadi::SX diff = repulsion_threshold_ - dist;
     repulsion_cost += casadi::SX::if_else(diff > 0,
-                                          repulsion_weight_ * diff * diff * casadi::SX::exp(repulsion_alpha_ * diff),
+                                          repulsion_weight_ * casadi::SX::exp(-repulsion_alpha_ * diff),
                                           0.0);
   }
   return repulsion_cost;
