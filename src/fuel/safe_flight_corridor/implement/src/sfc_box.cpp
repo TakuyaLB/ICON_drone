@@ -30,7 +30,7 @@ void SFCBox::initializeSFCBoxParams()
   RCLCPP_INFO(logger_, "  Cube margin: %.3f m", sfc_box_params_.cube_margin);
   RCLCPP_INFO(logger_, "  Max inflate iterations: %d", sfc_box_params_.max_inflate_iter);
   RCLCPP_INFO(logger_, "  Max velocity: %.2f m/s", sfc_box_params_.max_vel);
-  RCLCPP_INFO(logger_, "  Max acceleration: %.2f m/s²", sfc_box_params_.max_acc);
+  RCLCPP_INFO(logger_, "  Max acceleration: %.2f m/s^2", sfc_box_params_.max_acc);
 }
 
 bool SFCBox::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,

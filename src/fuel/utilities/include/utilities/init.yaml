@@ -10,6 +10,7 @@ MPC_safety_margin: 0.30 # MPC safety margin after the rotational init for mappin
 timeout_map_init: 1.0 # for initialization of map (s); the map update timeout is inverse of map_update_freq
 print_time_flag: true # print time for each component of controller loop
 dynamic_obs_inflation: [0.3, 0.3, 1.15] # dynamic obstacle inflation radius for occupancy_buffer_inflate_[m]
+path_planner_choice: "rrt" # which path planner to use: "rrt", "rrt_star", "astar", "potential_field"
 
 # system parameters
 g: 9.81 # gravitational acceleration
@@ -41,6 +42,9 @@ state_max:
 N: 10
 Q_MPC_diagonal: [1, 1, 1, 0.5, 0.5, 0.5, 1, 1, 1]
 R_MPC_diagonal: [0.5, 1, 1, 1]
+repulsion_weight: 10.0       # weight for obstacle repulsion cost in the MPC objective
+repulsion_threshold: 1.0     # distance (m) below which the repulsion cost activates
+repulsion_alpha: 3.0         # exponential steepness (larger = sharper cost increase near obstacles)
 
 # governor parameters
 scale_factor_thrust:       2.0
@@ -59,15 +63,24 @@ pot_field_static_safety_margin: 0.5 # influence margin and static safety margin 
 pot_field_circulation_gain: 0.4 # cannot be negative
 pot_field_max_iter: 1000
 
-astar_resolution: 0.2
+astar_resolution: 0.3
 astar_lambda_heu: 1000.0
-astar_max_search_time: 0.001
-astar_allocate_num: 1000000
-astar_clearance_radius: 0.0 # For dynamic obstacles
+astar_max_search_time: 0.01
+astar_allocate_num: 10000000
+astar_clearance_radius: 0.3 # For dynamic obstacles
 astar_safety_margin: 0.30 # For all obstacles
 astar_clearance_weight: 2000.0
 astar_clearance_cap: 100000.0
 astar_clearance_decay_rate: 0.9
+
+# RRT / RRT* parameters
+rrt_range: 1.0               # max extension step size (m)
+rrt_goal_bias: 0.05           # probability of sampling the goal [0,1]
+rrt_goal_radius: 0.3          # tolerance around the goal (m)
+rrt_resolution: 0.1           # collision-checking resolution (m)
+rrt_max_solve_time: 0.05      # time budget for planning (s)
+rrt_safety_margin: 0.30       # safety margin for dynamic obstacle inflation (m)
+rrt_simplify_path: true        # run OMPL path simplification (shortcut + smooth)
 
 # safe flight corridor parameters
 # Algorithm selection: 0 = SFCPolyH (polyhedron-based), 1 = SFCBox (box-based from SFCBox)

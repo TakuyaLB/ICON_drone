@@ -1,32 +1,35 @@
 #include "astar.h"
 #include "potential_field.h"
-#include "rrtstar.h"
+#include "rrt_planner.h"
 #include <iostream>
 #include <path_planner/path_planner_api.h>
 
 // for the path planner functions, need to see how we are going to pass in the map
 
-PathPlanner::PathPlanner(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> map, const rclcpp::Logger& logger) : map_(map)
+PathPlanner::PathPlanner(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> map, const rclcpp::Logger& logger)
+: map_(map), logger_(logger)
 {
   params_ = params;
   astar_ptr_ = std::make_shared<Astar>(params, map, logger);
   RCLCPP_INFO(logger, "Astar initialized");
-  rrtstar_ptr_ = std::make_shared<RRTstar>(map);
-  RCLCPP_INFO(logger, "RRTstar initialized");
+  rrt_planner_ptr_ = std::make_shared<RRTPlanner>(params, map, logger);
+  RCLCPP_INFO(logger, "RRTPlanner (RRT / RRT*) initialized");
   potential_field_ptr_ = std::make_shared<PotentialField>(map, logger, params);
   RCLCPP_INFO(logger, "PotentialField initialized");
 }
 
-bool PathPlanner::getRRTPath(const Eigen::Vector3d start_pt, const Eigen::Vector3d end_pt, std::vector<Eigen::Vector3d>& path)
+bool PathPlanner::getRRTPath(const Eigen::Vector3d start_pt, const Eigen::Vector3d end_pt,
+                             std::vector<Eigen::Vector3d>& path,
+                             const std::vector<Eigen::Vector3d>& dyna_obstacles)
 {
-  path.clear(); // Clear the path vector before searching
-  if (rrtstar_ptr_->search(start_pt, end_pt) == 1) {
-    path = rrtstar_ptr_->shortestPath_;
-    std::cout << "getRRTPath succeed with path size: " << path.size() << std::endl;
-    return true;
-  }
-  std::cout << "getRRTPath failed" << std::endl;
-  return false;
+  return rrt_planner_ptr_->search(start_pt, end_pt, /*use_rrt_star=*/false, path, dyna_obstacles);
+}
+
+bool PathPlanner::getRRTStarPath(const Eigen::Vector3d start_pt, const Eigen::Vector3d end_pt,
+                                 std::vector<Eigen::Vector3d>& path,
+                                 const std::vector<Eigen::Vector3d>& dyna_obstacles)
+{
+  return rrt_planner_ptr_->search(start_pt, end_pt, /*use_rrt_star=*/true, path, dyna_obstacles);
 }
 
 bool PathPlanner::getPotentialFieldPath(const Eigen::Vector3d start_pt,
@@ -48,15 +51,6 @@ bool PathPlanner::getAstarPath(const Eigen::Vector3d start_pt, const Eigen::Vect
     return true;
   }
   return false;
-}
-
-void PathPlanner::setRRTStarParams(double eta, double goal_radius, double resolution)
-{
-  // rrtstar_ptr_->g_ = g;
-  // rrtstar_ptr_->eta_ = eta;
-  rrtstar_ptr_->tuneConstants(eta);
-  rrtstar_ptr_->setGoalRadius(goal_radius);
-  rrtstar_ptr_->setResolution(resolution);
 }
 
 int PathPlanner::getInflateOccupancy(const Eigen::Vector3d& pos)

@@ -17,7 +17,8 @@ public:
             const rclcpp::Logger& logger);
   std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, bool>
   getMPCCommand(const Eigen::VectorXd& current_state,
-                const Eigen::VectorXd& ref_state, double safety_margin);
+                const Eigen::VectorXd& ref_state, double safety_margin,
+                double repulsion_weight);
 
 private:
   casadi::DM eigenToCasadi(const Eigen::MatrixXd& eigen_matrix);
@@ -30,7 +31,9 @@ private:
                                double MPC_max_time);
   casadi::SX getDecisionVar();
   casadi::SX getCost(const casadi::SX& ref_state);
-  void setObstacleAvoidanceConstr();
+  casadi::Function getSDFMap();
+  casadi::SX getRepulsionCost(casadi::Function SDF);
+  void setObstacleAvoidanceConstr(casadi::Function SDF);
   void setStateSpaceConstr(const Eigen::VectorXd& current_state, const Eigen::VectorXd& ref_state);
   void setTerminalConstr(const Eigen::VectorXd& current_state,
                          const Eigen::VectorXd& ref_state,
@@ -50,6 +53,7 @@ private:
   double zero_threshold_;
   double equilib_yaw_interval_;
   double agent_size_, MPC_safety_margin_ = 0.0;
+  double repulsion_weight_, repulsion_threshold_, repulsion_alpha_;
   std::shared_ptr<DynamicSafetyMargin> DSM_ptr_;
   std::shared_ptr<VoxelMap> voxel_map_ptr_;
   rclcpp::Logger logger_;
@@ -61,6 +65,7 @@ private:
 
   // non-constant variables
   casadi::SXDict MPC_NLP_;
+  casadi::SX base_cost_; // tracking cost (without repulsion), computed once in the constructor
   casadi::DMDict solver_args_;
   casadi::DM prev_optimal_solution_;
 };

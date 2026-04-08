@@ -24,9 +24,6 @@ int main(int argc, char** argv)
   ctrl_manager::ControllerManager controller_manager(node, params);
   RCLCPP_INFO(node->get_logger(), "controller_manager instantiated");
 
-  controller_manager.start();
-  RCLCPP_INFO(node->get_logger(), "Controller manager started");
-
   rclcpp::spin(node);
 
   controller_manager.stop();

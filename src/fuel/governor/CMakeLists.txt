@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.8)
 project(governor)
 
-set(CMAKE_BUILD_TYPE "Release")
+set(CMAKE_BUILD_TYPE "RelWithDebInfo")
 set(CMAKE_CXX_STANDARD 14)
-set(CMAKE_CXX_FLAGS_RELEASE "-O3 -Wall")
+set(CMAKE_CXX_FLAGS_RELEASE "-O2 -g -Wall")
 
 find_package(ament_cmake REQUIRED)
 find_package(Eigen3 REQUIRED)

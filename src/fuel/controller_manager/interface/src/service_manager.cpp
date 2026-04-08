@@ -120,6 +120,10 @@ namespace ctrl_manager
 
     // Wait until ready or timeout
     while (rclcpp::ok() && std::chrono::steady_clock::now() < deadline) {
+      if (!fut.valid()) {
+        RCLCPP_ERROR(node_->get_logger(), "Failed to create future for MapData request");
+        return false;
+      }
       if (fut.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::ready) {
         ready = true;
         break;
@@ -147,6 +151,10 @@ namespace ctrl_manager
     // TODO move from resp instead of copying?
     // NOTE this may be unnecessary due to compiler optimizations
     auto resp = fut.get();
+    if (!resp) {
+      RCLCPP_ERROR(node_->get_logger(), "resp not ready");
+      return false;
+    }
     std::lock_guard<std::mutex> lk(cache_mtx_);
     occupancy_buffer = resp->occupancy_buffer;
     occupancy_buffer_inflate = resp->occupancy_buffer_inflate;

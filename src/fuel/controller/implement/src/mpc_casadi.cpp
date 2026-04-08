@@ -23,6 +23,9 @@ MPCCasadi::MPCCasadi(const utilities::AllParams& params,
   equilib_yaw_interval_(params.sys_params.equilib_yaw_interval),
   agent_size_(params.sys_params.agent_size),
   DSM_ptr_(DSM_ptr),
+  repulsion_weight_(params.MPC_params.repulsion_weight),
+  repulsion_threshold_(params.MPC_params.repulsion_threshold),
+  repulsion_alpha_(params.MPC_params.repulsion_alpha),
   voxel_map_ptr_(voxel_map_ptr),
   logger_(logger), // std::cout and std::ofstream sometimes doesn't work
   SDF_layout_(3),
@@ -42,7 +45,8 @@ MPCCasadi::MPCCasadi(const utilities::AllParams& params,
 // outputs the control input, the predicted trajectory and whether or not the optimization was successful
 std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, bool>
 MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
-                         const Eigen::VectorXd& ref_state, double safety_margin)
+                         const Eigen::VectorXd& ref_state, double safety_margin,
+                         double repulsion_weight)
 {
   // --- IMPORTANT STUFF ---
   // TODO use column-major format for distance buffers for the SDF map (I think we just have to modify
@@ -61,15 +65,18 @@ MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
   // TODO replace local variables with member variables to reduce memory allocation overhead
 
   MPC_safety_margin_ = safety_margin;
+  repulsion_weight_ = repulsion_weight; // updated at runtime (0 during init, configured value after init)
   casadi::DM ref_state_casadi = eigenToCasadi(ref_state);
   casadi::DM current_state_casadi = eigenToCasadi(current_state);
 
-  setObstacleAvoidanceConstr();
+  casadi::Function SDF = getSDFMap();
+  setObstacleAvoidanceConstr(SDF);
   setStateSpaceConstr(current_state, ref_state);
   setTerminalConstr(current_state, ref_state, ref_state_casadi);
 
-  // update the constraints and solver
+  // update the constraints, repulsion cost and solver
   MPC_NLP_["g"] = constraints_;
+  MPC_NLP_["f"] = base_cost_ + getRepulsionCost(SDF); // add obstacle repulsion cost (depends on current SDF)
   casadi::Function solver = casadi::nlpsol("solver", "ipopt", MPC_NLP_, solver_options_);
 
   // pass the current state and reference state along and compute the initial guess
@@ -210,7 +217,8 @@ void MPCCasadi::initNLPAndSolverOptions(const casadi::SX& current_state,
 {
   // the NLP and solver options
   MPC_NLP_["x"] = getDecisionVar();
-  MPC_NLP_["f"] = getCost(ref_state);
+  base_cost_ = getCost(ref_state);
+  MPC_NLP_["f"] = base_cost_;
   MPC_NLP_["p"] = casadi::SX::vertcat({current_state, ref_state});
   solver_options_["ipopt.print_level"] = 2; // IPOPT-specific option
   solver_options_["ipopt.max_cpu_time"] = MPC_max_time;
@@ -250,13 +258,37 @@ casadi::SX MPCCasadi::getCost(const casadi::SX& ref_state)
   return cost;
 }
 
-// obstacle avoidance constraints via an SDF;
-// casadi::interpolant takes its arguments by value and not by reference
-void MPCCasadi::setObstacleAvoidanceConstr()
+casadi::Function MPCCasadi::getSDFMap()
 {
   std::vector<double> SDF_map =
     voxel_map_ptr_->rowMajorToColumnMajor(voxel_map_ptr_->getSDFMapDistBuffer(), voxel_map_ptr_);
-  casadi::Function SDF = casadi::interpolant("SDF", "linear", SDF_layout_, SDF_map);
+  casadi::Function SDF = casadi::interpolant("SDF_repulsion", "linear", SDF_layout_, SDF_map);
+  return SDF;
+}
+
+// obstacle repulsion cost: penalizes predicted positions that are closer than
+// repulsion_threshold_ to an obstacle using a quadratic * exponential penalty;
+// cost_repulsion = sum_{k=0}^{N} w_rep * (d_thresh - dist_k)^2 * exp(alpha * (d_thresh - dist_k))
+// The quadratic factor ensures C1 continuity at the threshold boundary,
+// while the exponential factor causes the cost to blow up near obstacles.
+casadi::SX MPCCasadi::getRepulsionCost(casadi::Function SDF)
+{
+  casadi::SX repulsion_cost = 0.0;
+  for (int i = 0; i <= N_; i++) {
+    casadi::SX pos = predicted_states_(casadi::Slice(0, 3), i);
+    casadi::SX dist = SDF(pos)[0];
+    casadi::SX diff = repulsion_threshold_ - dist;
+    repulsion_cost += casadi::SX::if_else(diff > 0,
+                                          repulsion_weight_ * diff * diff * casadi::SX::exp(repulsion_alpha_ * diff),
+                                          0.0);
+  }
+  return repulsion_cost;
+}
+
+// obstacle avoidance constraints via an SDF;
+// casadi::interpolant takes its arguments by value and not by reference
+void MPCCasadi::setObstacleAvoidanceConstr(casadi::Function SDF)
+{
   for (int i = 0; i < N_; i++) {
     casadi::SX pos = predicted_states_(casadi::Slice(0, 3), i);
     constraints_(i) = SDF(pos)[0] - MPC_safety_margin_; // SDF(pos) returns a std::vector<casadi::SX>

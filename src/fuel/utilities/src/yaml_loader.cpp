@@ -59,6 +59,7 @@ namespace utilities
     params.tunning_params.timeout_map_init = config["timeout_map_init"].as<double>();
     params.tunning_params.print_time_flag = config["print_time_flag"].as<bool>();
     params.tunning_params.dynamic_obs_inflation = config["dynamic_obs_inflation"].as<Eigen::VectorXd>();
+    params.tunning_params.path_planner_choice = config["path_planner_choice"].as<std::string>();
   }
 
   void loadSysParams(AllParams& params, const YAML::Node& config)
@@ -143,6 +144,9 @@ namespace utilities
     params.MPC_params.Q_matrix = Q_diag.asDiagonal();
     Eigen::VectorXd R_diag = config["R_MPC_diagonal"].as<Eigen::VectorXd>();
     params.MPC_params.R_matrix = R_diag.asDiagonal();
+    params.MPC_params.repulsion_weight = config["repulsion_weight"].as<double>();
+    params.MPC_params.repulsion_threshold = config["repulsion_threshold"].as<double>();
+    params.MPC_params.repulsion_alpha = config["repulsion_alpha"].as<double>();
     computeMPCParams(params);
   }
 
@@ -297,6 +301,15 @@ namespace utilities
     params.path_planner_params.astar_clearance_weight = config["astar_clearance_weight"].as<double>();
     params.path_planner_params.astar_clearance_cap = config["astar_clearance_cap"].as<double>();
     params.path_planner_params.astar_clearance_decay_rate = config["astar_clearance_decay_rate"].as<double>();
+
+    // RRT / RRT* parameters
+    params.path_planner_params.rrt_range = config["rrt_range"].as<double>();
+    params.path_planner_params.rrt_goal_bias = config["rrt_goal_bias"].as<double>();
+    params.path_planner_params.rrt_goal_radius = config["rrt_goal_radius"].as<double>();
+    params.path_planner_params.rrt_resolution = config["rrt_resolution"].as<double>();
+    params.path_planner_params.rrt_max_solve_time = config["rrt_max_solve_time"].as<double>();
+    params.path_planner_params.rrt_safety_margin = config["rrt_safety_margin"].as<double>();
+    params.path_planner_params.rrt_simplify_path = config["rrt_simplify_path"].as<bool>();
   }
 
   void loadSFCParams(AllParams& params, const YAML::Node& config)

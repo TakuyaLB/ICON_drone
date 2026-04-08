@@ -64,6 +64,9 @@ namespace utilities
     Eigen::MatrixXd quadratic_weight;
     Eigen::VectorXd decision_var_lower_bound;
     Eigen::VectorXd decision_var_upper_bound;
+    double repulsion_weight;    // weight for the obstacle repulsion cost
+    double repulsion_threshold; // distance threshold below which the repulsion cost activates (m)
+    double repulsion_alpha;     // exponential steepness for repulsion cost (larger = sharper near obstacles)
   };
 
   struct GovernorParams {
@@ -92,6 +95,14 @@ namespace utilities
     double astar_clearance_weight;
     double astar_clearance_cap;
     double astar_clearance_decay_rate;
+    // RRT / RRT* parameters
+    double rrt_range;          // max extension step size (eta)
+    double rrt_goal_bias;      // probability of sampling the goal [0,1]
+    double rrt_goal_radius;    // tolerance around the goal (m)
+    double rrt_resolution;     // collision-checking resolution (m)
+    double rrt_max_solve_time; // time budget for planning (s)
+    double rrt_safety_margin;  // safety margin for obstacle inflation (m)
+    bool rrt_simplify_path;    // run OMPL path simplification
   };
 
   struct TunningParams {
@@ -106,6 +117,7 @@ namespace utilities
     bool use_FUEL;                         // whether to use FUEL high level command for PX4 (next_viewpoint)
     bool print_time_flag;                  // print time for each component of controller loop
     Eigen::VectorXd dynamic_obs_inflation; // dynamic obstacle inflation radius [m]
+    std::string path_planner_choice;       // "rrt", "rrt_star", "astar", or "potential_field"
   };
 
   // Safe Flight Corridor data structures

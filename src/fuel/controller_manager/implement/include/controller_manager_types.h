@@ -7,6 +7,8 @@
   RCLCPP_INFO_STREAM(node_->get_logger(), __VA_ARGS__)
 #define RCLCPP_WARN_NODE(...) \
   RCLCPP_WARN(node_->get_logger(), __VA_ARGS__)
+#define RCLCPP_ERROR_NODE(...) \
+  RCLCPP_ERROR(node_->get_logger(), __VA_ARGS__)
 
 #include <Eigen/Core>
 #include <Eigen/Geometry>

@@ -80,7 +80,10 @@ namespace ctrl_manager
     std::vector<Eigen::Vector3d> prior_local_path_; // local path from previous planning cycle
     std::vector<Eigen::Vector4d> travelled_traj_;   // the traj that has been executed
     Eigen::VectorXd ref_state_hover_;
-    bool map_flag_ = false;
+    Eigen::Vector4d prior_target_{Eigen::Vector4d::Zero()}; // target from last planning cycle (for change detection)
+    size_t prior_map_version_for_plan_ = 0;                 // map version when the current path was planned
+    std::atomic<bool> map_flag_{false};
+    std::atomic<bool> map_visual_flag_{false};
     bool gazebo_ready_flag_ = false;
     bool local_planner_flag_ = false;
     bool prior_planner_flag_ = false;
@@ -94,6 +97,9 @@ namespace ctrl_manager
     int count_init_rotation_ = 0;
     double MPC_safety_margin_after_init = 0.0; // MPC safety margin after rotational init for mapping the surrounding
     double MPC_safety_margin_ = 0.0;           // safety margin for MPC (m)
+    double repulsion_weight_after_init = 0.0;  // repulsion weight after rotational init for mapping the surrounding
+    double repulsion_weight_ = 0.0;            // repulsion weight for MPC obstacle repulsion cost
+    std::string path_planner_choice_;          // which path planner to use: "rrt", "rrt_star", "astar", "potential_field"
 
     double ctrl_freq_;
     double map_update_freq_;

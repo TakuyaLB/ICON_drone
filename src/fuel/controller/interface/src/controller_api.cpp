@@ -17,9 +17,10 @@ Controller::Controller(const utilities::AllParams& params,
 
 std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, bool>
 Controller::getMPCCommand(const Eigen::VectorXd& current_state,
-                          const Eigen::VectorXd& ref_state, double safety_margin)
+                          const Eigen::VectorXd& ref_state, double safety_margin,
+                          double repulsion_weight)
 {
-  return MPCCasadi_ptr_->getMPCCommand(current_state, ref_state, safety_margin);
+  return MPCCasadi_ptr_->getMPCCommand(current_state, ref_state, safety_margin, repulsion_weight);
 }
 
 Eigen::VectorXd Controller::getLQRCommand(const Eigen::VectorXd& current_state,

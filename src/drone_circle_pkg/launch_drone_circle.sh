@@ -20,6 +20,9 @@ export Q_GROUND_CONTROL_CMD="$(realpath -m "$SCRIPT_DIR/../../../QGroundControl-
 export PX4_AUTOPILOT_DIR="$(realpath -m "$SCRIPT_DIR/../../../PX4-Autopilot")"
 export MICRO_XRCE_DDS_AGENT_CMD="${MICRO_XRCE_DDS_AGENT_CMD:-$(command -v micro-xrce-dds-agent || command -v MicroXRCEAgent || echo MicroXRCEAgent)}"
 
+wrapper() { gnome-terminal -- bash -c "$1 && exit"; }
+# wrapper() { $1; }
+
 # terminal 0
 source $SETUP_PATH
 pkill -f gz # kill previous Gazebo process
@@ -31,10 +34,10 @@ pkill -f gz # kill previous Gazebo process
 # terminal 1: PX4 software-in-the-loop
 # to set a different sim environment, change PX4_GZ_WORLD=<environment>, currently set to baylands.
 # drone model is set to gz_x500_depth, output are depth images and RGB images
-gnome-terminal -- bash -c "source $SETUP_PATH && sleep 2 && cd $PX4_AUTOPILOT_DIR && PX4_GZ_WORLD=baylands PX4_SIM_SPEED_FACTOR=$REAL_TIME_FACTOR make px4_sitl gz_x500_depth && exit"
+wrapper "source $SETUP_PATH && sleep 2 && cd $PX4_AUTOPILOT_DIR && PX4_GZ_WORLD=baylands PX4_SIM_SPEED_FACTOR=$REAL_TIME_FACTOR make px4_sitl gz_x500_depth" &
 
 # terminal 2: MicroXRCEAgent
-gnome-terminal -- bash -c "$MICRO_XRCE_DDS_AGENT_CMD udp4 -p 8888 && exit"
+wrapper "$MICRO_XRCE_DDS_AGENT_CMD udp4 -p 8888" &
 
 # terminal 3: QGroundControl
 # quoting from https://docs.px4.io/main/en/ros2/offboard_control.html:
@@ -42,7 +45,7 @@ gnome-terminal -- bash -c "$MICRO_XRCE_DDS_AGENT_CMD udp4 -p 8888 && exit"
 # This is needed because, by default, you cannot arm a vehicle without a
 # connection to ground station (QGC) or an established RC connection
 # (this ensures there is always the option to regain manual control).
-gnome-terminal -- bash -c "$Q_GROUND_CONTROL_CMD && exit"
+wrapper "$Q_GROUND_CONTROL_CMD" &
 
 # terminal 4: VINS-Fusion
 # gnome-terminal -- bash -c "source $SETUP_PATH && ros2 run vins vins_node /home/serena/code/Drone_Nav/ICON/src/VINS-Fusion-ROS2/config/gazebo_x500/realsense_stereo_imu_config.yaml"
@@ -51,11 +54,11 @@ gnome-terminal -- bash -c "$Q_GROUND_CONTROL_CMD && exit"
 # quoting from the page for integrating ROS 2 with Gazebo Harmonic:
 # The syntax is /TOPIC@ROS_MSG@GZ_MSG, such that TOPIC is the Gazebo internal topic,
 # ROS_MSG is the ROS message type for this topic, and GZ_MSG is the Gazebo message type.
-gnome-terminal -- bash -c "source $SETUP_PATH && sleep 31s && ros2 run ros_gz_bridge parameter_bridge \
+wrapper "source $SETUP_PATH && sleep 31s && ros2 run ros_gz_bridge parameter_bridge \
 /world/baylands/model/x500_depth_0/link/camera_link/sensor/IMX214/image@sensor_msgs/msg/Image@ignition.msgs.Image \
 /camera_info@sensor_msgs/msg/CameraInfo@ignition.msgs.CameraInfo \
 /model/x500_depth_0/odometry@nav_msgs/msg/Odometry@gz.msgs.Odometry \
 /depth_camera/points@sensor_msgs/msg/PointCloud2@gz.msgs.PointCloudPacked \
 /depth_camera@sensor_msgs/msg/Image@gz.msgs.Image \
 /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock \
-/world/baylands/model/x500_depth_0/link/base_link/sensor/imu_sensor/imu@sensor_msgs/msg/Imu[gz.msgs.IMU && exit"
+/world/baylands/model/x500_depth_0/link/base_link/sensor/imu_sensor/imu@sensor_msgs/msg/Imu[gz.msgs.IMU"

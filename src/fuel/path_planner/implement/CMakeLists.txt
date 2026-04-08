@@ -3,7 +3,7 @@ add_library(path_planner_algorithms SHARED
   src/kinodynamic_astar.cpp
   src/potential_field.cpp
   src/topo_prm.cpp
-  src/rrtstar.cpp
+  src/rrt_planner.cpp
   src/KDTree.cpp
 )
 
