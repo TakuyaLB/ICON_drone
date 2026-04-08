@@ -37,15 +37,16 @@ namespace ctrl_manager
     void handleExecutingState();
     void handleSafetyHoveringState();
     void handleLandingState();
-    void hover(const Eigen::VectorXd& ref_state_hover);
+    void hover(std::atomic<bool>& flag);
     bool checkInsideMap(Eigen::Vector3d pos);
     double normalizeYaw(double yaw);
     double wrapTargetYaw(double target_yaw, double current_yaw);
     void checkLoopTiming(const std::chrono::time_point<std::chrono::steady_clock>& loop_start, double control_freq);
     void printCurrentTime();
     void plotTraj();
-    void checkOccupancy(const Eigen::VectorXd& position, const std::string& caller = "");
+    bool checkOccupancy(const Eigen::VectorXd& position, const std::string& caller = "");
     void checkCollision();
+    Eigen::VectorXd getPosAndYaw(const Eigen::VectorXd& state);
     std::vector<Eigen::VectorXd> pathTo9D(
       const std::vector<Eigen::Vector3d>& path,
       const double yaw_start,
@@ -87,6 +88,11 @@ namespace ctrl_manager
     bool gazebo_ready_flag_ = false;
     bool local_planner_flag_ = false;
     bool prior_planner_flag_ = false;
+    std::atomic<bool> first_time_map_fail_flag_{true};
+    std::atomic<bool> first_time_current_pos_invalid_flag_{true};
+    std::atomic<bool> first_time_planner_fail_flag_{true};
+    std::atomic<bool> first_time_controller_fail_flag_{true};
+    std::atomic<bool> current_pos_valid_flag_{true};
     bool prior_controller_flag_ = false;
     bool MPC_flag_ = false;        // whether the last MPC optimization was successful
     bool print_time_flag_ = false; // whether to print timing information
