@@ -163,8 +163,10 @@ namespace ctrl_manager
 
       // ---- Local Planner ----
       bool target_changed = (next_pos_and_yaw_ - prior_target_).norm() > 1e-3;
-      bool map_changed = (last_used_map_version_ != prior_map_version_for_plan_);
-      bool need_replan = !local_planner_flag_ || target_changed || map_changed;
+      bool need_replan = !local_planner_flag_ || target_changed;
+      // TODO: Acccount for map update for local map
+      // bool map_changed = (last_used_map_version_ != prior_map_version_for_plan_);
+      // bool need_replan = !local_planner_flag_ || target_changed || map_changed;
       if (need_replan) {
         // compute local path (planner selected by path_planner_choice in init.yaml)
         local_planner_flag_ = path_planner_ptr_->getPath(path_planner_choice_, current_state_.head<3>(), next_pos_and_yaw_.head<3>(), local_path_, dyna_obstacles_);
@@ -311,7 +313,7 @@ namespace ctrl_manager
     if (!map_flag_)
       RCLCPP_WARN_NODE("[FSM] No valid map, hover");
     if (current_pos_valid_flag_ != 0)
-      RCLCPP_WARN_NODE("[FSM] Invalid current position or target, hover");
+      RCLCPP_WARN_NODE("[FSM] Invalid current position, hover");
     if (!local_planner_flag_)
       RCLCPP_WARN_NODE("[FSM] planner failed, hover");
     if (!MPC_flag_)
@@ -504,8 +506,7 @@ namespace ctrl_manager
 
     double dist = voxel_map_ptr_->getDistance(pos_3d);
     if (dist <= MPC_safety_margin_after_init + 1e-2) {
-      RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 200,
-                           "dist to obs for %s [%.1f, %.1f, %.1f] is %.1f!", caller.c_str(), pos_3d.x(), pos_3d.y(), pos_3d.z(), dist);
+      RCLCPP_WARN_NODE("dist to obs for %s [%.1f, %.1f, %.1f] is %.1f!", caller.c_str(), pos_3d.x(), pos_3d.y(), pos_3d.z(), dist);
       return false;
     }
     return true;

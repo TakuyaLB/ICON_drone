@@ -42,7 +42,7 @@ state_max:
 N: 10
 Q_MPC_diagonal: [1, 1, 1, 0.5, 0.5, 0.5, 1, 1, 1]
 R_MPC_diagonal: [0.5, 1, 1, 1]
-repulsion_weight: 1.0       # weight for obstacle repulsion cost in the MPC objective
+repulsion_weight: 0.25       # weight for obstacle repulsion cost in the MPC objective
 repulsion_threshold: 1.0     # distance (m) below which the repulsion cost activates
 repulsion_alpha: 3.0         # exponential steepness
 

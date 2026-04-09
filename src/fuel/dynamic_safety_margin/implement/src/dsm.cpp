@@ -68,8 +68,8 @@ double DSM::getLyapunovThreshold(const Eigen::VectorXd& current_state,
   current_state_ = current_state;
   ref_state_ = ref_state;
   double DSM_thrust = scale_factor_thrust_ * thrustThreshold();
-  // double DSM_obstacle = scale_factor_obstacle_ * obstacleThreshold();
-  double DSM_obstacle = 1000.0; // TODO disable obstacle avoidance for now
+  std::vector<Eigen::Vector3d> dynamic_obstacles(0);
+  double DSM_obstacle = scale_factor_obstacle_ * obstacleThreshold(dynamic_obstacles);
   double DSM_map_boundary = scale_factor_obstacle_ * mapBoundaryThreshold();
   double DSM_angular_rate = scale_factor_angular_rate_ * angularRateThreshold();
   double min_threshold = std::min({DSM_thrust, DSM_obstacle, DSM_map_boundary, DSM_angular_rate});
@@ -129,28 +129,50 @@ double DSM::thrustThreshold() const
  */
 double DSM::obstacleThreshold(const std::vector<Eigen::Vector3d>& dynamic_obstacles) const
 {
+  double obs_lyap_threshold = 1000.0;
+  double dynamic_obs_lyap_threshold = 1000.0;
+  double static_obs_lyap_threshold = 1000.0;
 
-  // Initialize thresholds vector with size equal to number of obstacles
-  std::vector<double> thresholds(dynamic_obstacles.size());
+  // Dynamic obstacle Lyapunov threshold
+  if (!dynamic_obstacles.empty()) {
 
-  // Loop over all obstacles
-  for (size_t i = 0; i < dynamic_obstacles.size(); ++i) {
-    Eigen::Vector3d dynamic_obs(dynamic_obstacles[i][0], dynamic_obstacles[i][1], dynamic_obstacles[i][2]);
-    Eigen::Vector3d diff = ref_state_.head(3) - dynamic_obs;
-    Eigen::VectorXd c(9);
-    c.head(3) = -diff;
-    c.tail(6).setZero();
-    c.normalize();
+    // Initialize thresholds vector with size equal to number of obstacles
+    std::vector<double> thresholds(dynamic_obstacles.size());
 
-    double d = c.head(3).dot(dynamic_obs) - dynamic_obstacle_size_ - agent_size_;
-    double gamma = lyapunovThreshold(d, c);
+    // Loop over all obstacles
+    for (size_t i = 0; i < dynamic_obstacles.size(); ++i) {
+      Eigen::Vector3d dynamic_obs(dynamic_obstacles[i][0], dynamic_obstacles[i][1], dynamic_obstacles[i][2]);
+      Eigen::Vector3d diff = ref_state_.head(3) - dynamic_obs;
+      Eigen::VectorXd c(9);
+      c.head(3) = -diff;
+      c.tail(6).setZero();
+      c.normalize();
 
-    thresholds[i] = gamma;
+      double d = c.head(3).dot(dynamic_obs) - dynamic_obstacle_size_ - agent_size_;
+      double gamma = lyapunovThreshold(d, c);
+
+      thresholds[i] = gamma;
+
+      dynamic_obs_lyap_threshold = *std::min_element(thresholds.begin(), thresholds.end());
+    }
   }
 
-  double obstacle_lyapunov_threshold = *std::min_element(thresholds.begin(), thresholds.end());
+  // // Static obstacle Lyapunov threshold
+  // Eigen::Vector3d pos = ref_state_.head<3>();
+  // double dist_static_obs = voxel_map_ptr_->getDistance(pos) - agent_size_;
+  // Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> solver(P_matrix_);
+  // if (solver.info() != Eigen::Success) {
+  //   std::cout << "Eigen decomposition failed\n";
+  //   return -1;
+  // }
+  // double lambda_min = solver.eigenvalues()(0); // smallest eigenvalue
+  // static_obs_lyap_threshold = dist_static_obs * dist_static_obs * lambda_min;
+  // if (static_obs_lyap_threshold < 0.01) {
+  //   RCLCPP_INFO(logger_, "smallest eigenvalue of P: %.3f, dist_static_obs: %.3f, static_obs_lyap_threshold: %.3f", lambda_min, dist_static_obs, static_obs_lyap_threshold);
+  // }
 
-  return obstacle_lyapunov_threshold;
+  obs_lyap_threshold = std::min(dynamic_obs_lyap_threshold, static_obs_lyap_threshold);
+  return obs_lyap_threshold;
 }
 
 /**
