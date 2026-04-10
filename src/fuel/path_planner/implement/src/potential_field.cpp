@@ -73,8 +73,8 @@ Eigen::Vector3d PotentialField::calcRepConservative(const Eigen::Vector3d& cur_p
     return Eigen::Vector3d::Zero(); // if outside the influence margin or inside the obstacle, no repulsive force
   }
 
-  double numerator = influence_margin_ - dist_to_obs;             // ζoj - Cj(pvi)
-  double denominator = influence_margin_ - static_safety_margin_; // ζoj - δoj
+  double numerator = influence_margin_ - dist_to_obs;                           // ζoj - Cj(pvi)
+  double denominator = influence_margin_ - static_safety_margin_ - agent_size_; // ζoj - δoj
   if (grad.norm() < 1e-6 || denominator < 1e-6) {
     return Eigen::Vector3d::Zero();
   }

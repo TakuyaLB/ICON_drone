@@ -25,10 +25,10 @@ ActorTrajectory::ActorTrajectory()
   //                          {30.0, {-1.5, -1.5, 1.0}},
   //                          {40.0, {-1.5, 1.5, 1.0}}});
 
-  // Actor 1
-  trajectories_.push_back({{0.0, {-2.0, -2.0, 1.0}},
-                           {10.0, {-2.0, -2.0, 1.0}},
-                           {20.0, {-2.0, -2.0, 1.0}}});
+  // // Actor 1
+  // trajectories_.push_back({{0.0, {-2.0, -2.0, 1.0}},
+  //                          {10.0, {-2.0, -2.0, 1.0}},
+  //                          {20.0, {-2.0, -2.0, 1.0}}});
 }
 
 std::vector<Eigen::Vector3d> ActorTrajectory::getCurrentPositions(double time)

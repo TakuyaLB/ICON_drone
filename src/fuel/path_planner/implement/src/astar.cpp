@@ -9,12 +9,13 @@ Astar::Astar(const utilities::AllParams& params, const std::shared_ptr<VoxelMap>
 {
   RCLCPP_INFO(logger_, "A* initialized");
   map_ = map;
+  agent_size_ = params.sys_params.agent_size;
   resolution_ = params.path_planner_params.astar_resolution;
   lambda_heu_ = params.path_planner_params.astar_lambda_heu;
   max_search_time_ = params.path_planner_params.astar_max_search_time;
   allocate_num_ = params.path_planner_params.astar_allocate_num;
-  astar_clearance_radius_ = params.path_planner_params.astar_clearance_radius;
-  astar_safety_margin_ = params.path_planner_params.astar_safety_margin;
+  dyna_obs_clearance_radius_ = params.path_planner_params.dyna_obs_clearance_radius;
+  safety_margin_ = params.path_planner_params.astar_safety_margin;
   astar_clearance_weight_ = params.path_planner_params.astar_clearance_weight;
   astar_clearance_cap_ = params.path_planner_params.astar_clearance_cap;
   astar_clearance_decay_rate_ = params.path_planner_params.astar_clearance_decay_rate;
@@ -53,13 +54,13 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
 {
   // TODO: Check the dist before calling Astar.
   double dist = map_->getDistance(start_pt);
-  if (dist < astar_safety_margin_ - 1e-6) {
+  if (dist < safety_margin_ + agent_size_ - 1e-6) {
     RCLCPP_INFO(logger_, "Astar fails - current position too close to obstacle: %.2f", dist);
     // return NO_PATH;
   }
 
   dist = map_->getDistance(end_pt);
-  if (dist < astar_safety_margin_ - 1e-6) {
+  if (dist < safety_margin_ + agent_size_ - 1e-6) {
     RCLCPP_INFO(logger_, "Astar fails - target too close to obstacle: %.2f", dist);
     // return NO_PATH;
   }
@@ -219,25 +220,22 @@ std::vector<Eigen::Vector3d> Astar::getPath()
 double Astar::clearanceCost(const Eigen::Vector3d& pos, std::vector<Eigen::Vector3d> dyna_obstacles)
 {
   double cost = 0.0;
-  double d0 = astar_clearance_radius_; // desired soft clearance
-  double w = astar_clearance_weight_;  // per-obstacle weight
-  double cap = astar_clearance_cap_;   // safety cap
 
   // static obstacles
   double dist_static_obs = map_->getDistance(pos);
-  cost += w * std::exp(-astar_clearance_decay_rate_ * dist_static_obs);
+  cost += astar_clearance_weight_ * std::exp(-astar_clearance_decay_rate_ * dist_static_obs);
 
   // dynamic obstacles
   for (const auto& o : dyna_obstacles) {
     Eigen::Vector3d obs(o[0], o[1], o[2]);
     double d = (pos - obs).norm();
 
-    if (d < d0) {
-      cost += w * std::exp(-astar_clearance_decay_rate_ * d);
+    if (d < dyna_obs_clearance_radius_) {
+      cost += astar_clearance_weight_ * std::exp(-astar_clearance_decay_rate_ * d);
     }
   }
 
-  return std::min(cost, cap);
+  return std::min(cost, astar_clearance_cap_);
 }
 
 double Astar::getDiagHeu(const Eigen::Vector3d& x1, const Eigen::Vector3d& x2)
@@ -296,7 +294,7 @@ bool Astar::isPositionValid(const Eigen::Vector3d& pos)
     return false;
 
   double dist = map_->getDistance(pos);
-  if (dist < astar_safety_margin_ + 1e-6) {
+  if (dist < safety_margin_ + agent_size_ + 1e-6) {
     return false;
   } else {
     return true;

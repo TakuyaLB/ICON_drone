@@ -296,7 +296,7 @@ namespace utilities
     params.path_planner_params.astar_lambda_heu = config["astar_lambda_heu"].as<double>();
     params.path_planner_params.astar_max_search_time = config["astar_max_search_time"].as<double>();
     params.path_planner_params.astar_allocate_num = config["astar_allocate_num"].as<int>();
-    params.path_planner_params.astar_clearance_radius = config["astar_clearance_radius"].as<double>();
+    params.path_planner_params.dyna_obs_clearance_radius = config["dyna_obs_clearance_radius"].as<double>();
     params.path_planner_params.astar_safety_margin = config["astar_safety_margin"].as<double>();
     params.path_planner_params.astar_clearance_weight = config["astar_clearance_weight"].as<double>();
     params.path_planner_params.astar_clearance_cap = config["astar_clearance_cap"].as<double>();

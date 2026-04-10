@@ -23,6 +23,7 @@ RRTPlanner::RRTPlanner(const utilities::AllParams& params,
   map->getRegion(origin_, map_size_3d_);
 
   // read parameters
+  agent_size_ = params.sys_params.agent_size;
   const auto& pp = params.path_planner_params;
   range_ = pp.rrt_range;
   goal_bias_ = pp.rrt_goal_bias;
@@ -31,7 +32,7 @@ RRTPlanner::RRTPlanner(const utilities::AllParams& params,
   max_solve_time_ = pp.rrt_max_solve_time;
   safety_margin_ = pp.rrt_safety_margin;
   simplify_path_ = pp.rrt_simplify_path;
-  dyna_obstacle_radius_ = pp.astar_clearance_radius; // reuse the existing dynamic obstacle radius
+  dyna_obs_clearance_radius_ = pp.dyna_obs_clearance_radius; // reuse the existing dynamic obstacle radius
 }
 
 // --------------------------------------------------------------------------
@@ -44,12 +45,12 @@ bool RRTPlanner::isStateValid(const Eigen::Vector3d& pos) const
     return false; // 0 = free, anything else = occupied / unknown
 
   // static obstacles — enforce additional safety margin via signed distance
-  if (map_->getDistance(pos) < safety_margin_ - 1e-3)
+  if (map_->getDistance(pos) < safety_margin_ + agent_size_ - 1e-3)
     return false;
 
-  // dynamic obstacles
+  // dynamic obstacles - dynamic obs size + agent size + safety margin
   for (const auto& obs : dyna_obstacles_) {
-    if ((pos - obs).norm() < dyna_obstacle_radius_)
+    if ((pos - obs).norm() < dyna_obs_clearance_radius_ - 1e-3)
       return false;
   }
 

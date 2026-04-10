@@ -64,6 +64,7 @@ namespace ctrl_manager
     // current status and state
     std::atomic<bool> running_flag_{false};
     std::atomic<ctrl_manager::Status> current_status_{ctrl_manager::INIT};
+    double agent_size_ = 0.0;
     Eigen::Vector4d next_pos_and_yaw_;             // (pos, yaw)
     Eigen::VectorXd current_state_;                // (pos, pos_dot, roll, pitch, yaw)
     Eigen::VectorXd ref_state_;                    // the equalibrium state at the reference
@@ -102,11 +103,11 @@ namespace ctrl_manager
     int count_gazebo_ready_ = 0;
     int count_init_rotation_ = 0;
     double dist_to_obs_ = 0.0;
-    double MPC_safety_margin_after_init = 0.0; // MPC safety margin after rotational init for mapping the surrounding
-    double MPC_safety_margin_ = 0.0;           // safety margin for MPC (m)
-    double repulsion_weight_after_init = 0.0;  // repulsion weight after rotational init for mapping the surrounding
-    double repulsion_weight_ = 0.0;            // repulsion weight for MPC obstacle repulsion cost
-    std::string path_planner_choice_;          // which path planner to use: "rrt", "rrt_star", "astar", "potential_field"
+    double MPC_safety_margin_after_init_ = 0.0; // MPC safety margin after rotational init for mapping the surrounding
+    double MPC_safety_margin_ = 0.0;            // safety margin for MPC (m)
+    double repulsion_weight_after_init_ = 0.0;  // repulsion weight after rotational init for mapping the surrounding
+    double repulsion_weight_ = 0.0;             // repulsion weight for MPC obstacle repulsion cost
+    std::string path_planner_choice_;           // which path planner to use: "rrt", "rrt_star", "astar", "potential_field"
 
     double ctrl_freq_;
     double map_update_freq_;

@@ -39,17 +39,18 @@ private:
   Eigen::Vector3d map_size_3d_;
 
   // parameters (loaded from YAML via PathPlannerParams)
+  double agent_size_;     // radius of the agent
   double range_;          // maximum extension step size (eta)
   double goal_bias_;      // probability of sampling the goal
   double goal_radius_;    // tolerance around the goal
   double resolution_;     // collision-checking resolution
   double max_solve_time_; // time limit for the planner (s)
-  double safety_margin_;  // inflation radius around dynamic obstacles
-  bool simplify_path_;    // whether to run OMPL path simplification
+  double safety_margin_;
+  bool simplify_path_; // whether to run OMPL path simplification
 
   // transient state set per search() call
   std::vector<Eigen::Vector3d> dyna_obstacles_;
-  double dyna_obstacle_radius_;
+  double dyna_obs_clearance_radius_;
 
   rclcpp::Logger logger_;
 };

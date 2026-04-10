@@ -287,7 +287,7 @@ void MPCCasadi::setObstacleAvoidanceConstr(casadi::Function SDF)
 {
   for (int i = 0; i < N_; i++) {
     casadi::SX pos = predicted_states_(casadi::Slice(0, 3), i);
-    constraints_(i) = SDF(pos)[0] - MPC_safety_margin_; // SDF(pos) returns a std::vector<casadi::SX>
+    constraints_(i) = SDF(pos)[0] - MPC_safety_margin_ - agent_size_; // SDF(pos) returns a std::vector<casadi::SX>
   }
 }
 

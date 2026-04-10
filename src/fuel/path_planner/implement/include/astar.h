@@ -81,9 +81,10 @@ private:
 
   // parameter
   double margin_;
+  double agent_size_;
   int allocate_num_;
-  double astar_clearance_radius_;
-  double astar_safety_margin_;
+  double dyna_obs_clearance_radius_;
+  double safety_margin_;
   double astar_clearance_weight_;
   double astar_clearance_cap_;
   double astar_clearance_decay_rate_;

@@ -6,7 +6,7 @@ map_update_freq: 10.0 # map update frequency (Hz)
 target_reached_tolerance: 0.3 # if within the tolerance (unit: meter), the target is considered reached
 use_FUEL_flag: false # the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
 MPC_max_time: 0.05 # (s)
-MPC_safety_margin: 0.30 # MPC safety margin after the rotational init for mapping the surrounding (m)
+MPC_safety_margin: 0.10 # after the init stage
 timeout_map_init: 1.0 # for initialization of map (s); the map update timeout is inverse of map_update_freq
 print_time_flag: true # print time for each component of controller loop
 dynamic_obs_inflation: [0.3, 0.3, 1.15] # dynamic obstacle inflation radius for occupancy_buffer_inflate_[m]
@@ -59,7 +59,7 @@ upper_dsm_bound_PathFG:    1
 pot_field_step_size: 0.1
 pot_field_smoothing_radius: 0.5
 pot_field_influence_margin: 1.5 # influence margin and static safety margin should be different
-pot_field_static_safety_margin: 0.5 # influence margin and static safety margin should be different
+pot_field_static_safety_margin: 0.2 # influence margin and static safety margin should be different
 pot_field_circulation_gain: 0.4 # cannot be negative
 pot_field_max_iter: 1000
 
@@ -67,20 +67,20 @@ astar_resolution: 0.3
 astar_lambda_heu: 1000.0
 astar_max_search_time: 0.01
 astar_allocate_num: 10000000
-astar_clearance_radius: 0.3 # For dynamic obstacles
-astar_safety_margin: 0.30 # For all obstacles
+dyna_obs_clearance_radius: 0.30 # For dynamic obstacle: dynamic obstacle size + safety margin + agent size
+astar_safety_margin: 0.1 # safety margin (m)
 astar_clearance_weight: 2000.0
 astar_clearance_cap: 100000.0
 astar_clearance_decay_rate: 0.9
 
 # RRT / RRT* parameters
-rrt_range: 1.0               # max extension step size (m)
+rrt_range: 1.0                # max extension step size (m)
 rrt_goal_bias: 0.05           # probability of sampling the goal [0,1]
-rrt_goal_radius: 0.3          # tolerance around the goal (m)
+rrt_goal_radius: 0.1          # tolerance around the goal (m)
 rrt_resolution: 0.1           # collision-checking resolution (m)
 rrt_max_solve_time: 0.05      # time budget for planning (s)
-rrt_safety_margin: 0.30       # safety margin for dynamic obstacle inflation (m)
-rrt_simplify_path: true        # run OMPL path simplification (shortcut + smooth)
+rrt_safety_margin: 0.1        # safety margin (m)
+rrt_simplify_path: true       # run OMPL path simplification (shortcut + smooth)
 
 # safe flight corridor parameters
 # Algorithm selection: 0 = SFCPolyH (polyhedron-based), 1 = SFCBox (box-based from SFCBox)

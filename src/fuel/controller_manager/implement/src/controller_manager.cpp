@@ -9,6 +9,7 @@ namespace ctrl_manager
 {
   ControllerManager::ControllerManager(std::shared_ptr<rclcpp::Node> node, const utilities::AllParams& params)
   : node_(node),
+    agent_size_(params.sys_params.agent_size),
     next_pos_and_yaw_(Eigen::VectorXd::Zero(params.sys_params.equilib_dim)),
     current_state_(Eigen::VectorXd::Zero(params.sys_params.state_dim)),
     current_status_(ctrl_manager::INIT),
@@ -19,8 +20,8 @@ namespace ctrl_manager
     timeout_threshold_(static_cast<int>(params.tunning_params.MPC_max_time * 1000)),
     tolerance_(params.tunning_params.target_reached_tolerance),
     print_time_flag_(params.tunning_params.print_time_flag),
-    MPC_safety_margin_after_init(params.tunning_params.MPC_safety_margin),
-    repulsion_weight_after_init(params.MPC_params.repulsion_weight),
+    MPC_safety_margin_after_init_(params.tunning_params.MPC_safety_margin),
+    repulsion_weight_after_init_(params.MPC_params.repulsion_weight),
     path_planner_choice_(params.tunning_params.path_planner_choice),
     row_format_(3, Eigen::DontAlignCols, ",", ",", "", "", "(", ")")
   {
@@ -153,7 +154,7 @@ namespace ctrl_manager
       // ---- Safety Check for current position ----
       const Eigen::Vector3d current_pos = current_state_.head<3>();
       double dist_to_obs_ = voxel_map_ptr_->getDistance(current_pos);
-      // current_pos_valid_flag_ = dist_to_obs_ > MPC_safety_margin_after_init - 1e-2 ? true : false;
+      // current_pos_valid_flag_ = dist_to_obs_ > MPC_safety_margin_after_init_ + agent_size_ - 1e-2 ? true : false;
       current_pos_valid_flag_ = voxel_map_ptr_->getInflateOccupancy(current_pos) == 0 ? true : false; // TODO!!!: For safety, use distance map instead.
       if (!current_pos_valid_flag_) {
         hover(first_time_current_pos_invalid_flag_);
@@ -268,8 +269,8 @@ namespace ctrl_manager
     // return true;
     // // ------------------------------------------------------------------------------------
 
-    MPC_safety_margin_ = MPC_safety_margin_after_init; // larger safety margin after initialization
-    repulsion_weight_ = repulsion_weight_after_init;   // enable repulsion cost after initialization
+    MPC_safety_margin_ = MPC_safety_margin_after_init_; // larger safety margin after initialization
+    repulsion_weight_ = repulsion_weight_after_init_;   // enable repulsion cost after initialization
     next_pos_and_yaw_ = topic_manager_ptr_->getNewTarget();
     next_pos_and_yaw_(3) = normalizeYaw(next_pos_and_yaw_(3));
     next_pos_and_yaw_(3) = wrapTargetYaw(next_pos_and_yaw_(3), current_state_(8));
@@ -298,7 +299,7 @@ namespace ctrl_manager
       }
     } else {
       // move forward into free space after init rotation
-      next_pos_and_yaw_ = Eigen::Vector4d(0.5, 0.0, 1.0, 0.0);
+      next_pos_and_yaw_ = Eigen::Vector4d(0.75, 0.0, 1.0, 0.0);
       ref_state_ << next_pos_and_yaw_(0), next_pos_and_yaw_(1), next_pos_and_yaw_(2),
         0.0, 0.0, 0.0,
         0.0, 0.0, next_pos_and_yaw_(3);
@@ -510,7 +511,7 @@ namespace ctrl_manager
     }
 
     double dist = voxel_map_ptr_->getDistance(pos_3d);
-    if (dist <= MPC_safety_margin_after_init + 1e-2) {
+    if (dist <= MPC_safety_margin_after_init_ + agent_size_ + 1e-2) {
       RCLCPP_WARN_NODE("dist to obs for %s [%.1f, %.1f, %.1f] is %.1f!", caller.c_str(), pos_3d.x(), pos_3d.y(), pos_3d.z(), dist);
       return false;
     }
