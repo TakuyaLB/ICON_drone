@@ -234,6 +234,7 @@ def launch_setup(context, *args, **kwargs):
                         ("/map_ros/depth", lc("depth_topic")),
                         ("/map_ros/cloud", lc("cloud_topic")),
                     ],
+                    # prefix="gnome-terminal -- gdbserver localhost:3000",
                     parameters=[params],
                 )
             ],

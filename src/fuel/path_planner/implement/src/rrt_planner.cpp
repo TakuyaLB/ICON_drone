@@ -44,7 +44,7 @@ bool RRTPlanner::isStateValid(const Eigen::Vector3d& pos) const
     return false; // 0 = free, anything else = occupied / unknown
 
   // static obstacles — enforce additional safety margin via signed distance
-  if (map_->getDistance(pos) < safety_margin_)
+  if (map_->getDistance(pos) < safety_margin_ - 1e-3)
     return false;
 
   // dynamic obstacles

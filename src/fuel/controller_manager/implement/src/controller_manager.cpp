@@ -108,6 +108,7 @@ namespace ctrl_manager
     }
 
     while (running_flag_ && rclcpp::ok()) {
+
       auto loop_start = std::chrono::steady_clock::now();
       current_state_ = topic_manager_ptr_->getOdom();
       current_state_(8) = normalizeYaw(current_state_(8));
@@ -122,16 +123,6 @@ namespace ctrl_manager
         continue;
       } else {
         first_time_map_fail_flag_ = true;
-      }
-
-      const Eigen::Vector3d current_pos = current_state_.head<3>();
-      current_pos_valid_flag_ = voxel_map_ptr_->getInflateOccupancy(current_pos);
-      if (current_pos_valid_flag_ != 0) {
-        hover(first_time_current_pos_invalid_flag_);
-        rate.sleep();
-        continue;
-      } else {
-        first_time_current_pos_invalid_flag_ = true;
       }
 
       switch (current_status_.load()) {
@@ -157,6 +148,19 @@ namespace ctrl_manager
       if (current_status_ == ctrl_manager::INIT) {
         rate.sleep();
         continue;
+      }
+
+      // ---- Safety Check for current position ----
+      const Eigen::Vector3d current_pos = current_state_.head<3>();
+      double dist_to_obs_ = voxel_map_ptr_->getDistance(current_pos);
+      // current_pos_valid_flag_ = dist_to_obs_ > MPC_safety_margin_after_init - 1e-2 ? true : false;
+      current_pos_valid_flag_ = voxel_map_ptr_->getInflateOccupancy(current_pos) == 0 ? true : false; // TODO!!!: For safety, use distance map instead.
+      if (!current_pos_valid_flag_) {
+        hover(first_time_current_pos_invalid_flag_);
+        rate.sleep();
+        continue;
+      } else {
+        first_time_current_pos_invalid_flag_ = true;
       }
 
       const auto start_timer = std::chrono::steady_clock::now();
@@ -200,16 +204,17 @@ namespace ctrl_manager
       path9d_ = pathTo9D(local_path_, current_state_(8), next_pos_and_yaw_(3));
       path_planning_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_timer).count() * 1000.0;
       std::tie(s_, ref_state_) = governor_ptr_->getGovernorRef(path9d_, current_state_, prior_s_, dyna_obstacles_);
+      prior_s_ = s_;
       governor_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_timer).count() * 1000.0 - path_planning_timer_;
 
       // ---- Controller ----
       std::tie(ctrl_cmd_, predicted_poses_, MPC_flag_) = controller_ptr_->getMPCCommand(current_state_, ref_state_, MPC_safety_margin_, repulsion_weight_);
       controller_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_timer).count() * 1000.0 - path_planning_timer_ - governor_timer_;
       if (!MPC_flag_) {
+        hover(first_time_controller_fail_flag_);
         checkOccupancy(ref_state_, "Auxiliary Reference");
         checkOccupancy(next_pos_and_yaw_, "Next Target");
         checkCollision();
-        hover(first_time_controller_fail_flag_);
         rate.sleep();
         continue;
       } else {
@@ -299,7 +304,8 @@ namespace ctrl_manager
         0.0, 0.0, next_pos_and_yaw_(3);
     }
 
-    std::tie(ctrl_cmd_, predicted_poses_, MPC_flag_) = controller_ptr_->getMPCCommand(current_state_, ref_state_, 0.0, 0.0);
+    // std::tie(ctrl_cmd_, predicted_poses_, MPC_flag_) = controller_ptr_->getMPCCommand(current_state_, ref_state_, 0.0, 0.0);  // MPC is more stable but sensitive to unknown region/inflated map
+    ctrl_cmd_ = controller_ptr_->getLQRCommand(current_state_, ref_state_);
     topic_manager_ptr_->publishThrustAndOmega(ctrl_cmd_);
     plotTraj();
   }
@@ -311,28 +317,27 @@ namespace ctrl_manager
   void ControllerManager::hover(std::atomic<bool>& flag)
   {
     if (!map_flag_)
-      RCLCPP_WARN_NODE("[FSM] No valid map, hover");
-    if (current_pos_valid_flag_ != 0)
-      RCLCPP_WARN_NODE("[FSM] Invalid current position, hover");
+      RCLCPP_WARN_NODE("[FSM] No valid map, hover at: %.1f, %.1f, %.1f, %.1f", current_state_(0), current_state_(1), current_state_(2), current_state_(3));
+    if (!current_pos_valid_flag_)
+      RCLCPP_WARN_NODE("[FSM] Invalid current position, dist to obs: %.1f, hover at: %.1f, %.1f, %.1f, %.1f", dist_to_obs_, current_state_(0), current_state_(1), current_state_(2), current_state_(3));
     if (!local_planner_flag_)
-      RCLCPP_WARN_NODE("[FSM] planner failed, hover");
+      RCLCPP_WARN_NODE("[FSM] planner failed, hover at: %.1f, %.1f, %.1f, %.1f", current_state_(0), current_state_(1), current_state_(2), current_state_(3));
     if (!MPC_flag_)
-      RCLCPP_WARN_NODE("[FSM] controller failed, hover");
+      RCLCPP_WARN_NODE("[FSM] controller failed, hover at: %.1f, %.1f, %.1f, %.1f", current_state_(0), current_state_(1), current_state_(2), current_state_(3));
 
     if (flag) {
       ref_state_hover_ = getPosAndYaw(current_state_);
       flag = false;
     }
 
-    // TODO!!!: add obstacle avoidance to DSM
+    // TODO!!!: For safety, comment below to hover at current state.
     if (!MPC_flag_) {
       ref_state_hover_ = ref_state_;
     }
+
     ctrl_cmd_ = controller_ptr_->getLQRCommand(current_state_, ref_state_hover_);
     topic_manager_ptr_->publishThrustAndOmega(ctrl_cmd_);
-
-    RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 200,
-                         "[FSM] Hover at %.1f, %.1f, %.1f, %.1f", ref_state_hover_(0), ref_state_hover_(1), ref_state_hover_(2), ref_state_hover_(3));
+    plotTraj();
   }
 
   bool ControllerManager::checkInsideMap(Eigen::Vector3d pos)

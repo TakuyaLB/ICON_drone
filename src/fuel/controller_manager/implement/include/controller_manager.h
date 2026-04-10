@@ -101,6 +101,7 @@ namespace ctrl_manager
     double controller_timer_ = 0.0;
     int count_gazebo_ready_ = 0;
     int count_init_rotation_ = 0;
+    double dist_to_obs_ = 0.0;
     double MPC_safety_margin_after_init = 0.0; // MPC safety margin after rotational init for mapping the surrounding
     double MPC_safety_margin_ = 0.0;           // safety margin for MPC (m)
     double repulsion_weight_after_init = 0.0;  // repulsion weight after rotational init for mapping the surrounding

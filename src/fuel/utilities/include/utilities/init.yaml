@@ -79,7 +79,7 @@ rrt_goal_bias: 0.05           # probability of sampling the goal [0,1]
 rrt_goal_radius: 0.3          # tolerance around the goal (m)
 rrt_resolution: 0.1           # collision-checking resolution (m)
 rrt_max_solve_time: 0.05      # time budget for planning (s)
-rrt_safety_margin: 0.0       # safety margin for dynamic obstacle inflation (m)
+rrt_safety_margin: 0.30       # safety margin for dynamic obstacle inflation (m)
 rrt_simplify_path: true        # run OMPL path simplification (shortcut + smooth)
 
 # safe flight corridor parameters
