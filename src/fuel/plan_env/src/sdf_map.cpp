@@ -88,6 +88,10 @@ namespace fast_planner
     int buffer_size = mp_->map_voxel_num_(0) * mp_->map_voxel_num_(1) * mp_->map_voxel_num_(2);
     md_->occupancy_buffer_ = std::vector<double>(buffer_size, mp_->clamp_min_log_ - mp_->unknown_flag_);
     md_->occupancy_buffer_inflate_ = std::vector<char>(buffer_size, 0);
+    md_->occupancy_buffer_local_ = std::vector<double>(buffer_size, 0.0);
+    md_->occupancy_buffer_local_inflate_ = std::vector<char>(buffer_size, 0);
+    md_->distance_buffer_local_ = std::vector<double>(buffer_size, mp_->default_dist_);
+    md_->distance_buffer_local_neg_ = std::vector<double>(buffer_size, mp_->default_dist_);
     md_->distance_buffer_neg_ = std::vector<double>(buffer_size, mp_->default_dist_);
     md_->distance_buffer_ = std::vector<double>(buffer_size, mp_->default_dist_);
     md_->count_hit_and_miss_ = std::vector<short>(buffer_size, 0);
@@ -319,6 +323,12 @@ namespace fast_planner
       return;
     md_->raycast_num_ += 1;
 
+    // Clear the local map buffer from the previous frame using the cache
+    for (int adr : md_->local_hit_cache_) {
+      md_->occupancy_buffer_local_[adr] = 0.0;
+    }
+    md_->local_hit_cache_.clear();
+
     Eigen::Vector3d update_min = camera_pos;
     Eigen::Vector3d update_max = camera_pos;
     if (md_->reset_updated_box_) {
@@ -356,8 +366,19 @@ namespace fast_planner
           tmp_flag = 1;
       }
       posToIndex(pt_w, idx);
+
+      // Defense in depth: strictly clamp index to array bounds
+      boundIndex(idx);
       vox_adr = toAddress(idx);
       setCacheOccupancy(vox_adr, tmp_flag);
+
+      // Populate the local map for the current frame
+      if (tmp_flag == 1) { // 1 implies it was a valid hit in this frame
+        if (md_->occupancy_buffer_local_[vox_adr] == 0.0) {
+          md_->occupancy_buffer_local_[vox_adr] = 1.0;
+          md_->local_hit_cache_.push_back(vox_adr);
+        }
+      }
 
       for (int k = 0; k < 3; ++k) {
         update_min[k] = std::min(update_min[k], pt_w[k]);
@@ -371,8 +392,10 @@ namespace fast_planner
 
       caster_->input(pt_w, camera_pos);
       caster_->nextId(idx);
-      while (caster_->nextId(idx))
+      while (caster_->nextId(idx)) {
+        boundIndex(idx); // Safely clamp raycast steps
         setCacheOccupancy(toAddress(idx), 0);
+      }
     }
 
     Eigen::Vector3d bound_inf(mp_->local_bound_inflate_, mp_->local_bound_inflate_, 0);
@@ -391,11 +414,37 @@ namespace fast_planner
     while (!md_->cache_voxel_.empty()) {
       int adr = md_->cache_voxel_.front();
       md_->cache_voxel_.pop();
-      double log_odds_update =
-        md_->count_hit_[adr] >= md_->count_miss_[adr] ? mp_->prob_hit_log_ : mp_->prob_miss_log_;
+
+      // old version
+      // double log_odds_update =
+      //   md_->count_hit_[adr] >= md_->count_miss_[adr] ? mp_->prob_hit_log_ : mp_->prob_miss_log_;
+      // old version
+
+      double log_odds_update;
+      if (md_->count_hit_[adr] >= md_->count_miss_[adr]) {
+        log_odds_update = mp_->prob_hit_log_;
+      } else {
+        log_odds_update = mp_->prob_miss_log_;
+        // Aggressively clear dynamic obstacles:
+        // If a ray traverses an occupied voxel, multiply the penalty to clear it quickly.
+        if (md_->occupancy_buffer_[adr] > mp_->min_occupancy_log_) {
+          log_odds_update *= 3.0; // Erase "ghost trails" 3x faster
+        }
+      }
+
       md_->count_hit_[adr] = md_->count_miss_[adr] = 0;
+
+      // old version
       if (md_->occupancy_buffer_[adr] < mp_->clamp_min_log_ - 1e-3)
         md_->occupancy_buffer_[adr] = mp_->min_occupancy_log_;
+      // old version
+
+      // Filter dynamic obstacles by removing the instant-occupancy jump.
+      // Force unknown voxels to start from 0.0 (50% prob) so they require
+      // multiple consistent hits over several frames to become occupied.
+      if (md_->occupancy_buffer_[adr] < mp_->clamp_min_log_ - 1e-3) {
+        md_->occupancy_buffer_[adr] = 0.0;
+      }
 
       // ensure the occupancy_buffer is always smaller than clamp_max_log_ and larger than clamp_min_log_
       md_->occupancy_buffer_[adr] = std::min(
@@ -421,7 +470,10 @@ namespace fast_planner
           min_t = t2;
       }
     }
-    return camera_pt + (min_t - 1e-3) * diff;
+    // Convert the 1mm step-back into parametric space safely based on actual length
+    double step_back = 1e-3 / diff.norm();
+    double t = min_t > step_back ? min_t - step_back : 0.0;
+    return camera_pt + t * diff;
   }
 
   void SDFMap::clearAndInflateLocalMap()

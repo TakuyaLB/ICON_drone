@@ -307,6 +307,7 @@ namespace ctrl_manager
 
     // std::tie(ctrl_cmd_, predicted_poses_, MPC_flag_) = controller_ptr_->getMPCCommand(current_state_, ref_state_, 0.0, 0.0);  // MPC is more stable but sensitive to unknown region/inflated map
     ctrl_cmd_ = controller_ptr_->getLQRCommand(current_state_, ref_state_);
+    // RCLCPP_WARN_NODE("[FSM] Initializing! current_state_: %.1f, %.1f, %.1f, %.1f; ref_state_: %.1f, %.1f, %.1f, %.1f; ctrl_cmd_: %.1f, %.1f, %.1f", current_state_(0), current_state_(1), current_state_(2), current_state_(3), ref_state_(0), ref_state_(1), ref_state_(2), ref_state_(3), ctrl_cmd_(0), ctrl_cmd_(1), ctrl_cmd_(2));
     topic_manager_ptr_->publishThrustAndOmega(ctrl_cmd_);
     plotTraj();
   }

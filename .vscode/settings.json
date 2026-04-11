@@ -1,5 +1,7 @@
 {
-    "cmake.sourceDirectory": "/home/serena/code/Drone_Nav/ICON/src/drone_circle_pkg",
+    // "cmake.sourceDirectory": "/home/serena/code/Drone_Nav/ICON/src/drone_circle_pkg",
+    // "cmake.sourceDirectory": "/home/harry/ICON/src/fuel/active_perception",
+    "cmake.sourceDirectory": "${workspaceFolder}/src/fuel/active_perception",
     "files.associations": {
         "*.etx": "latex",
         "cctype": "cpp",

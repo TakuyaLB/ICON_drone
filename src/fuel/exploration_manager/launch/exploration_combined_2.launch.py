@@ -327,8 +327,13 @@ def generate_launch_description():
             DeclareLaunchArgument(
                 "sensor_pose_topic", default_value="/model/x500_depth_0/odometry"
             ),
-            DeclareLaunchArgument("depth_topic", default_value="/depth_camera"),
-            DeclareLaunchArgument("cloud_topic", default_value="/depth_camera/points1"),
+            # # ---- Use depth Camera ----
+            # DeclareLaunchArgument("depth_topic", default_value="/depth_camera"),
+            # DeclareLaunchArgument("cloud_topic", default_value="/depth_camera/points1"),
+            # ---- Use Lidar ----
+            DeclareLaunchArgument("depth_topic", default_value="/depth_camera11"),
+            DeclareLaunchArgument("cloud_topic", default_value="/lidar_points/points"),
+            # -----------------------
             DeclareLaunchArgument("cx", default_value="321.04638671875"),
             DeclareLaunchArgument("cy", default_value="243.44969177246094"),
             DeclareLaunchArgument("fx", default_value="387.229248046875"),

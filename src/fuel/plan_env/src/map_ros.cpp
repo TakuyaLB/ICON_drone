@@ -2,6 +2,7 @@
 #include <plan_env/sdf_map.h>
 
 #include <chrono>
+#include <cmath>
 #include <cv_bridge/cv_bridge.h>
 #include <fstream>
 #include <message_filters/sync_policies/approximate_time.h>
@@ -31,6 +32,8 @@ namespace fast_planner
   {
     this->map_ = map;
   }
+
+  static rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr debug_cloud_sub_;
 
   void MapROS::init()
   {
@@ -103,16 +106,8 @@ namespace fast_planner
     depth_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/sdf_map/depth_cloud", 10);
 
     depth_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::msg::Image>>(node_, "/map_ros/depth");
-    cloud_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::msg::PointCloud2>>(node_, "/map_ros/cloud");
+    cloud_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::msg::PointCloud2>>(node_, "/map_ros/cloud", rmw_qos_profile_sensor_data);
     pose_sub_ = std::make_shared<message_filters::Subscriber<nav_msgs::msg::Odometry>>(node_, "/map_ros/pose");
-
-    // sync_image_pose_ = std::make_shared<message_filters::Synchronizer<SyncPolicyImagePose>>(
-    //     SyncPolicyImagePose(100), *depth_sub_, *pose_sub_);
-    // sync_image_pose_->registerCallback(std::bind(&MapROS::depthPoseCallback, this, std::placeholders::_1, std::placeholders::_2));
-
-    // sync_cloud_pose_ = std::make_shared<message_filters::Synchronizer<SyncPolicyCloudPose>>(
-    //     SyncPolicyCloudPose(100), *cloud_sub_, *pose_sub_);
-    // sync_cloud_pose_->registerCallback(std::bind(&MapROS::cloudPoseCallback, this, std::placeholders::_1, std::placeholders::_2));
 
     sync_image_pose_ = std::make_shared<message_filters::Synchronizer<ApproxSyncPolicyImagePose>>(
       ApproxSyncPolicyImagePose(100), *depth_sub_, *pose_sub_);
@@ -142,6 +137,7 @@ namespace fast_planner
 
   void MapROS::visDistCallback()
   {
+
     if (show_all_map_) {
       static double tpass = 0.0;
       tpass += 0.05; // Approximate timer period
@@ -220,25 +216,123 @@ namespace fast_planner
                   max_fuse_time_);
   }
 
+  // void MapROS::cloudPoseCallback(const sensor_msgs::msg::PointCloud2::ConstSharedPtr& msg,
+  //                                const nav_msgs::msg::Odometry::ConstSharedPtr& pose)
+  // {
+  //   std::cerr << "in cloudPoseCallback. Msg shape: width=" << msg->width
+  //             << ", height=" << msg->height << std::endl;
+  //   camera_pos_(0) = pose->pose.pose.position.x;
+  //   camera_pos_(1) = pose->pose.pose.position.y;
+  //   camera_pos_(2) = pose->pose.pose.position.z;
+
+  //   if (!map_->isInMap(camera_pos_)) // exceed mapped region
+  //     return;
+
+  //   camera_q_ = Eigen::Quaterniond(pose->pose.pose.orientation.w, pose->pose.pose.orientation.x,
+  //                                  pose->pose.pose.orientation.y, pose->pose.pose.orientation.z);
+  //   pcl::PointCloud<pcl::PointXYZ> cloud;
+  //   pcl::fromROSMsg(*msg, cloud);
+  //   std::cerr << "Parsed PCL cloud size: " << cloud.points.size() << std::endl;
+
+  //   pcl::PointCloud<pcl::PointXYZ> cloud_world;
+  //   cloud_world.points.reserve(cloud.points.size());
+  //   Eigen::Matrix3d camera_r = camera_q_.toRotationMatrix();
+
+  //   for (size_t i = 0; i < cloud.points.size(); ++i) {
+  //     const auto& pt = cloud.points[i];
+  //     // 1. Filter out NaN/Infinity points commonly produced by Gazebo sensors
+  //     if (!std::isfinite(pt.x) || !std::isfinite(pt.y) || !std::isfinite(pt.z))
+  //       continue;
+
+  //     // 2. Transform the point from the local sensor frame to the world frame
+  //     Eigen::Vector3d pt_cur(pt.x, pt.y, pt.z);
+  //     double dist = pt_cur.norm();
+
+  //     if (dist < depth_filter_mindist_)
+  //       continue;
+  //     if (dist > depth_filter_maxdist_) {
+  //       pt_cur = pt_cur * (depth_filter_maxdist_ / dist); // truncate to max distance
+  //     }
+
+  //     Eigen::Vector3d pt_world = camera_r * pt_cur + camera_pos_;
+  //     cloud_world.push_back(pcl::PointXYZ(pt_world(0), pt_world(1), pt_world(2)));
+  //   }
+
+  //   int num = cloud_world.points.size();
+  //   std::cerr << "Filtered world cloud size: " << num << std::endl;
+  //   map_->inputPointCloud(cloud_world, num, camera_pos_);
+
+  //   if (local_updated_) {
+  //     map_->clearAndInflateLocalMap();
+  //     esdf_need_update_ = true;
+  //     local_updated_ = false;
+  //   }
+  // }
+
   void MapROS::cloudPoseCallback(const sensor_msgs::msg::PointCloud2::ConstSharedPtr& msg,
                                  const nav_msgs::msg::Odometry::ConstSharedPtr& pose)
   {
-    std::cerr << "in cloudPoseCallback" << std::endl;
+    // 1. Position and Orientation (Same as Depth)
     camera_pos_(0) = pose->pose.pose.position.x;
     camera_pos_(1) = pose->pose.pose.position.y;
     camera_pos_(2) = pose->pose.pose.position.z;
+
+    if (!map_->isInMap(camera_pos_))
+      return;
+
     camera_q_ = Eigen::Quaterniond(pose->pose.pose.orientation.w, pose->pose.pose.orientation.x,
                                    pose->pose.pose.orientation.y, pose->pose.pose.orientation.z);
-    pcl::PointCloud<pcl::PointXYZ> cloud;
-    pcl::fromROSMsg(*msg, cloud);
-    int num = cloud.points.size();
+    Eigen::Matrix3d camera_r = camera_q_.toRotationMatrix();
 
-    map_->inputPointCloud(cloud, num, camera_pos_);
+    // 2. Performance Fix: Voxel Downsampling (Mimics the 'skip' in depth processing)
+    pcl::PointCloud<pcl::PointXYZ>::Ptr raw_cloud(new pcl::PointCloud<pcl::PointXYZ>);
+    pcl::fromROSMsg(*msg, *raw_cloud);
+
+    pcl::PointCloud<pcl::PointXYZ> cloud_world;
+    cloud_world.points.reserve(20000); // Reasonable upper bound for filtered points
+
+    // 3. Transformation & Filtering (Mimicking depth logic)
+    // NOTE: If your map is sideways/upside down, apply the R_optical_to_body here
+    for (size_t i = 0; i < raw_cloud->points.size(); i += 4) { // STEP 4: Skip points like a depth image resizer
+      const auto& pt = raw_cloud->points[i];
+
+      if (!std::isfinite(pt.x) || !std::isfinite(pt.y) || !std::isfinite(pt.z))
+        continue;
+
+      Eigen::Vector3d pt_cur(pt.x, pt.y, pt.z);
+      double dist = pt_cur.norm();
+
+      if (dist < depth_filter_mindist_ || dist > depth_filter_maxdist_)
+        continue;
+
+      // Transform to world
+      Eigen::Vector3d pt_world = camera_r * pt_cur + camera_pos_;
+
+      // Check if the point is within the global map bounds
+      if (map_->isInMap(pt_world)) {
+        cloud_world.push_back(pcl::PointXYZ(pt_world(0), pt_world(1), pt_world(2)));
+      }
+    }
+
+    // 4. Map Update (Identical to Depth)
+    int num = cloud_world.points.size();
+
+    auto t1 = node_->now();
+
+    map_->inputPointCloud(cloud_world, num, camera_pos_);
 
     if (local_updated_) {
       map_->clearAndInflateLocalMap();
       esdf_need_update_ = true;
       local_updated_ = false;
+    }
+
+    auto t2 = node_->now();
+
+    // Timing logs to debug the "OVERRUN"
+    if (show_occ_time_) {
+      double duration = (t2 - t1).seconds();
+      RCLCPP_INFO(node_->get_logger(), "Cloud Fusion t: %lf, Points: %d", duration, num);
     }
   }
 

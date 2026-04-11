@@ -270,6 +270,11 @@ void MapVisual::publishMapAll()
     return;
   }
 
+  if (map_->occupancy_buffer_.empty()) {
+    RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 2000, "[MapVisual] Map buffer is empty, skipping publishMapAll");
+    return;
+  }
+
   // Check if map bounds are properly initialized
   if (map_->map_params_.box_min_(0) == 0 && map_->map_params_.box_min_(1) == 0 && map_->map_params_.box_min_(2) == 0 &&
       map_->map_params_.box_max_(0) == 0 && map_->map_params_.box_max_(1) == 0 && map_->map_params_.box_max_(2) == 0) {
@@ -340,6 +345,11 @@ void MapVisual::publishMapDist()
     return;
   }
 
+  if (map_->distance_buffer_.empty()) {
+    RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 2000, "[MapVisual] Distance buffer is empty, skipping publishMapDist");
+    return;
+  }
+
   // Check if map bounds are properly initialized
   if (map_->map_params_.box_min_.x() == 0 && map_->map_params_.box_min_.y() == 0 && map_->map_params_.box_min_.z() == 0 &&
       map_->map_params_.box_max_.x() == 0 && map_->map_params_.box_max_.y() == 0 && map_->map_params_.box_max_.z() == 0) {
@@ -387,6 +397,11 @@ void MapVisual::publishMapLocal()
   if (map_->local_bound_min_.x() == 0 && map_->local_bound_min_.y() == 0 && map_->local_bound_min_.z() == 0 &&
       map_->local_bound_max_.x() == 0 && map_->local_bound_max_.y() == 0 && map_->local_bound_max_.z() == 0) {
     RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 2000, "[MapVisual] Map local bounds not initialized yet, skipping publishMapLocal");
+    return;
+  }
+
+  if (map_->occupancy_buffer_.empty()) {
+    RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 2000, "[MapVisual] Map buffer is empty, skipping publishMapLocal");
     return;
   }
 

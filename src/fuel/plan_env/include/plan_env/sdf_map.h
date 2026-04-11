@@ -54,6 +54,12 @@ namespace fast_planner
     void boundBox(Eigen::Vector3d& low, Eigen::Vector3d& up);
     int getOccupancy(const Eigen::Vector3d& pos);
     int getOccupancy(const Eigen::Vector3i& id);
+    int getLocalOccupancy(const Eigen::Vector3d& pos);
+    int getLocalOccupancy(const Eigen::Vector3i& id);
+    int getLocalInflateOccupancy(const Eigen::Vector3d& pos);
+    int getLocalInflateOccupancy(const Eigen::Vector3i& id);
+    double getLocalDistance(const Eigen::Vector3d& pos);
+    double getLocalDistance(const Eigen::Vector3i& id);
     void setOccupied(const Eigen::Vector3d& pos, const int& occ = 1);
     int getInflateOccupancy(const Eigen::Vector3d& pos);
     int getInflateOccupancy(const Eigen::Vector3i& id);
@@ -119,6 +125,13 @@ namespace fast_planner
     // main map data, occupancy of each voxel and Euclidean distance
     std::vector<double> occupancy_buffer_;
     std::vector<char> occupancy_buffer_inflate_;
+
+    // local map storing ONLY the current frame observation
+    std::vector<double> occupancy_buffer_local_;
+    std::vector<double> distance_buffer_local_;
+    std::vector<char> occupancy_buffer_local_inflate_;
+    std::vector<double> distance_buffer_local_neg_;
+    std::vector<int> local_hit_cache_;
     // a temporary buffer used to compute negative SDF distances, which is then merged with distance_buffer_
     std::vector<double> distance_buffer_neg_;
     // contains the entire SDF; contains negative distances only if signed_dist_ is set
@@ -239,6 +252,34 @@ namespace fast_planner
     return getOccupancy(id);
   }
 
+  inline int SDFMap::getLocalOccupancy(const Eigen::Vector3i& id)
+  {
+    if (!isInMap(id))
+      return -1;
+    return int(md_->occupancy_buffer_local_[toAddress(id)]);
+  }
+
+  inline int SDFMap::getLocalOccupancy(const Eigen::Vector3d& pos)
+  {
+    Eigen::Vector3i id;
+    posToIndex(pos, id);
+    return getLocalOccupancy(id);
+  }
+
+  inline int SDFMap::getLocalInflateOccupancy(const Eigen::Vector3i& id)
+  {
+    if (!isInMap(id))
+      return -1;
+    return int(md_->occupancy_buffer_local_inflate_[toAddress(id)]);
+  }
+
+  inline int SDFMap::getLocalInflateOccupancy(const Eigen::Vector3d& pos)
+  {
+    Eigen::Vector3i id;
+    posToIndex(pos, id);
+    return getLocalInflateOccupancy(id);
+  }
+
   inline void SDFMap::setOccupied(const Eigen::Vector3d& pos, const int& occ)
   {
     if (!isInMap(pos))
@@ -281,6 +322,23 @@ namespace fast_planner
     //               .count(),
     //             pos(0), pos(1), pos(2), dist);
     return dist;
+  }
+
+  inline double SDFMap::getLocalDistance(const Eigen::Vector3i& id)
+  {
+    if (!isInMap(id))
+      return -1;
+    if (md_->distance_buffer_local_.empty())
+      return -1.0;
+    double dist = md_->distance_buffer_local_[toAddress(id)];
+    return dist;
+  }
+
+  inline double SDFMap::getLocalDistance(const Eigen::Vector3d& pos)
+  {
+    Eigen::Vector3i id;
+    posToIndex(pos, id);
+    return getLocalDistance(id);
   }
 
   inline void SDFMap::inflatePoint(const Eigen::Vector3i& pt, int step, vector<Eigen::Vector3i>& pts)

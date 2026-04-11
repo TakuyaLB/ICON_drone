@@ -566,10 +566,17 @@ namespace fast_planner
 
   void FastExplorationManager::mapDataCallback(const std::shared_ptr<quadrotor_msgs::srv::GetMapData::Request> request, std::shared_ptr<quadrotor_msgs::srv::GetMapData::Response> response)
   {
+    // ---- publish global map ----
     response->occupancy_buffer = edt_environment_->sdf_map_->md_->occupancy_buffer_;
     response->occupancy_buffer_inflate.assign(edt_environment_->sdf_map_->md_->occupancy_buffer_inflate_.begin(), edt_environment_->sdf_map_->md_->occupancy_buffer_inflate_.end());
     response->distance_buffer_neg = edt_environment_->sdf_map_->md_->distance_buffer_neg_;
     response->distance_buffer = edt_environment_->sdf_map_->md_->distance_buffer_;
+
+    // // -- --publish local map-- --
+    // response->occupancy_buffer = edt_environment_->sdf_map_->md_->occupancy_buffer_local_;
+    // response->occupancy_buffer_inflate.assign(edt_environment_->sdf_map_->md_->occupancy_buffer_local_inflate_.begin(), edt_environment_->sdf_map_->md_->occupancy_buffer_local_inflate_.end());
+    // response->distance_buffer_neg = edt_environment_->sdf_map_->md_->distance_buffer_local_neg_;
+    // response->distance_buffer = edt_environment_->sdf_map_->md_->distance_buffer_local_;
 
     // // checksum
     // response->checksum = computeMD5(edt_environment_->sdf_map_->md_->distance_buffer_);
