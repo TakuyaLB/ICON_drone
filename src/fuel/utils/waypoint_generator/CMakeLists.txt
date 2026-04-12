@@ -36,9 +36,8 @@
 cmake_minimum_required(VERSION 3.5)
 project(waypoint_generator)
 
-# Set C++ standard to 14 (ROS 2 default)
 if(NOT CMAKE_CXX_STANDARD)
-  set(CMAKE_CXX_STANDARD 14)
+  set(CMAKE_CXX_STANDARD 17)
 endif()
 
 # Additional compiler flags

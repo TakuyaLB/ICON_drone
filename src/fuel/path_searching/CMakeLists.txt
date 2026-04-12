@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.5)
 project(path_searching)
 
 set(CMAKE_BUILD_TYPE "Release")
-set(CMAKE_CXX_STANDARD 14)
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_FLAGS_RELEASE "-O3 -Wall")
 
 find_package(plan_env REQUIRED)

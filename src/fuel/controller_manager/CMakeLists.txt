@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.5)
 project(controller_manager)
 
 set(CMAKE_BUILD_TYPE "RelWithDebInfo")
-set(CMAKE_CXX_STANDARD 14)
+set(CMAKE_CXX_STANDARD 17)
 add_compile_options(-O2 -g -Wall -Wextra -Wpedantic)
 
 find_package(ament_cmake REQUIRED)

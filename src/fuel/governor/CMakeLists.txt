@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.8)
 project(governor)
 
 set(CMAKE_BUILD_TYPE "RelWithDebInfo")
-set(CMAKE_CXX_STANDARD 14)
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_FLAGS_RELEASE "-O2 -g -Wall")
 
 find_package(ament_cmake REQUIRED)
