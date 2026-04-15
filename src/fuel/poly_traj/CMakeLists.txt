@@ -3,7 +3,7 @@ project(poly_traj)
 
 set(CMAKE_BUILD_TYPE "RelWithDebInfo")
 set(CMAKE_CXX_FLAGS "-std=c++11")
-set(CMAKE_CXX_FLAGS_RELEASE "-O3 -Wall")
+# set(CMAKE_CXX_FLAGS_RELEASE "-O3 -Wall")
 
 
 find_package(ament_cmake REQUIRED)

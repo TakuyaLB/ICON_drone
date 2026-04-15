@@ -293,6 +293,21 @@ namespace fast_planner
 
     // Generate trajectory of x,y,z
     planner_manager_->path_finder_->reset();
+
+    // Safety check: ensure start and goal are collision-free before planning
+    int start_occ = edt_environment_->sdf_map_->getInflateOccupancy(pos);
+    int goal_occ = edt_environment_->sdf_map_->getInflateOccupancy(next_pos);
+    if (start_occ == 1) {
+      RCLCPP_ERROR(rclcpp::get_logger("FastExplorationManager"),
+                   "[FastExplorationManager Debugging] Start position (%.2f, %.2f, %.2f) is in collision (inflated occupancy)",
+                   pos(0), pos(1), pos(2));
+    }
+    if (goal_occ == 1) {
+      RCLCPP_ERROR(rclcpp::get_logger("FastExplorationManager"),
+                   "[FastExplorationManager Debugging] Goal position (%.2f, %.2f, %.2f) is in collision (inflated occupancy)",
+                   next_pos(0), next_pos(1), next_pos(2));
+    }
+
     if (planner_manager_->path_finder_->search(pos, next_pos) != Astar::REACH_END) {
       RCLCPP_ERROR(rclcpp::get_logger("FastExplorationManager"), "No path to next viewpoint");
       return FAIL;
@@ -306,6 +321,10 @@ namespace fast_planner
     if (len < radius_close) {
       // Next viewpoint is very close, no need to search kinodynamic path, just use waypoints-based
       // optimization
+      if (ed_->path_next_goal_.size() < 2) {
+        RCLCPP_ERROR(rclcpp::get_logger("FastExplorationManager"), "[FastExplorationManager Debugging for planExploreTraj using path_next_goal_] path_next_goal_ size: %zu", ed_->path_next_goal_.size());
+        return FAIL;
+      }
       planner_manager_->planExploreTraj(ed_->path_next_goal_, vel, acc, time_lb);
       ed_->next_goal_ = next_pos;
     } else if (len > radius_far) {
@@ -320,6 +339,10 @@ namespace fast_planner
         truncated_path.push_back(cur_pt);
       }
       ed_->next_goal_ = truncated_path.back();
+      if (truncated_path.size() < 2) {
+        RCLCPP_ERROR(rclcpp::get_logger("FastExplorationManager"), "[FastExplorationManager Debugging for planExploreTraj using truncated_path] truncated_path size: %zu", truncated_path.size());
+        return FAIL;
+      }
       planner_manager_->planExploreTraj(truncated_path, vel, acc, time_lb);
       // if (!planner_manager_->kinodynamicReplan(
       //         pos, vel, acc, ed_->next_goal_, Vector3d(0, 0, 0), time_lb))
@@ -330,6 +353,8 @@ namespace fast_planner
       std::cout << "Mid goal" << std::endl;
       ed_->next_goal_ = next_pos;
 
+      if (next_pos.size() < 2)
+        RCLCPP_ERROR(rclcpp::get_logger("FastExplorationManager"), "[FastExplorationManager Debugging for kinodynamicReplan] next_pos size: %zu", next_pos.size());
       if (!planner_manager_->kinodynamicReplan(
             pos, vel, acc, ed_->next_goal_, Vector3d(0, 0, 0), time_lb))
         return FAIL;

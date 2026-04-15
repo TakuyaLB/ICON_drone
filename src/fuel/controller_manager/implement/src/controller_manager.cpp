@@ -319,16 +319,17 @@ namespace ctrl_manager
   {
     // initial rotation
     if (count_init_rotation_ < 7) {
-      double target_yaw = 2 * M_PI / 6 * static_cast<double>(count_init_rotation_);
-      target_yaw = wrapTargetYaw(target_yaw, current_state_(8));
-      next_pos_and_yaw_ = Eigen::Vector4d(0.0, 0.0, 1.0, target_yaw);
-      ref_state_ << next_pos_and_yaw_(0), next_pos_and_yaw_(1), next_pos_and_yaw_(2),
-        0.0, 0.0, 0.0,
-        0.0, 0.0, next_pos_and_yaw_(3);
-      if (
-        (abs(normalizeYaw(current_state_(8) - next_pos_and_yaw_(3))) + (current_state_.head<3>() - next_pos_and_yaw_.head<3>()).norm()) < 0.1) {
-        count_init_rotation_++;
-      }
+      //   double target_yaw = 2 * M_PI / 6 * static_cast<double>(count_init_rotation_);
+      //   target_yaw = wrapTargetYaw(target_yaw, current_state_(8));
+      //   next_pos_and_yaw_ = Eigen::Vector4d(0.0, 0.0, 1.0, target_yaw);
+      //   ref_state_ << next_pos_and_yaw_(0), next_pos_and_yaw_(1), next_pos_and_yaw_(2),
+      //     0.0, 0.0, 0.0,
+      //     0.0, 0.0, next_pos_and_yaw_(3);
+      //   if (
+      //     (abs(normalizeYaw(current_state_(8) - next_pos_and_yaw_(3))) + (current_state_.head<3>() - next_pos_and_yaw_.head<3>()).norm()) < 0.1) {
+      //     count_init_rotation_++;
+      //   }
+      count_init_rotation_++;
     } else {
       // move forward into free space after init rotation
       next_pos_and_yaw_ = Eigen::Vector4d(0.75, 0.0, 1.0, 0.0);
