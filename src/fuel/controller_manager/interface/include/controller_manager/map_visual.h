@@ -27,7 +27,7 @@ class VoxelMap;
 class MapVisual
 {
 public:
-  MapVisual(std::shared_ptr<rclcpp::Node>& node, std::shared_ptr<VoxelMap>& map);
+  MapVisual(std::shared_ptr<rclcpp::Node>& node, std::shared_ptr<VoxelMap>& global_map, std::shared_ptr<VoxelMap>& local_map);
   ~MapVisual();
   void init();
 
@@ -46,6 +46,8 @@ private:
   void publishMapAll();
   void publishMapDist();
   void publishMapLocal();
+  void publishLocalMapOccupancy();
+  void publishLocalMapDist();
   // void publishESDF();
   // void publishUpdateRange();
   // void publishUnknown();
@@ -54,6 +56,7 @@ private:
   // void proessDepthImage();
 
   std::shared_ptr<VoxelMap> map_;
+  std::shared_ptr<VoxelMap> local_map_;
   // may use ExactTime?
   typedef message_filters::sync_policies::ApproximateTime<sensor_msgs::msg::Image, nav_msgs::msg::Odometry>
     SyncPolicyImagePose;
@@ -70,9 +73,9 @@ private:
   // SynchronizerImagePose sync_image_pose_;
   // SynchronizerCloudPose sync_cloud_pose_;
 
-  rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr map_local_pub_, map_local_inflate_pub_, esdf_pub_, map_all_pub_, map_dist_pub_, unknown_pub_, depth_pub_;
+  rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr map_local_pub_, map_local_inflate_pub_, esdf_pub_, map_all_pub_, map_dist_pub_, unknown_pub_, depth_pub_, local_map_occ_pub_, local_map_dist_pub_;
   rclcpp::Publisher<visualization_msgs::msg::Marker>::SharedPtr update_range_pub_, sfc_mesh_pub_, sfc_edge_pub_;
-  rclcpp::TimerBase::SharedPtr esdf_timer_, vis_timer_, vis_dist_timer_, vis_unknown_timer_;
+  rclcpp::TimerBase::SharedPtr esdf_timer_, vis_timer_, vis_dist_timer_, vis_unknown_timer_, vis_local_map_timer_;
 
   // params, depth projection
   double cx_, cy_, fx_, fy_;

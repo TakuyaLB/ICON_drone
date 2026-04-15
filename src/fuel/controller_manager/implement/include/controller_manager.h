@@ -32,6 +32,7 @@ namespace ctrl_manager
   private:
     void startControlLoop();
     void startMapUpdateLoop();
+    void startLocalMapUpdateLoop();
     void handleInitState();
     bool handleNewTargetState();
     void handleExecutingState();
@@ -60,6 +61,7 @@ namespace ctrl_manager
     // threads
     std::thread ctrl_thread_;
     std::thread map_thread_;
+    std::thread local_map_thread_;
 
     // current status and state
     std::atomic<bool> running_flag_{false};
@@ -74,7 +76,7 @@ namespace ctrl_manager
     std::vector<Eigen::Vector3d> dyna_obstacles_;  // positions of dynamic obstacles
     std::vector<Eigen::Vector4d> predicted_poses_; // output of the controller for the predicted states
     size_t current_index_ = 0;                     // current index into square_path_
-    size_t last_used_map_version_ = 0;             // versioning for freshness checks
+    size_t map_version_ = 0;                       // versioning for freshness checks
     std::vector<Eigen::Vector3d> global_path_;     // vector of positions
     std::vector<Eigen::Vector3d> local_path_;
     std::vector<utilities::SFCPolyhedron> sfc_polys_;
@@ -85,7 +87,7 @@ namespace ctrl_manager
     Eigen::Vector4d prior_target_{Eigen::Vector4d::Zero()}; // target from last planning cycle (for change detection)
     size_t prior_map_version_for_plan_ = 0;                 // map version when the current path was planned
     std::atomic<bool> map_flag_{false};
-    std::atomic<bool> map_visual_flag_{false};
+    std::atomic<bool> local_map_flag_{false};
     bool gazebo_ready_flag_ = false;
     bool local_planner_flag_ = false;
     bool prior_planner_flag_ = false;
@@ -110,7 +112,8 @@ namespace ctrl_manager
     std::string path_planner_choice_;           // which path planner to use: "rrt", "rrt_star", "astar", "potential_field"
 
     double ctrl_freq_;
-    double map_update_freq_;
+    double global_map_update_freq_;
+    double local_map_update_freq_;
     double tolerance_ = 0.1;                   // waypoint switching tolerance (unit: meter)
     int timeout_threshold_;                    // timeout threshold for component timing checks (unit: milliseconds)
     Eigen::IOFormat row_format_;               // format for row vectors
@@ -122,6 +125,7 @@ namespace ctrl_manager
     std::shared_ptr<TopicManager> topic_manager_ptr_;
     std::shared_ptr<ServiceManager> service_manager_ptr_;
     std::shared_ptr<VoxelMap> voxel_map_ptr_;
+    std::shared_ptr<VoxelMap> local_voxel_map_ptr_;
     std::shared_ptr<MapVisual> map_visual_ptr_;
     std::shared_ptr<PathPlanner> path_planner_ptr_;
     std::shared_ptr<SafeFlightCorridor> sfc_ptr_;

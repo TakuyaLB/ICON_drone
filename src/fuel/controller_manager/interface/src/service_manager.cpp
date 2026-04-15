@@ -5,6 +5,7 @@
 #include <memory>
 #include <mutex>
 #include <openssl/evp.h>
+#include <shared_mutex>
 #include <sstream>
 
 using namespace std::chrono_literals;
@@ -14,18 +15,19 @@ namespace ctrl_manager
   ServiceManager::ServiceManager(std::shared_ptr<rclcpp::Node> node, const utilities::AllParams& params)
   : node_(node),
     timeout_map_(static_cast<int>(params.tunning_params.timeout_map_init * 1000)),
-    map_update_freq_(params.tunning_params.map_update_freq)
+    map_update_freq_(params.tunning_params.global_map_update_freq),
+    max_poll_failures_(params.tunning_params.max_poll_failures)
   {
-    // map_data_client_ = node->create_client<quadrotor_msgs::srv::GetMapData>("map_data_service");
-    // map_param_client_ = node->create_client<quadrotor_msgs::srv::GetMapParam>("map_param_service");
-
     map_data_client_ = node->create_client<quadrotor_msgs::srv::GetMapData>(
       "/get_map_Data");
+    local_map_data_client_ = node->create_client<quadrotor_msgs::srv::GetLocalMapData>(
+      "/get_local_map_Data");
     map_param_client_ = node->create_client<quadrotor_msgs::srv::GetMapParam>(
       "/get_map_param");
   }
 
-  bool ServiceManager::updateMapParam(std::shared_ptr<VoxelMap> voxel_map_ptr)
+  bool ServiceManager::updateMapParam(std::shared_ptr<VoxelMap> voxel_map_ptr,
+                                      std::shared_ptr<VoxelMap> local_voxel_map_ptr)
   {
     VoxelMapParam map_param;
     auto request = std::make_shared<quadrotor_msgs::srv::GetMapParam::Request>();
@@ -65,8 +67,20 @@ namespace ctrl_manager
       map_param.min_esdf_ = Eigen::Vector3i::Zero();
       map_param.max_esdf_ = map_param.map_voxel_num_ - Eigen::Vector3i::Ones();
 
+      map_param.local_map_size_ = Eigen::Vector3d(response->local_map_size.x, response->local_map_size.y, response->local_map_size.z);
+
       // store the map_param in the voxel_map_ptr
       voxel_map_ptr->map_params_ = map_param;
+
+      // --- Initialize local VoxelMap: static params only (set once) ---
+      if (local_voxel_map_ptr) {
+        auto& lp = local_voxel_map_ptr->map_params_;
+        lp.resolution_ = map_param.resolution_;
+        lp.resolution_inv_ = map_param.resolution_inv_;
+        lp.clamp_min_log_ = map_param.clamp_min_log_;
+        lp.min_occupancy_log_ = map_param.min_occupancy_log_;
+        lp.local_map_size_ = map_param.local_map_size_;
+      }
 
       RCLCPP_INFO(node_->get_logger(), "Map param updated successfully with map_size: [%.2f, %.2f, %.2f]",
                   map_param.map_size_.x(), map_param.map_size_.y(), map_param.map_size_.z());
@@ -104,14 +118,6 @@ namespace ctrl_manager
       RCLCPP_WARN(node_->get_logger(), "MapData service unavailable, using cached map");
       return true;
     }
-
-    // // TODO: !!! Discard new request if previous one is still in flight
-    // bool expected = false;
-    // if (!request_in_flight_.compare_exchange_strong(expected, true))
-    // {
-    //   RCLCPP_WARN(node_->get_logger(), "Previous map data request still in flight, discarding new request.");
-    //   return false;
-    // }
 
     // Send request
     auto fut = map_data_client_->async_send_request(req);
@@ -186,6 +192,194 @@ namespace ctrl_manager
     return true;
   }
 
+  // Non-blocking global map
+  void ServiceManager::requestMapData()
+  {
+    // Skip if a request is already in flight
+    bool expected = false;
+    if (!request_in_flight_.compare_exchange_strong(expected, true)) {
+      return;
+    }
+
+    if (!map_data_client_->service_is_ready()) {
+      RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 1000,
+                           "get_map_Data service not ready; skipping request");
+      request_in_flight_.store(false);
+      return;
+    }
+
+    auto req = std::make_shared<quadrotor_msgs::srv::GetMapData::Request>();
+    global_map_future_ = map_data_client_->async_send_request(req);
+    global_map_future_valid_ = true;
+  }
+
+  // Non-blocking global map: poll for response and apply
+  bool ServiceManager::pollMapData(std::shared_ptr<VoxelMap> voxel_map_ptr)
+  {
+    // Nothing in flight
+    if (!request_in_flight_.load() || !global_map_future_valid_) {
+      ++global_poll_fail_count_;
+      RCLCPP_ERROR(node_->get_logger(),
+                   "[Global map] No request in flight, using last map (%d consecutive failures)",
+                   global_poll_fail_count_);
+      return (global_poll_fail_count_ <= max_poll_failures_);
+    }
+
+    // Check if the future is ready (non-blocking)
+    if (global_map_future_.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready) {
+      ++global_poll_fail_count_;
+      if (global_poll_fail_count_ > 1)
+        RCLCPP_ERROR(node_->get_logger(),
+                     "[Global map] Future not ready, using last map (%d consecutive failures)",
+                     global_poll_fail_count_);
+      return (global_poll_fail_count_ <= max_poll_failures_);
+    }
+
+    // Response is ready — apply it
+    global_map_future_valid_ = false;
+    request_in_flight_.store(false);
+
+    auto resp = global_map_future_.get();
+    if (!resp) {
+      ++global_poll_fail_count_;
+      RCLCPP_ERROR(node_->get_logger(),
+                   "[Global map] Response was null (%d consecutive failures), using last map",
+                   global_poll_fail_count_);
+      return (global_poll_fail_count_ <= max_poll_failures_);
+    }
+
+    // Success — reset failure counter
+    if (global_poll_fail_count_ > 1) {
+      RCLCPP_INFO(node_->get_logger(),
+                  "[Global map] Recovered after %d consecutive poll failures", global_poll_fail_count_);
+    }
+    global_poll_fail_count_ = 0;
+
+    // Move data directly into the VoxelMap (setMapData moves internally, resp is
+    // exclusively ours after future.get(), so moving from resp fields is safe)
+    voxel_map_ptr->setMapData(resp->occupancy_buffer,
+                              resp->occupancy_buffer_inflate,
+                              resp->distance_buffer,
+                              resp->distance_buffer_neg);
+
+    std::lock_guard<std::mutex> lk(version_mtx_);
+    ++map_version_;
+
+    return true;
+  }
+
+  // Non-blocking local map: fire request
+  void ServiceManager::requestLocalMapData()
+  {
+    // Skip if a request is already in flight
+    bool expected = false;
+    if (!local_request_in_flight_.compare_exchange_strong(expected, true)) {
+      return; // previous request still pending
+    }
+
+    if (!local_map_data_client_->service_is_ready()) {
+      RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 400,
+                           "get_local_map_Data service not ready; skipping request");
+      local_request_in_flight_.store(false);
+      return;
+    }
+
+    auto req = std::make_shared<quadrotor_msgs::srv::GetLocalMapData::Request>();
+
+    local_map_future_ = local_map_data_client_->async_send_request(req);
+    local_map_future_valid_ = true;
+  }
+
+  // Non-blocking local map: poll for response and apply
+  bool ServiceManager::pollLocalMapData(std::shared_ptr<VoxelMap> voxel_map_ptr)
+  {
+    if (!local_request_in_flight_.load() || !local_map_future_valid_) {
+      ++local_poll_fail_count_;
+      RCLCPP_ERROR(node_->get_logger(),
+                   "[Local map] No request in flight, using last local map (%d consecutive failures)",
+                   local_poll_fail_count_);
+      return (local_poll_fail_count_ <= max_poll_failures_);
+    }
+
+    if (local_map_future_.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready) {
+      ++local_poll_fail_count_;
+      if (global_poll_fail_count_ > 1)
+        RCLCPP_ERROR(node_->get_logger(),
+                     "[Local map] Future not ready, using last local map (%d consecutive failures)",
+                     local_poll_fail_count_);
+      return (local_poll_fail_count_ <= max_poll_failures_);
+    }
+
+    local_map_future_valid_ = false;
+    local_request_in_flight_.store(false);
+
+    auto resp = local_map_future_.get();
+    if (!resp) {
+      ++local_poll_fail_count_;
+      RCLCPP_ERROR(node_->get_logger(),
+                   "[Local map] Response was null (%d consecutive failures), using last local map",
+                   local_poll_fail_count_);
+      return (local_poll_fail_count_ <= max_poll_failures_);
+    }
+
+    if (local_poll_fail_count_ > 1) {
+      RCLCPP_INFO(node_->get_logger(),
+                  "[Local map] Recovered after %d consecutive poll failures", local_poll_fail_count_);
+    }
+    local_poll_fail_count_ = 0;
+
+    applyLocalMapParams(voxel_map_ptr, *resp);
+    voxel_map_ptr->setMapData(resp->occupancy_buffer,
+                              resp->occupancy_buffer_inflate,
+                              resp->distance_buffer,
+                              resp->distance_buffer_neg);
+
+    std::lock_guard<std::mutex> lk_v(local_version_mtx_);
+    ++local_map_version_;
+
+    return true;
+  }
+
+  // --- Update dynamic local VoxelMap params from each GetLocalMapData response ---
+  //   - map_origin_:        min corner of the local map in world frame (shifts with agent)
+  //   - map_voxel_num_:     may shrink near global map boundaries due to clamping
+  //   - All derived fields: map_size_, boundaries, buffer_size_, esdf bounds, box bounds
+  // Static params (resolution, logit thresholds, local_map_size) are set once in updateMapParam().
+  void ServiceManager::applyLocalMapParams(
+    std::shared_ptr<VoxelMap> voxel_map_ptr,
+    const quadrotor_msgs::srv::GetLocalMapData::Response& resp)
+  {
+    auto& p = voxel_map_ptr->map_params_;
+
+    p.map_origin_ = Eigen::Vector3d(resp.local_origin.x, resp.local_origin.y, resp.local_origin.z);
+    p.map_voxel_num_ = Eigen::Vector3i(resp.local_voxel_num[0], resp.local_voxel_num[1], resp.local_voxel_num[2]);
+
+    p.map_size_ = p.map_voxel_num_.cast<double>() * p.resolution_;
+    p.map_min_boundary_ = p.map_origin_;
+    p.map_max_boundary_ = p.map_origin_ + p.map_size_;
+
+    p.buffer_size_ = p.map_voxel_num_(0) * p.map_voxel_num_(1) * p.map_voxel_num_(2);
+    p.min_esdf_ = Eigen::Vector3i::Zero();
+    p.max_esdf_ = p.map_voxel_num_ - Eigen::Vector3i::Ones();
+
+    p.box_min_ = Eigen::Vector3i::Zero();
+    p.box_max_ = p.map_voxel_num_;
+    p.box_mind_ = p.map_min_boundary_;
+    p.box_maxd_ = p.map_max_boundary_;
+  }
+
+  bool ServiceManager::hasNewLocalMap(std::uint64_t since_version) const
+  {
+    std::lock_guard<std::mutex> lk(local_version_mtx_);
+    return local_map_version_ > since_version;
+  }
+
+  std::uint64_t ServiceManager::currentLocalVersion() const
+  {
+    std::lock_guard<std::mutex> lk(local_version_mtx_);
+    return local_map_version_;
+  }
+
   std::string ServiceManager::computeMD5(const std::vector<double>& data)
   {
     EVP_MD_CTX* ctx = EVP_MD_CTX_new();
@@ -200,70 +394,6 @@ namespace ctrl_manager
     for (unsigned int i = 0; i < digest_len; ++i)
       oss << std::hex << std::setw(2) << std::setfill('0') << (int)digest[i];
     return oss.str();
-  }
-
-  // TODO: Not working yet, Asynchronous version of updateMapData with timeout and caching
-  void ServiceManager::asyncUpdateMapData(std::shared_ptr<VoxelMap> voxel_map_ptr)
-  {
-    if (!map_data_client_->service_is_ready()) {
-      RCLCPP_WARN(node_->get_logger(), "get_map_Data not ready; skipping request");
-      return;
-    }
-
-    // A request is already in flight; do not queue another.
-    bool expected = false;
-    if (!request_in_flight_.compare_exchange_strong(expected, true)) {
-      return;
-    }
-
-    auto request = std::make_shared<quadrotor_msgs::srv::GetMapData::Request>();
-
-    map_data_client_->async_send_request(
-      request,
-      [this, voxel_map_ptr](
-        rclcpp::Client<quadrotor_msgs::srv::GetMapData>::SharedFuture future) {
-        this->onMapDataResponse(std::move(future), voxel_map_ptr);
-      });
-  }
-
-  //  TODO Not working yet, use MultiThreadedExecutor (≥2 threads) so the service callback can run in parallel with other node callbacks (timers, subs)
-  void ServiceManager::onMapDataResponse(
-    rclcpp::Client<quadrotor_msgs::srv::GetMapData>::SharedFuture future,
-    std::shared_ptr<VoxelMap> voxel_map_ptr)
-  {
-    request_in_flight_.store(false);
-
-    try {
-      quadrotor_msgs::srv::GetMapData::Response::SharedPtr resp_ptr = future.get();
-
-      std::size_t occ_sz = resp_ptr->occupancy_buffer.size();
-      std::size_t inf_sz = resp_ptr->occupancy_buffer_inflate.size();
-      std::size_t dis_sz = resp_ptr->distance_buffer.size();
-      std::size_t disneg_sz = resp_ptr->distance_buffer_neg.size();
-
-      {
-        std::lock_guard<std::mutex> g(voxel_map_ptr->mtx_);
-        voxel_map_ptr->occupancy_buffer_ = std::move(resp_ptr->occupancy_buffer);
-        voxel_map_ptr->occupancy_buffer_inflate_ = std::move(resp_ptr->occupancy_buffer_inflate);
-        voxel_map_ptr->distance_buffer_ = std::move(resp_ptr->distance_buffer);
-        voxel_map_ptr->distance_buffer_neg_ = std::move(resp_ptr->distance_buffer_neg);
-      }
-
-      {
-        std::lock_guard<std::mutex> lk(version_mtx_);
-        ++map_version_;
-      }
-
-      RCLCPP_INFO(node_->get_logger(),
-                  "Async MapData applied (version=%llu, occupancy=%zu, occupancy_inflate=%zu, dis=%zu, dis_negative=%zu)",
-                  static_cast<unsigned long long>(map_version_),
-                  occ_sz,
-                  inf_sz,
-                  dis_sz,
-                  disneg_sz);
-    } catch (const std::exception& e) {
-      RCLCPP_ERROR(node_->get_logger(), "Async MapData failed: %s", e.what());
-    }
   }
 
   bool ServiceManager::hasNewMap(std::uint64_t since_version) const

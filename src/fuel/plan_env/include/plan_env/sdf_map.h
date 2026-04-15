@@ -75,6 +75,7 @@ namespace fast_planner
     void getUpdatedBox(Eigen::Vector3d& bmin, Eigen::Vector3d& bmax, bool reset = false);
     double getResolution();
     int getVoxelNum();
+    Eigen::Vector3d getCameraPos() const;
 
   private:
     void clearAndInflateLocalMap();
@@ -110,6 +111,7 @@ namespace fast_planner
     Eigen::Vector3d box_mind_, box_maxd_;
     double default_dist_;
     bool optimistic_, signed_dist_;
+    Eigen::Vector3d local_map_size_; // user defined local map dimensions in meters
 
     // map fusion
     double p_hit_, p_miss_, p_min_, p_max_, p_occ_; // occupancy probabilities

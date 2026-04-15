@@ -40,3 +40,6 @@ float64 max_ray_length
 float64 local_bound_inflate
 int32 local_map_margin
 float64 unknown_flag
+
+# Local map size (meters)
+geometry_msgs/Vector3 local_map_size

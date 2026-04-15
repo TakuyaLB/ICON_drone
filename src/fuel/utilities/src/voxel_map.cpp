@@ -98,7 +98,7 @@ void VoxelMap::getRegion(Eigen::Vector3d& origin, Eigen::Vector3d& size) const
 // returns -1 if not in the map, UNKNOWN if occupancy is below clamp_min_log_, OCCUPIED if occupancy is above min_occupancy_log_, and FREE otherwise !!!
 int VoxelMap::getOccupancy(const Eigen::Vector3i& idx) const
 {
-  std::lock_guard<std::mutex> g(mtx_);
+  std::shared_lock<std::shared_mutex> g(mtx_);
   if (!isInMap(idx))
     return -1;
   double occ = occupancy_buffer_[toAddress(idx)];
@@ -119,6 +119,7 @@ int VoxelMap::getOccupancy(const Eigen::Vector3d& pos) const
 // similar to getOccupancy, but with inflation
 int VoxelMap::getInflateOccupancy(const Eigen::Vector3i& idx)
 {
+  std::shared_lock<std::shared_mutex> g(mtx_);
   if (!isInMap(idx)) {
     Eigen::Vector3d pos;
     indexToPos(idx, pos);
@@ -138,7 +139,7 @@ int VoxelMap::getInflateOccupancy(const Eigen::Vector3d& pos)
 // returns -1 if not in the map, otherwise returns the signed distance
 double VoxelMap::getDistance(const Eigen::Vector3i& id)
 {
-  std::lock_guard<std::mutex> g(mtx_);
+  std::shared_lock<std::shared_mutex> g(mtx_);
   if (!isInMap(id)) {
     Eigen::Vector3d pos;
     indexToPos(id, pos);
@@ -175,7 +176,7 @@ void VoxelMap::getDistWithGrad(const Eigen::Vector3d& pos, Eigen::Vector3d& grad
   diff = (pos - idx_pos) * map_params_.resolution_inv_;
 
   // expand getDistance() so that the mutex won't be locked and unlocked repeatedly
-  std::lock_guard<std::mutex> g(mtx_);
+  std::shared_lock<std::shared_mutex> g(mtx_);
   double values[2][2][2];
   for (int x = 0; x < 2; x++)
     for (int y = 0; y < 2; y++)
@@ -215,7 +216,7 @@ void VoxelMap::setMapData(std::vector<double>& occupancy_buffer,
                           std::vector<double>& distance_buffer,
                           std::vector<double>& distance_buffer_neg)
 {
-  std::lock_guard<std::mutex> g(mtx_);
+  std::unique_lock<std::shared_mutex> g(mtx_);
   occupancy_buffer_ = std::move(occupancy_buffer);
   occupancy_buffer_inflate_ = std::move(occupancy_buffer_inflate);
   distance_buffer_ = std::move(distance_buffer);
@@ -226,7 +227,7 @@ void VoxelMap::setMapData(std::vector<double>& occupancy_buffer,
 
 std::vector<double>& VoxelMap::getSDFMapDistBuffer()
 {
-  std::lock_guard<std::mutex> g(mtx_);
+  std::shared_lock<std::shared_mutex> g(mtx_);
   return distance_buffer_;
 }
 
@@ -253,7 +254,7 @@ void VoxelMap::updateMovingObstacles(std::vector<Eigen::Vector3d> positions)
 
 void VoxelMap::updateOccupancyBuffer(std::vector<Eigen::Vector3d> positions)
 {
-  std::lock_guard<std::mutex> g(mtx_);
+  std::unique_lock<std::shared_mutex> g(mtx_);
 
   // for each moving obstacle, inflate its position in the occupancy buffer
   for (const auto& pos : positions) {
@@ -290,7 +291,7 @@ void VoxelMap::updateOccupancyBuffer(std::vector<Eigen::Vector3d> positions)
 // this is based on the paper "Distance Transforms of Sampled Functions" by Felzenszwalb and Huttenlocher
 void VoxelMap::updateESDF3d()
 {
-  std::lock_guard<std::mutex> g(mtx_);
+  std::unique_lock<std::shared_mutex> g(mtx_);
 
   for (int x = map_params_.min_esdf_[0]; x <= map_params_.max_esdf_[0]; x++)
     for (int y = map_params_.min_esdf_[1]; y <= map_params_.max_esdf_[1]; y++) {
@@ -430,7 +431,7 @@ void VoxelMap::getSurfInBox(std::vector<Eigen::Vector3d>& points,
   // Snap distance to nearest multiple of resolution for consistency
   double snapped_distance = snapToResolution(distance_threshold);
 
-  std::lock_guard<std::mutex> g(mtx_);
+  std::shared_lock<std::shared_mutex> g(mtx_);
 
   // Convert bounding box to voxel indices
   Eigen::Vector3i idx_min, idx_max;

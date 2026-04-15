@@ -65,6 +65,7 @@ set(MSG_FILES
   "msg/NextPosAndYaw.msg"
   "msg/ThrustAndOmega.msg"
   "srv/GetMapData.srv"
+  "srv/GetLocalMapData.srv"
   "srv/GetMapParam.srv"
 )
 

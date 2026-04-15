@@ -50,7 +50,15 @@ namespace fast_planner
     mp_->map_origin_ = Eigen::Vector3d(-x_size / 2.0, -y_size / 2.0, mp_->ground_height_);
     mp_->map_size_ = Eigen::Vector3d(x_size, y_size, z_size);
 
+    // Read local map region size (defaults to global map size if not specified)
+    double local_x, local_y, local_z;
+    nh->get_parameter_or("sdf_map/local_map_size_x", local_x, x_size);
+    nh->get_parameter_or("sdf_map/local_map_size_y", local_y, y_size);
+    nh->get_parameter_or("sdf_map/local_map_size_z", local_z, z_size);
+    mp_->local_map_size_ = Eigen::Vector3d(local_x, local_y, local_z);
+
     RCLCPP_INFO(nh->get_logger(), "map_size: %.3f, %.3f, %.3f", x_size, y_size, z_size);
+    RCLCPP_INFO(nh->get_logger(), "local_map_size: %.3f, %.3f, %.3f", local_x, local_y, local_z);
 
     for (int i = 0; i < 3; ++i)
       mp_->map_voxel_num_(i) = ceil(mp_->map_size_(i) / mp_->resolution_);
@@ -529,6 +537,11 @@ namespace fast_planner
   void SDFMap::getRegion(Eigen::Vector3d& ori, Eigen::Vector3d& size)
   {
     ori = mp_->map_origin_, size = mp_->map_size_;
+  }
+
+  Eigen::Vector3d SDFMap::getCameraPos() const
+  {
+    return mr_->camera_pos_;
   }
 
   void SDFMap::getBox(Eigen::Vector3d& bmin, Eigen::Vector3d& bmax)

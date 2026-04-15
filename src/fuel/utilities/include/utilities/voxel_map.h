@@ -7,6 +7,7 @@
 #include <memory>
 #include <mutex>
 #include <queue>
+#include <shared_mutex>
 #include <tuple>
 
 #include "common_types.h"
@@ -36,6 +37,8 @@ struct VoxelMapParam {
   int buffer_size_;
   Eigen::Vector3i min_esdf_;
   Eigen::Vector3i max_esdf_;
+
+  Eigen::Vector3d local_map_size_;
 };
 
 class VoxelMap
@@ -106,7 +109,7 @@ public:
   std::vector<int8_t> occupancy_buffer_inflate_;
   std::vector<double> distance_buffer_;     // the signed distance field
   std::vector<double> distance_buffer_neg_; // the negative part of the signed distance field
-  mutable std::mutex mtx_;
+  mutable std::shared_mutex mtx_;
   std::vector<double> tmp_buffer1_;
   std::vector<double> tmp_buffer2_;
   Eigen::Vector3i local_bound_min_, local_bound_max_;

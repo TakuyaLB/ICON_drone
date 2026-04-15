@@ -104,6 +104,9 @@ namespace fast_planner
     esdf_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/sdf_map/esdf", 10);
     update_range_pub_ = node_->create_publisher<visualization_msgs::msg::Marker>("/sdf_map/update_range", 10);
     depth_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/sdf_map/depth_cloud", 10);
+    local_occ_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/sdf_map/local_occupancy", 10);
+    local_dist_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/sdf_map/local_dist", 10);
+    vis_local_timer_ = node_->create_wall_timer(std::chrono::milliseconds(100), std::bind(&MapROS::publishLocalMapCubeOcc, this));
 
     depth_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::msg::Image>>(node_, "/map_ros/depth");
     cloud_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::msg::PointCloud2>>(node_, "/map_ros/cloud", rmw_qos_profile_sensor_data);
@@ -495,6 +498,90 @@ namespace fast_planner
     map_local_pub_->publish(cloud_msg);
     pcl::toROSMsg(cloud2, cloud_msg);
     map_local_inflate_pub_->publish(cloud_msg);
+  }
+
+  void MapROS::publishLocalMapCubeOcc()
+  {
+    // Visualise the local map region centred on the agent
+    if (!map_ || map_->md_->occupancy_buffer_local_.empty()) return;
+
+    const Eigen::Vector3d half_size = map_->mp_->local_map_size_ * 0.5;
+    Eigen::Vector3d local_min_d = camera_pos_ - half_size;
+    Eigen::Vector3d local_max_d = camera_pos_ + half_size;
+    Eigen::Vector3i local_min_i, local_max_i;
+    map_->posToIndex(local_min_d, local_min_i);
+    map_->posToIndex(local_max_d, local_max_i);
+    map_->boundIndex(local_min_i);
+    map_->boundIndex(local_max_i);
+
+    pcl::PointXYZ pt;
+    pcl::PointCloud<pcl::PointXYZ> cloud;
+
+    for (int x = local_min_i(0); x <= local_max_i(0); ++x)
+      for (int y = local_min_i(1); y <= local_max_i(1); ++y)
+        for (int z = local_min_i(2); z <= local_max_i(2); ++z)
+          if (map_->md_->occupancy_buffer_local_[map_->toAddress(x, y, z)] > map_->mp_->min_occupancy_log_) {
+            Eigen::Vector3d pos;
+            map_->indexToPos(Eigen::Vector3i(x, y, z), pos);
+            if (pos(2) > visualization_truncate_height_ || pos(2) < visualization_truncate_low_)
+              continue;
+            pt.x = pos(0);
+            pt.y = pos(1);
+            pt.z = pos(2);
+            cloud.push_back(pt);
+          }
+
+    cloud.width = cloud.points.size();
+    cloud.height = 1;
+    cloud.is_dense = true;
+    cloud.header.frame_id = frame_id_;
+    sensor_msgs::msg::PointCloud2 cloud_msg;
+    pcl::toROSMsg(cloud, cloud_msg);
+    cloud_msg.header.stamp = node_->now();
+    local_occ_pub_->publish(cloud_msg);
+
+    // Also publish the local map distance map
+    publishLocalMapCubeDist();
+  }
+
+  void MapROS::publishLocalMapCubeDist()
+  {
+    if (!map_ || map_->md_->distance_buffer_local_.empty()) return;
+
+    const Eigen::Vector3d half_size = map_->mp_->local_map_size_ * 0.5;
+    Eigen::Vector3d local_min_d = camera_pos_ - half_size;
+    Eigen::Vector3d local_max_d = camera_pos_ + half_size;
+    Eigen::Vector3i local_min_i, local_max_i;
+    map_->posToIndex(local_min_d, local_min_i);
+    map_->posToIndex(local_max_d, local_max_i);
+    map_->boundIndex(local_min_i);
+    map_->boundIndex(local_max_i);
+
+    pcl::PointXYZ pt;
+    pcl::PointCloud<pcl::PointXYZ> cloud;
+
+    for (int x = local_min_i(0); x <= local_max_i(0); ++x)
+      for (int y = local_min_i(1); y <= local_max_i(1); ++y)
+        for (int z = local_min_i(2); z <= local_max_i(2); ++z)
+          if (map_->md_->distance_buffer_local_[map_->toAddress(x, y, z)] < 0.30) {
+            Eigen::Vector3d pos;
+            map_->indexToPos(Eigen::Vector3i(x, y, z), pos);
+            if (pos(2) > visualization_truncate_height_ || pos(2) < visualization_truncate_low_)
+              continue;
+            pt.x = pos(0);
+            pt.y = pos(1);
+            pt.z = pos(2);
+            cloud.push_back(pt);
+          }
+
+    cloud.width = cloud.points.size();
+    cloud.height = 1;
+    cloud.is_dense = true;
+    cloud.header.frame_id = frame_id_;
+    sensor_msgs::msg::PointCloud2 cloud_msg;
+    pcl::toROSMsg(cloud, cloud_msg);
+    cloud_msg.header.stamp = node_->now();
+    local_dist_pub_->publish(cloud_msg);
   }
 
   void MapROS::publishUnknown()

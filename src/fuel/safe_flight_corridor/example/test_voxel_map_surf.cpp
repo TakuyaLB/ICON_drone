@@ -4,6 +4,7 @@
 #include <iostream>
 #include <memory>
 #include <rclcpp/rclcpp.hpp>
+#include <shared_mutex>
 #include <vector>
 
 void initializeFakeMapParams(VoxelMap* voxel_map)
@@ -179,7 +180,9 @@ int main(int argc, char** argv)
     utilities::TunningParams tunning_params;
     tunning_params.zero_threshold = 1e-6;
     tunning_params.ctrl_freq = 50.0;
-    tunning_params.map_update_freq = 10.0;
+    tunning_params.global_map_update_freq = 2.0;
+    tunning_params.local_map_update_freq = 10.0;
+    tunning_params.local_map_size = Eigen::Vector3d(3.0, 3.0, 3.0);
     tunning_params.target_reached_tolerance = 0.1;
     tunning_params.use_FUEL_flag = false;
     tunning_params.MPC_max_time = 0.1;
@@ -251,7 +254,7 @@ int main(int argc, char** argv)
     // Debug: Count how many voxels have each distance value
     std::cout << "\n--- Distance Field Analysis ---" << std::endl;
     std::map<double, int> distance_counts;
-    std::lock_guard<std::mutex> g(voxel_map->mtx_);
+    std::shared_lock<std::shared_mutex> g(voxel_map->mtx_);
     for (int i = 0; i < voxel_map->map_params_.buffer_size_; i++) {
       double dist = voxel_map->distance_buffer_[i];
       distance_counts[dist]++;

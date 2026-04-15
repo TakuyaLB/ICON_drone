@@ -16,7 +16,8 @@ namespace ctrl_manager
     ref_state_(Eigen::VectorXd::Zero(params.sys_params.state_dim)),
     ctrl_cmd_(Eigen::VectorXd::Zero(params.sys_params.ctrl_input_dim)),
     ctrl_freq_(params.tunning_params.ctrl_freq),
-    map_update_freq_(params.tunning_params.map_update_freq),
+    global_map_update_freq_(params.tunning_params.global_map_update_freq),
+    local_map_update_freq_(params.tunning_params.local_map_update_freq),
     timeout_threshold_(static_cast<int>(params.tunning_params.MPC_max_time * 1000)),
     tolerance_(params.tunning_params.target_reached_tolerance),
     print_time_flag_(params.tunning_params.print_time_flag),
@@ -34,8 +35,11 @@ namespace ctrl_manager
     RCLCPP_INFO_NODE("Service manager instantiated");
     voxel_map_ptr_ = std::make_shared<VoxelMap>(node->get_logger(), params.tunning_params);
     RCLCPP_INFO_NODE("voxel_map_ptr_ instantiated");
-    service_manager_ptr_->updateMapParam(voxel_map_ptr_);
-    map_flag_ = service_manager_ptr_->syncUpdateMapData(voxel_map_ptr_);
+    local_voxel_map_ptr_ = std::make_shared<VoxelMap>(node->get_logger(), params.tunning_params);
+    RCLCPP_INFO_NODE("local_voxel_map_ptr_ instantiated");
+    service_manager_ptr_->updateMapParam(voxel_map_ptr_, local_voxel_map_ptr_);
+    map_visual_ptr_ = std::make_shared<MapVisual>(node_, voxel_map_ptr_, local_voxel_map_ptr_);
+    RCLCPP_INFO_NODE("Map visualization instantiated");
     path_planner_ptr_ = std::make_shared<PathPlanner>(params, voxel_map_ptr_, node->get_logger());
     RCLCPP_INFO_NODE("Path planner instantiated");
     sfc_ptr_ = std::make_shared<SafeFlightCorridor>(params, voxel_map_ptr_, node->get_logger());
@@ -87,6 +91,7 @@ namespace ctrl_manager
   {
     running_flag_ = true;
     map_thread_ = std::thread(&ControllerManager::startMapUpdateLoop, this);
+    local_map_thread_ = std::thread(&ControllerManager::startLocalMapUpdateLoop, this);
     ctrl_thread_ = std::thread(&ControllerManager::startControlLoop, this);
   }
 
@@ -95,6 +100,7 @@ namespace ctrl_manager
     running_flag_ = false;
     if (ctrl_thread_.joinable()) ctrl_thread_.join();
     if (map_thread_.joinable()) map_thread_.join();
+    if (local_map_thread_.joinable()) local_map_thread_.join();
   }
 
   void ControllerManager::startControlLoop()
@@ -170,7 +176,7 @@ namespace ctrl_manager
       bool target_changed = (next_pos_and_yaw_ - prior_target_).norm() > 1e-3;
       bool need_replan = !local_planner_flag_ || target_changed;
       // TODO: Acccount for map update for local map
-      // bool map_changed = (last_used_map_version_ != prior_map_version_for_plan_);
+      // bool map_changed = (map_version_ != prior_map_version_for_plan_);
       // bool need_replan = !local_planner_flag_ || target_changed || map_changed;
       if (need_replan) {
         // compute local path (planner selected by path_planner_choice in init.yaml)
@@ -178,7 +184,7 @@ namespace ctrl_manager
         if (local_planner_flag_) {
           prior_local_path_ = local_path_;
           prior_target_ = next_pos_and_yaw_;
-          prior_map_version_for_plan_ = last_used_map_version_;
+          prior_map_version_for_plan_ = map_version_;
           prior_s_ = 0.0;
           first_time_planner_fail_flag_ = true;
           // if (sfc_ptr_->getSFC(sfc_polys_, local_path_)) {
@@ -233,28 +239,54 @@ namespace ctrl_manager
 
   void ControllerManager::startMapUpdateLoop()
   {
-    RCLCPP_INFO_NODE("[Map update thread] Started at %.1fHz", map_update_freq_);
-    rclcpp::Rate rate(map_update_freq_);
+    RCLCPP_INFO_NODE("[Global map update thread] Started at %.1fHz", global_map_update_freq_);
+    rclcpp::Rate rate(global_map_update_freq_);
+
+    // First map: block until we have a valid map (needed before control loop can start)
+    while (running_flag_ && rclcpp::ok() && !map_flag_) {
+      map_flag_ = service_manager_ptr_->syncUpdateMapData(voxel_map_ptr_);
+      if (!map_flag_) {
+        RCLCPP_WARN_NODE("[Global map update thread] Waiting for first valid map...");
+        rate.sleep();
+      }
+    }
+
+    // Subsequent maps: non-blocking request/poll
     while (running_flag_ && rclcpp::ok()) {
       auto loop_start = std::chrono::steady_clock::now();
-      map_flag_ = service_manager_ptr_->syncUpdateMapData(voxel_map_ptr_);
-      if (map_flag_ && !map_visual_flag_) {
-        map_visual_ptr_ = std::make_shared<MapVisual>(node_, voxel_map_ptr_);
-        map_visual_flag_ = true;
-        RCLCPP_INFO_NODE("Map visualization instantiated");
-      }
-      if (service_manager_ptr_->hasNewMap(last_used_map_version_)) {
-        last_used_map_version_ = service_manager_ptr_->currentVersion();
-      }
+
+      service_manager_ptr_->requestMapData();
+      map_flag_ = service_manager_ptr_->pollMapData(voxel_map_ptr_);
+
+      map_version_ = service_manager_ptr_->currentVersion();
+
       // Get poses of moving obstacles (based on calculation)
       if (actor_trajectory_ptr_->anyActiveActor()) {
         dyna_obstacles_ = actor_trajectory_ptr_->getCurrentPositions(node_->now().seconds());
         voxel_map_ptr_->updateMovingObstacles(dyna_obstacles_);
       }
-      checkLoopTiming(loop_start, map_update_freq_);
+      checkLoopTiming(loop_start, global_map_update_freq_);
       rate.sleep();
     }
-    RCLCPP_INFO_NODE("[Map update thread] Stopped");
+    RCLCPP_INFO_NODE("[Global map update thread] Stopped");
+  }
+
+  void ControllerManager::startLocalMapUpdateLoop()
+  {
+    RCLCPP_INFO_NODE("[Local map update thread] Started at %.1fHz", local_map_update_freq_);
+    rclcpp::Rate rate(local_map_update_freq_);
+
+    while (running_flag_ && rclcpp::ok()) {
+
+      auto loop_start = std::chrono::steady_clock::now();
+
+      service_manager_ptr_->requestLocalMapData();
+      local_map_flag_ = service_manager_ptr_->pollLocalMapData(local_voxel_map_ptr_);
+
+      checkLoopTiming(loop_start, local_map_update_freq_);
+      rate.sleep();
+    }
+    RCLCPP_INFO_NODE("[Local map update thread] Stopped");
   }
 
   bool ControllerManager::handleNewTargetState()
@@ -307,6 +339,7 @@ namespace ctrl_manager
 
     // std::tie(ctrl_cmd_, predicted_poses_, MPC_flag_) = controller_ptr_->getMPCCommand(current_state_, ref_state_, 0.0, 0.0);  // MPC is more stable but sensitive to unknown region/inflated map
     ctrl_cmd_ = controller_ptr_->getLQRCommand(current_state_, ref_state_);
+    // checkOccupancy(current_state_, "Current State");
     // RCLCPP_WARN_NODE("[FSM] Initializing! current_state_: %.1f, %.1f, %.1f, %.1f; ref_state_: %.1f, %.1f, %.1f, %.1f; ctrl_cmd_: %.1f, %.1f, %.1f", current_state_(0), current_state_(1), current_state_(2), current_state_(3), ref_state_(0), ref_state_(1), ref_state_(2), ref_state_(3), ctrl_cmd_(0), ctrl_cmd_(1), ctrl_cmd_(2));
     topic_manager_ptr_->publishThrustAndOmega(ctrl_cmd_);
     plotTraj();

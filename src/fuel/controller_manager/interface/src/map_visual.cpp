@@ -16,7 +16,8 @@ using ApproxSyncPolicyImagePose = message_filters::sync_policies::ApproximateTim
 using ApproxSyncPolicyCloudPose = message_filters::sync_policies::ApproximateTime<
   sensor_msgs::msg::PointCloud2, nav_msgs::msg::Odometry>;
 
-MapVisual::MapVisual(std::shared_ptr<rclcpp::Node>& node, std::shared_ptr<VoxelMap>& map) : map_(map), node_(node)
+MapVisual::MapVisual(std::shared_ptr<rclcpp::Node>& node, std::shared_ptr<VoxelMap>& map, std::shared_ptr<VoxelMap>& local_map)
+: map_(map), local_map_(local_map), node_(node)
 {
   init();
 }
@@ -73,6 +74,9 @@ void MapVisual::init()
   // map_local_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/voxel_map/occupancy_local", 10);
   // map_local_inflate_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/voxel_map/occupancy_local_inflate", 10);
   map_dist_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/voxel_map/dist", 10);
+  local_map_occ_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/voxel_map/local_occupancy", 10);
+  local_map_dist_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/voxel_map/local_dist", 10);
+  vis_local_map_timer_ = node_->create_wall_timer(std::chrono::milliseconds(100), std::bind(&MapVisual::publishLocalMapOccupancy, this));
   // unknown_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/voxel_map/unknown", 10);
   // esdf_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/voxel_map/esdf", 10);
 
@@ -575,6 +579,73 @@ void MapVisual::publishMapLocal()
 
 //   esdf_pub_->publish(cloud_msg);
 // }
+
+void MapVisual::publishLocalMapOccupancy()
+{
+  if (!local_map_ || local_map_->occupancy_buffer_.empty()) return;
+
+  pcl::PointXYZ pt;
+  pcl::PointCloud<pcl::PointXYZ> cloud;
+
+  const auto& params = local_map_->map_params_;
+  for (int x = 0; x < params.map_voxel_num_(0); ++x)
+    for (int y = 0; y < params.map_voxel_num_(1); ++y)
+      for (int z = 0; z < params.map_voxel_num_(2); ++z)
+        if (local_map_->occupancy_buffer_[local_map_->toAddress(x, y, z)] > params.min_occupancy_log_) {
+          Eigen::Vector3d pos;
+          local_map_->indexToPos(Eigen::Vector3i(x, y, z), pos);
+          if (pos(2) > visualization_truncate_height_ || pos(2) < visualization_truncate_low_)
+            continue;
+          pt.x = pos(0);
+          pt.y = pos(1);
+          pt.z = pos(2);
+          cloud.push_back(pt);
+        }
+
+  cloud.width = cloud.points.size();
+  cloud.height = 1;
+  cloud.is_dense = true;
+  cloud.header.frame_id = frame_id_;
+  sensor_msgs::msg::PointCloud2 cloud_msg;
+  pcl::toROSMsg(cloud, cloud_msg);
+  cloud_msg.header.stamp = node_->now();
+  local_map_occ_pub_->publish(cloud_msg);
+
+  // Also publish local distance map alongside
+  publishLocalMapDist();
+}
+
+void MapVisual::publishLocalMapDist()
+{
+  if (!local_map_ || local_map_->distance_buffer_.empty()) return;
+
+  pcl::PointXYZ pt;
+  pcl::PointCloud<pcl::PointXYZ> cloud;
+
+  const auto& params = local_map_->map_params_;
+  for (int x = 0; x < params.map_voxel_num_(0); ++x)
+    for (int y = 0; y < params.map_voxel_num_(1); ++y)
+      for (int z = 0; z < params.map_voxel_num_(2); ++z)
+        if (local_map_->distance_buffer_[local_map_->toAddress(x, y, z)] < 0.30) {
+          Eigen::Vector3d pos;
+          local_map_->indexToPos(Eigen::Vector3i(x, y, z), pos);
+          if (pos(2) > visualization_truncate_height_ || pos(2) < visualization_truncate_low_)
+            continue;
+          pt.x = pos(0);
+          pt.y = pos(1);
+          pt.z = pos(2);
+          cloud.push_back(pt);
+        }
+
+  cloud.width = cloud.points.size();
+  cloud.height = 1;
+  cloud.is_dense = true;
+  cloud.header.frame_id = frame_id_;
+  sensor_msgs::msg::PointCloud2 cloud_msg;
+  pcl::toROSMsg(cloud, cloud_msg);
+  cloud_msg.header.stamp = node_->now();
+  local_map_dist_pub_->publish(cloud_msg);
+}
 
 void MapVisual::publishSFCPolyhedra(const std::vector<utilities::SFCPolyhedron>& sfcPolys)
 {

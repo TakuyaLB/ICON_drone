@@ -51,12 +51,14 @@ namespace utilities
   {
     params.tunning_params.zero_threshold = config["zero_threshold"].as<double>();
     params.tunning_params.ctrl_freq = config["ctrl_freq"].as<double>();
-    params.tunning_params.map_update_freq = config["map_update_freq"].as<double>();
+    params.tunning_params.global_map_update_freq = config["global_map_update_freq"].as<double>();
+    params.tunning_params.local_map_update_freq = config["local_map_update_freq"].as<double>();
     params.tunning_params.target_reached_tolerance = config["target_reached_tolerance"].as<double>();
     params.tunning_params.use_FUEL_flag = config["use_FUEL_flag"].as<bool>();
     params.tunning_params.MPC_max_time = config["MPC_max_time"].as<double>();
     params.tunning_params.MPC_safety_margin = config["MPC_safety_margin"].as<double>();
     params.tunning_params.timeout_map_init = config["timeout_map_init"].as<double>();
+    params.tunning_params.max_poll_failures = config["max_poll_failures"].as<int>();
     params.tunning_params.print_time_flag = config["print_time_flag"].as<bool>();
     params.tunning_params.dynamic_obs_inflation = config["dynamic_obs_inflation"].as<Eigen::VectorXd>();
     params.tunning_params.path_planner_choice = config["path_planner_choice"].as<std::string>();

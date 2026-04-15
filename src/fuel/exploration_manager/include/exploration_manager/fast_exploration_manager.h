@@ -3,6 +3,7 @@
 
 // #include <ros/ros.h>
 #include "quadrotor_msgs/msg/next_pos_and_yaw.hpp"
+#include "quadrotor_msgs/srv/get_local_map_data.hpp"
 #include "quadrotor_msgs/srv/get_map_data.hpp"
 #include "quadrotor_msgs/srv/get_map_param.hpp"
 #include <Eigen/Eigen>
@@ -57,6 +58,7 @@ namespace fast_planner
     rclcpp::Publisher<geometry_msgs::msg::Point>::SharedPtr endpose_pub_;
     rclcpp::Publisher<geometry_msgs::msg::PointStamped>::SharedPtr cmu_pose_pub_;
     rclcpp::Service<quadrotor_msgs::srv::GetMapData>::SharedPtr map_data_server_;
+    rclcpp::Service<quadrotor_msgs::srv::GetLocalMapData>::SharedPtr local_map_data_server_;
     rclcpp::Service<quadrotor_msgs::srv::GetMapParam>::SharedPtr map_param_server_;
 
     geometry_msgs::msg::Point end_pose;
@@ -79,6 +81,7 @@ namespace fast_planner
     void shortenPath(vector<Vector3d>& path);
 
     void mapDataCallback(const shared_ptr<quadrotor_msgs::srv::GetMapData::Request> request, shared_ptr<quadrotor_msgs::srv::GetMapData::Response> response);
+    void localMapDataCallback(const shared_ptr<quadrotor_msgs::srv::GetLocalMapData::Request> request, shared_ptr<quadrotor_msgs::srv::GetLocalMapData::Response> response);
     std::string computeMD5(const std::vector<double>& data);
     void mapParamCallback(const shared_ptr<quadrotor_msgs::srv::GetMapParam::Request> request, shared_ptr<quadrotor_msgs::srv::GetMapParam::Response> response);
 
