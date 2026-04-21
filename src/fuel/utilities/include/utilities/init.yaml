@@ -4,15 +4,17 @@ zero_threshold: 1e-6 # if |num| < zero_threshold, num is considered to be 0
 ctrl_freq: 10.0 # control frequency (Hz)
 global_map_update_freq: 2.0 # global (full) map update frequency (Hz)
 local_map_update_freq: 10.0 # local map (centered around the agent) update frequency (Hz)
+global_plan_freq: 1.0 # global path planner frequency (Hz), independent of map update freq
+use_local_map: true # if false, skip local planning and use the global path directly
 target_reached_tolerance: 0.3 # if within the tolerance (unit: meter), the target is considered reached
 use_FUEL_flag: false # the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
 MPC_max_time: 0.05 # (s)
 MPC_safety_margin: 0.05 # after the init stage
 timeout_map_init: 1.0 # for initialization of map (s); the map update timeout is inverse of map_update_freq
 max_poll_failures: 5 # max consecutive poll failures before returning false (stale map warning)
-print_time_flag: true # print time for each component of controller loop
 dynamic_obs_inflation: [0.3, 0.3, 1.15] # dynamic obstacle inflation radius for occupancy_buffer_inflate_[m]
-path_planner_choice: "rrt" # which path planner to use: "rrt", "rrt_star", "astar", "potential_field"
+global_planner_choice: "rrt" # which path planner to use for global: "rrt", "rrt_star", "astar", "potential_field"
+local_planner_choice: "rrt" # which path planner to use for local: "rrt", "rrt_star", "astar", "potential_field"
 
 # system parameters
 g: 9.81 # gravitational acceleration

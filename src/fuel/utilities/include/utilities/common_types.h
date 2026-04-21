@@ -110,6 +110,8 @@ namespace utilities
     double ctrl_freq;                      // control frequency
     double global_map_update_freq;         // global (full) map update frequency
     double local_map_update_freq;          // local map update frequency
+    double global_plan_freq;               // global path planner frequency (Hz), independent of map update
+    bool use_local_map;                    // if false, skip local planning and use global path directly
     double target_reached_tolerance;       // if within the tolerance, the target is considered reached
     bool use_FUEL_flag;                    // the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
     double MPC_max_time;                   // the max time allowed for the MPC to optimize (excluding time for construction)
@@ -117,9 +119,9 @@ namespace utilities
     double timeout_map_init;               // for initialization of map (s); the map update timeout is inverse of map_update_freq
     int max_poll_failures;                 // max consecutive poll failures before reporting stale map
     bool use_FUEL;                         // whether to use FUEL high level command for PX4 (next_viewpoint)
-    bool print_time_flag;                  // print time for each component of controller loop
     Eigen::VectorXd dynamic_obs_inflation; // dynamic obstacle inflation radius [m]
-    std::string path_planner_choice;       // "rrt", "rrt_star", "astar", or "potential_field"
+    std::string global_planner_choice;     // global planner: "rrt", "rrt_star", "astar", or "potential_field"
+    std::string local_planner_choice;      // local planner: "rrt", "rrt_star", "astar", or "potential_field"
   };
 
   // Safe Flight Corridor data structures

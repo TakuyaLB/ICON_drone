@@ -20,8 +20,6 @@ RRTPlanner::RRTPlanner(const utilities::AllParams& params,
   // Suppress OMPL info/debug/warn output — only errors will be printed
   ompl::msg::setLogLevel(ompl::msg::LOG_ERROR);
 
-  map->getRegion(origin_, map_size_3d_);
-
   // read parameters
   agent_size_ = params.sys_params.agent_size;
   const auto& pp = params.path_planner_params;
@@ -68,6 +66,16 @@ bool RRTPlanner::search(const Eigen::Vector3d& start_pt,
 {
   path.clear();
   dyna_obstacles_ = dyna_obstacles;
+
+  // Refresh map bounds (the local map's origin/size changes every update)
+  map_->getRegion(origin_, map_size_3d_);
+
+  // Guard: if the map has zero extent (not yet populated), bail out
+  if (map_size_3d_.minCoeff() < 1e-6) {
+    RCLCPP_WARN(logger_, "[RRTPlanner] Map has zero extent (%.2f, %.2f, %.2f) – skipping planning",
+                map_size_3d_.x(), map_size_3d_.y(), map_size_3d_.z());
+    return false;
+  }
 
   // Early-out: if the start position is invalid (occupied / unknown / out of
   // bounds) OMPL will throw "no valid initial states" and may cause undefined

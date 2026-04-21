@@ -40,12 +40,16 @@ namespace ctrl_manager
     void handleLandingState();
     void hover(std::atomic<bool>& flag);
     bool checkInsideMap(Eigen::Vector3d pos);
+    bool selectLocalGoal(const Eigen::Vector3d& current_pos, Eigen::Vector3d& local_goal,
+                         std::vector<Eigen::Vector3d>& local_path_out);
     double normalizeYaw(double yaw);
     double wrapTargetYaw(double target_yaw, double current_yaw);
     void checkLoopTiming(const std::chrono::time_point<std::chrono::steady_clock>& loop_start, double control_freq);
     void printCurrentTime();
     void plotTraj();
     bool checkOccupancy(const Eigen::VectorXd& position, const std::string& caller = "");
+    bool isPriorLocalPathValid(const std::vector<Eigen::Vector3d>& path, double sample_resolution = 0.1) const;
+
     void checkCollision();
     Eigen::VectorXd getPosAndYaw(const Eigen::VectorXd& state);
     std::vector<Eigen::VectorXd> pathTo9D(
@@ -67,6 +71,7 @@ namespace ctrl_manager
     std::atomic<bool> running_flag_{false};
     std::atomic<ctrl_manager::Status> current_status_{ctrl_manager::INIT};
     double agent_size_ = 0.0;
+    Eigen::Vector4d init_hover_pos_and_yaw_;
     Eigen::Vector4d next_pos_and_yaw_;             // (pos, yaw)
     Eigen::VectorXd current_state_;                // (pos, pos_dot, roll, pitch, yaw)
     Eigen::VectorXd ref_state_;                    // the equalibrium state at the reference
@@ -79,26 +84,29 @@ namespace ctrl_manager
     size_t map_version_ = 0;                       // versioning for freshness checks
     std::vector<Eigen::Vector3d> global_path_;     // vector of positions
     std::vector<Eigen::Vector3d> local_path_;
+    std::vector<Eigen::Vector3d> prior_global_path_;
+    std::vector<Eigen::Vector3d> prior_local_path_;
     std::vector<utilities::SFCPolyhedron> sfc_polys_;
-    std::vector<Eigen::VectorXd> path9d_;           // local path in 9D (pos, pos_dot, attitude)
-    std::vector<Eigen::Vector3d> prior_local_path_; // local path from previous planning cycle
-    std::vector<Eigen::Vector4d> travelled_traj_;   // the traj that has been executed
+    std::vector<Eigen::VectorXd> path9d_;         // path in 9D (pos, pos_dot, attitude)
+    std::vector<Eigen::Vector4d> travelled_traj_; // the traj that has been executed
     Eigen::VectorXd ref_state_hover_;
-    Eigen::Vector4d prior_target_{Eigen::Vector4d::Zero()}; // target from last planning cycle (for change detection)
-    size_t prior_map_version_for_plan_ = 0;                 // map version when the current path was planned
-    std::atomic<bool> map_flag_{false};
-    std::atomic<bool> local_map_flag_{false};
-    bool gazebo_ready_flag_ = false;
-    bool local_planner_flag_ = false;
-    bool prior_planner_flag_ = false;
+    Eigen::Vector4d prior_global_target_{Eigen::Vector4d::Zero()};
+    Eigen::Vector3d prior_local_target_{Eigen::Vector3d::Zero()};
+    std::atomic<bool> global_map_flag_{false}; // whether map received successfully over ROS Service
+    std::atomic<bool> local_map_flag_{false};  // whether map received successfully over ROS Service
+    std::atomic<bool> use_local_map_{false};   // whether to use local map
+    std::atomic<bool> global_path_flag_{false};
+    std::atomic<bool> local_path_flag_ = false;
+    std::atomic<bool> global_replan_requested_{false};
+    std::atomic<bool> need_replan_global_{true};
+    std::atomic<bool> need_replan_local_{true};
     std::atomic<bool> first_time_map_fail_flag_{true};
     std::atomic<bool> first_time_current_pos_invalid_flag_{true};
-    std::atomic<bool> first_time_planner_fail_flag_{true};
+    std::atomic<bool> first_time_global_planner_fail_flag_{true};
+    std::atomic<bool> first_time_local_planner_fail_flag_{true};
     std::atomic<bool> first_time_controller_fail_flag_{true};
     std::atomic<bool> current_pos_valid_flag_{true};
-    bool prior_controller_flag_ = false;
-    bool MPC_flag_ = false;        // whether the last MPC optimization was successful
-    bool print_time_flag_ = false; // whether to print timing information
+    std::atomic<bool> MPC_flag_{false}; // whether the last MPC optimization was successful
     double path_planning_timer_ = 0.0;
     double governor_timer_ = 0.0;
     double controller_timer_ = 0.0;
@@ -107,13 +115,17 @@ namespace ctrl_manager
     double dist_to_obs_ = 0.0;
     double MPC_safety_margin_after_init_ = 0.0; // MPC safety margin after rotational init for mapping the surrounding
     double MPC_safety_margin_ = 0.0;            // safety margin for MPC (m)
+    double dyna_obs_clearance_radius_ = 0.30;   // dynamic obstacle clearance radius (m)
     double repulsion_weight_after_init_ = 0.0;  // repulsion weight after rotational init for mapping the surrounding
     double repulsion_weight_ = 0.0;             // repulsion weight for MPC obstacle repulsion cost
-    std::string path_planner_choice_;           // which path planner to use: "rrt", "rrt_star", "astar", "potential_field"
+    std::string global_planner_choice_;
+    std::string local_planner_choice_; // which path planner to use: "rrt", "rrt_star", "astar", "potential_field", etc.
 
     double ctrl_freq_;
     double global_map_update_freq_;
     double local_map_update_freq_;
+    double global_plan_freq_;
+    std::chrono::steady_clock::time_point last_global_plan_time_;
     double tolerance_ = 0.1;                   // waypoint switching tolerance (unit: meter)
     int timeout_threshold_;                    // timeout threshold for component timing checks (unit: milliseconds)
     Eigen::IOFormat row_format_;               // format for row vectors
@@ -127,7 +139,8 @@ namespace ctrl_manager
     std::shared_ptr<VoxelMap> voxel_map_ptr_;
     std::shared_ptr<VoxelMap> local_voxel_map_ptr_;
     std::shared_ptr<MapVisual> map_visual_ptr_;
-    std::shared_ptr<PathPlanner> path_planner_ptr_;
+    std::shared_ptr<PathPlanner> global_path_planner_ptr_;
+    std::shared_ptr<PathPlanner> local_path_planner_ptr_;
     std::shared_ptr<SafeFlightCorridor> sfc_ptr_;
     std::shared_ptr<Controller> controller_ptr_;
     std::shared_ptr<Governor> governor_ptr_;

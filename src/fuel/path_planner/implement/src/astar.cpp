@@ -24,9 +24,8 @@ Astar::Astar(const utilities::AllParams& params, const std::shared_ptr<VoxelMap>
 
   /* ---------- map params ---------- */
   this->inv_resolution_ = 1.0 / resolution_;
-  map_->getRegion(origin_, map_size_3d_);
-  RCLCPP_INFO(logger_, "Astar map origin: %f, %f, %f", origin_(0), origin_(1), origin_(2));
-  RCLCPP_INFO(logger_, "Astar map size: %f, %f, %f", map_size_3d_(0), map_size_3d_(1), map_size_3d_(2));
+  origin_.setZero();
+  map_size_3d_.setZero();
 
   path_node_pool_.resize(allocate_num_);
   for (int i = 0; i < allocate_num_; i++) {
@@ -52,6 +51,16 @@ void Astar::setResolution(const double& res)
 
 int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt, std::vector<Eigen::Vector3d> dyna_obstacles)
 {
+  // Refresh map bounds (the local map's origin/size changes every update)
+  map_->getRegion(origin_, map_size_3d_);
+
+  // Guard: if the map has zero extent (not yet populated), bail out
+  if (map_size_3d_.minCoeff() < 1e-6) {
+    RCLCPP_WARN(logger_, "[Astar] Map has zero extent (%.2f, %.2f, %.2f) – skipping planning",
+                map_size_3d_.x(), map_size_3d_.y(), map_size_3d_.z());
+    return NO_PATH;
+  }
+
   // TODO: Check the dist before calling Astar.
   double dist = map_->getDistance(start_pt);
   if (dist < safety_margin_ + agent_size_ - 1e-6) {
