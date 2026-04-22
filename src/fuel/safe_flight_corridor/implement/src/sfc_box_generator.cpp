@@ -20,22 +20,22 @@ namespace sfc_box
     map_min_boundary_ = voxel_map_ptr_->map_params_.map_min_boundary_;
     map_max_boundary_ = voxel_map_ptr_->map_params_.map_max_boundary_;
 
-    // Set map origin (assuming it's at minimum boundary)
-    map_origin_ = map_min_boundary_;
-
-    // Calculate inverse resolution for fast computation
-    inv_resolution_ = 1.0 / params_.resolution;
-
     // Calculate maximum grid indices
     Eigen::Vector3d map_size = map_max_boundary_ - map_min_boundary_;
-    max_x_id_ = static_cast<int>(map_size[0] * inv_resolution_);
-    max_y_id_ = static_cast<int>(map_size[1] * inv_resolution_);
-    max_z_id_ = static_cast<int>(map_size[2] * inv_resolution_);
+    double inv_res = voxel_map_ptr_->map_params_.resolution_inv_;
+    max_x_id_ = static_cast<int>(map_size[0] * inv_res);
+    max_y_id_ = static_cast<int>(map_size[1] * inv_res);
+    max_z_id_ = static_cast<int>(map_size[2] * inv_res);
   }
 
-  bool SFCBoxGenerator::generateSFC(const std::vector<Eigen::Vector3d>& path, std::vector<Cube>& cubes)
+  bool SFCBoxGenerator::generateSFC(const std::vector<Eigen::Vector3d>& path,
+                                    std::vector<Cube>& cubes,
+                                    const std::vector<Eigen::Vector3d>& dyna_obstacles)
   {
     cubes.clear();
+    dyna_obstacles_ = dyna_obstacles;
+
+    initializeMapParams(); // Refresh map bounds every call
 
     Cube lstcube;
 
@@ -59,9 +59,6 @@ namespace sfc_box
       cubes.push_back(cube);
     }
 
-    // Simplify the corridor by removing redundant cubes
-    corridorSimplify(cubes);
-
     // Allocate time to corridor segments
     timeAllocation(cubes);
 
@@ -70,13 +67,17 @@ namespace sfc_box
 
   bool SFCBoxGenerator::generateSFC(const std::vector<Eigen::Vector3d>& path,
                                     const std::vector<double>& time_segments,
-                                    std::vector<Cube>& cubes)
+                                    std::vector<Cube>& cubes,
+                                    const std::vector<Eigen::Vector3d>& dyna_obstacles)
   {
     cubes.clear();
+    dyna_obstacles_ = dyna_obstacles;
 
     if (path.empty() || time_segments.size() != path.size()) {
       return false;
     }
+
+    initializeMapParams(); // Refresh map bounds every call
 
     Cube lstcube;
 
@@ -100,9 +101,6 @@ namespace sfc_box
       cubes.push_back(cube);
     }
 
-    // Simplify the corridor by removing redundant cubes
-    corridorSimplify(cubes);
-
     return !cubes.empty();
   }
 
@@ -122,12 +120,14 @@ namespace sfc_box
      */
     Cube cube;
 
-    // Clamp point to map boundaries (equivalent to SFCBox's clamping)
+    // Clamp point to map boundaries
     Eigen::Vector3d clamped_pt = clampToMap(pt);
 
-    // Convert to grid coordinates and back (equivalent to SFCBox's LocationToGridIndex/GridIndexToLocation)
-    Eigen::Vector3i grid_index = worldToGrid(clamped_pt);
-    Eigen::Vector3d pc_coord = gridToWorld(grid_index);
+    // Snap to voxel center via VoxelMap index conversion
+    Eigen::Vector3i grid_index;
+    voxel_map_ptr_->posToIndex(clamped_pt, grid_index);
+    Eigen::Vector3d pc_coord;
+    voxel_map_ptr_->indexToPos(grid_index, pc_coord);
 
     cube.center = pc_coord;
     double x_u = pc_coord[0]; // upper x
@@ -167,7 +167,8 @@ namespace sfc_box
     Eigen::MatrixXi vertex_idx(8, 3);
     for (int i = 0; i < 8; ++i) {
       Eigen::Vector3d vertex_world = cubeMax.vertex.row(i);
-      Eigen::Vector3i grid_idx = worldToGrid(vertex_world);
+      Eigen::Vector3i grid_idx;
+      voxel_map_ptr_->posToIndex(vertex_world, grid_idx);
       vertex_idx.row(i) = grid_idx.transpose();
     }
 
@@ -380,11 +381,12 @@ namespace sfc_box
         int index_z = std::max(std::min(vertex_idx(i, 2), max_z_id_ - 1), 0);
 
         Eigen::Vector3i index(index_x, index_y, index_z);
-        Eigen::Vector3d pos = gridToWorld(index);
+        Eigen::Vector3d pos;
+        voxel_map_ptr_->indexToPos(index, pos);
         vertex_coord.row(i) = pos;
       }
 
-      cubeMax.setVertex(vertex_coord, params_.resolution);
+      cubeMax.setVertex(vertex_coord, voxel_map_ptr_->map_params_.resolution_);
 
       // Check if the new cube is contained within the last cube (SFCBox logic)
       if (isContains(lstcube, cubeMax)) {
@@ -433,53 +435,30 @@ namespace sfc_box
 
   bool SFCBoxGenerator::isOccupied(int x, int y, int z) const
   {
-    // Convert grid coordinates to world coordinates
     Eigen::Vector3i grid_idx(x, y, z);
-    Eigen::Vector3d world_pos = gridToWorld(grid_idx);
+    Eigen::Vector3d pos;
+    voxel_map_ptr_->indexToPos(grid_idx, pos);
 
-    // Check if the position is occupied in the voxel map
-    // // Use getOccupancy instead of isOccupied, and check for OCCUPIED state
-    // int occupancy = voxel_map_ptr_->getOccupancy(world_pos);
-    // if (occupancy == VoxelMap::OCCUPIED || occupancy == VoxelMap::UNKNOWN) {
-    //   return true;
-    // } else {
-    //   return false;
-    // }
-
-    // Use getDistance to determine occupancy
-    double dist = voxel_map_ptr_->getDistance(world_pos);
-    if (dist < params_.obstacle_distance_threshold + 1e-6) {
+    // Static obstacle check
+    if (voxel_map_ptr_->getDistance(pos) < params_.obstacle_distance_threshold - 1e-3)
       return true;
-    } else {
-      return false;
+
+    // Dynamic obstacle check
+    for (const auto& obs : dyna_obstacles_) {
+      if ((pos - obs).norm() < params_.dyna_obs_clearance_radius - 1e-3)
+        return true;
     }
-  }
 
-  Eigen::Vector3i SFCBoxGenerator::worldToGrid(const Eigen::Vector3d& pt) const
-  {
-    Eigen::Vector3d relative_pos = pt - map_origin_;
-    Eigen::Vector3i grid_idx;
-    grid_idx[0] = static_cast<int>(std::floor(relative_pos[0] * inv_resolution_));
-    grid_idx[1] = static_cast<int>(std::floor(relative_pos[1] * inv_resolution_));
-    grid_idx[2] = static_cast<int>(std::floor(relative_pos[2] * inv_resolution_));
-    return grid_idx;
-  }
-
-  Eigen::Vector3d SFCBoxGenerator::gridToWorld(const Eigen::Vector3i& index) const
-  {
-    Eigen::Vector3d world_pos;
-    world_pos[0] = map_origin_[0] + (index[0] + 0.5) * params_.resolution;
-    world_pos[1] = map_origin_[1] + (index[1] + 0.5) * params_.resolution;
-    world_pos[2] = map_origin_[2] + (index[2] + 0.5) * params_.resolution;
-    return world_pos;
+    return false;
   }
 
   Eigen::Vector3d SFCBoxGenerator::clampToMap(const Eigen::Vector3d& pt) const
   {
+    const double res = voxel_map_ptr_->map_params_.resolution_;
     Eigen::Vector3d clamped = pt;
-    clamped[0] = std::max(std::min(pt[0], map_max_boundary_[0] - params_.resolution), map_min_boundary_[0] + params_.resolution);
-    clamped[1] = std::max(std::min(pt[1], map_max_boundary_[1] - params_.resolution), map_min_boundary_[1] + params_.resolution);
-    clamped[2] = std::max(std::min(pt[2], map_max_boundary_[2] - params_.resolution), map_min_boundary_[2] + params_.resolution);
+    clamped[0] = std::max(std::min(pt[0], map_max_boundary_[0] - res), map_min_boundary_[0] + res);
+    clamped[1] = std::max(std::min(pt[1], map_max_boundary_[1] - res), map_min_boundary_[1] + res);
+    clamped[2] = std::max(std::min(pt[2], map_max_boundary_[2] - res), map_min_boundary_[2] + res);
     return clamped;
   }
 

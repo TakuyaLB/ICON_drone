@@ -57,9 +57,13 @@ namespace utilities
     params.tunning_params.use_local_map = config["use_local_map"].as<bool>();
     params.tunning_params.target_reached_tolerance = config["target_reached_tolerance"].as<double>();
     params.tunning_params.use_FUEL_flag = config["use_FUEL_flag"].as<bool>();
-    params.tunning_params.MPC_max_time = config["MPC_max_time"].as<double>();
     params.tunning_params.MPC_safety_margin = config["MPC_safety_margin"].as<double>();
     params.tunning_params.timeout_map_init = config["timeout_map_init"].as<double>();
+    params.tunning_params.timeout_global_planner_ms = config["timeout_global_planner_ms"].as<double>();
+    params.tunning_params.timeout_local_planner_ms = config["timeout_local_planner_ms"].as<double>();
+    params.tunning_params.timeout_sfc_ms = config["timeout_sfc_ms"].as<double>();
+    params.tunning_params.timeout_governor_ms = config["timeout_governor_ms"].as<double>();
+    params.tunning_params.timeout_controller_ms = config["timeout_controller_ms"].as<double>();
     params.tunning_params.max_poll_failures = config["max_poll_failures"].as<int>();
     params.tunning_params.dynamic_obs_inflation = config["dynamic_obs_inflation"].as<Eigen::VectorXd>();
     params.tunning_params.global_planner_choice = config["global_planner_choice"].as<std::string>();
@@ -311,7 +315,6 @@ namespace utilities
     params.path_planner_params.rrt_goal_bias = config["rrt_goal_bias"].as<double>();
     params.path_planner_params.rrt_goal_radius = config["rrt_goal_radius"].as<double>();
     params.path_planner_params.rrt_resolution = config["rrt_resolution"].as<double>();
-    params.path_planner_params.rrt_max_solve_time = config["rrt_max_solve_time"].as<double>();
     params.path_planner_params.rrt_safety_margin = config["rrt_safety_margin"].as<double>();
     params.path_planner_params.rrt_simplify_path = config["rrt_simplify_path"].as<bool>();
   }
@@ -341,6 +344,7 @@ namespace utilities
     params.sfc_params.box_step_length = config["sfc_box_step_length"].as<int>();
     params.sfc_params.box_max_vel = config["sfc_box_max_vel"].as<double>();
     params.sfc_params.box_max_acc = config["sfc_box_max_acc"].as<double>();
+    params.sfc_params.use_local_map = config["sfc_use_local_map"].as<bool>();
   }
 
 } // namespace utilities

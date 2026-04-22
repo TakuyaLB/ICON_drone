@@ -27,7 +27,7 @@ RRTPlanner::RRTPlanner(const utilities::AllParams& params,
   goal_bias_ = pp.rrt_goal_bias;
   goal_radius_ = pp.rrt_goal_radius;
   resolution_ = pp.rrt_resolution;
-  max_solve_time_ = pp.rrt_max_solve_time;
+  max_solve_time_ = params.tunning_params.timeout_global_planner_ms / 1000.0; // convert ms → s
   safety_margin_ = pp.rrt_safety_margin;
   simplify_path_ = pp.rrt_simplify_path;
   dyna_obs_clearance_radius_ = pp.dyna_obs_clearance_radius; // reuse the existing dynamic obstacle radius
@@ -152,6 +152,15 @@ bool RRTPlanner::search(const Eigen::Vector3d& start_pt,
   // optional path simplification (shortcutting + smoothing)
   if (simplify_path_)
     ss.simplifySolution();
+
+  // Interpolate the path to map-resolution density.
+  {
+    og::PathGeometric& mutable_path = ss.getSolutionPath();
+    double path_len = mutable_path.length();
+    double map_res = map_->map_params_.resolution_;
+    int n_states = std::max(2, static_cast<int>(std::ceil(path_len / map_res)) + 1);
+    mutable_path.interpolate(n_states);
+  }
 
   const og::PathGeometric& ompl_path = ss.getSolutionPath();
 

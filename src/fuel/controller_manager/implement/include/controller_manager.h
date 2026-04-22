@@ -107,7 +107,9 @@ namespace ctrl_manager
     std::atomic<bool> first_time_controller_fail_flag_{true};
     std::atomic<bool> current_pos_valid_flag_{true};
     std::atomic<bool> MPC_flag_{false}; // whether the last MPC optimization was successful
-    double path_planning_timer_ = 0.0;
+    double global_planner_timer_ = 0.0;
+    double local_planner_timer_ = 0.0;
+    double sfc_timer_ = 0.0;
     double governor_timer_ = 0.0;
     double controller_timer_ = 0.0;
     int count_gazebo_ready_ = 0;
@@ -126,8 +128,12 @@ namespace ctrl_manager
     double local_map_update_freq_;
     double global_plan_freq_;
     std::chrono::steady_clock::time_point last_global_plan_time_;
-    double tolerance_ = 0.1;                   // waypoint switching tolerance (unit: meter)
-    int timeout_threshold_;                    // timeout threshold for component timing checks (unit: milliseconds)
+    double tolerance_ = 0.1;           // waypoint switching tolerance (unit: meter)
+    double timeout_global_planner_ms_; // per-component timeout thresholds (ms)
+    double timeout_local_planner_ms_;
+    double timeout_sfc_ms_;
+    double timeout_governor_ms_;
+    double timeout_controller_ms_;
     Eigen::IOFormat row_format_;               // format for row vectors
     std::vector<Eigen::Vector4d> square_path_; // vector of (pos, yaw)
 

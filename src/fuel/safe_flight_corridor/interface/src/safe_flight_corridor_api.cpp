@@ -11,7 +11,9 @@ SafeFlightCorridor::SafeFlightCorridor(const utilities::AllParams& params, const
 }
 SafeFlightCorridor::~SafeFlightCorridor() = default;
 
-bool SafeFlightCorridor::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys, const std::vector<Eigen::Vector3d>& path)
+bool SafeFlightCorridor::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
+                                const std::vector<Eigen::Vector3d>& path,
+                                const std::vector<Eigen::Vector3d>& dyna_obstacles)
 {
   sfcPolys.clear();
 
@@ -28,7 +30,7 @@ bool SafeFlightCorridor::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
 
   case utilities::SFCParams::SFCAlgorithm::BOX:
     RCLCPP_DEBUG(logger_, "Using SFCBox algorithm");
-    return sfc_box_->getSFC(sfcPolys, path);
+    return sfc_box_->getSFC(sfcPolys, path, dyna_obstacles);
 
   default:
     RCLCPP_WARN(logger_, "Unknown SFC algorithm, falling back to SFCPolyH");

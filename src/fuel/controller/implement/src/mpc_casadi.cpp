@@ -39,7 +39,7 @@ MPCCasadi::MPCCasadi(const utilities::AllParams& params,
   initSys(params);
   initConstr(current_state, ref_state);
   initSolverArgs(params);
-  initNLPAndSolverOptions(current_state, ref_state, params.tunning_params.MPC_max_time);
+  initNLPAndSolverOptions(current_state, ref_state, params.tunning_params.timeout_controller_ms / 1000.0);
 }
 
 // outputs the control input, the predicted trajectory and whether or not the optimization was successful

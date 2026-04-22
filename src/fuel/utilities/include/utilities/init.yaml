@@ -8,9 +8,13 @@ global_plan_freq: 1.0 # global path planner frequency (Hz), independent of map u
 use_local_map: true # if false, skip local planning and use the global path directly
 target_reached_tolerance: 0.3 # if within the tolerance (unit: meter), the target is considered reached
 use_FUEL_flag: false # the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
-MPC_max_time: 0.05 # (s)
 MPC_safety_margin: 0.05 # after the init stage
 timeout_map_init: 1.0 # for initialization of map (s); the map update timeout is inverse of map_update_freq
+timeout_global_planner_ms: 15.0  # max allowed wall-clock time for global planner per control loop (ms)
+timeout_local_planner_ms: 5.0   # max allowed wall-clock time for local planner per control loop (ms)
+timeout_sfc_ms: 2.0             # max allowed wall-clock time for SFC generation per replan (ms)
+timeout_governor_ms: 2.0        # max allowed wall-clock time for governor per control loop (ms)
+timeout_controller_ms: 50.0      # max allowed wall-clock time for MPC controller per control loop (ms)
 max_poll_failures: 5 # max consecutive poll failures before returning false (stale map warning)
 dynamic_obs_inflation: [0.3, 0.3, 1.15] # dynamic obstacle inflation radius for occupancy_buffer_inflate_[m]
 global_planner_choice: "rrt" # which path planner to use for global: "rrt", "rrt_star", "astar", "potential_field"
@@ -83,7 +87,6 @@ rrt_range: 1.0                # max extension step size (m)
 rrt_goal_bias: 0.05           # probability of sampling the goal [0,1]
 rrt_goal_radius: 0.1          # tolerance around the goal (m)
 rrt_resolution: 0.1           # collision-checking resolution (m)
-rrt_max_solve_time: 0.05      # time budget for planning (s)
 rrt_safety_margin: 0.05        # safety margin (m)
 rrt_simplify_path: true       # run OMPL path simplification (shortcut + smooth)
 
@@ -110,3 +113,4 @@ sfc_box_max_inflate_iter: 100        # Maximum inflation iterations
 sfc_box_step_length: 2               # Inflation step length (voxels)
 sfc_box_max_vel: 5.0                 # Maximum velocity for time allocation [m/s]
 sfc_box_max_acc: 3.0                 # Maximum acceleration for time allocation [m/s^2]
+sfc_use_local_map: true              # When true, initialize SFC with local voxel map; otherwise use global map

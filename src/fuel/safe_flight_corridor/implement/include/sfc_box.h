@@ -34,7 +34,8 @@ public:
    * @return true if successful, false otherwise
    */
   bool getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
-              const std::vector<Eigen::Vector3d>& path);
+              const std::vector<Eigen::Vector3d>& path,
+              const std::vector<Eigen::Vector3d>& dyna_obstacles = {});
 
   /**
    * @brief Set custom SFCBox SFC parameters

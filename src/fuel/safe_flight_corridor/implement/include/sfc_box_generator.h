@@ -31,31 +31,34 @@ namespace sfc_box
      * @brief Generate safe flight corridor cubes along a path
      * @param path Input waypoint path
      * @param cubes Output vector of inflated cubes
+     * @param dyna_obstacles Dynamic obstacle positions to treat as occupied
      * @return true if successful, false otherwise
      */
-    bool generateSFC(const std::vector<Eigen::Vector3d>& path, std::vector<Cube>& cubes);
+    bool generateSFC(const std::vector<Eigen::Vector3d>& path, std::vector<Cube>& cubes, const std::vector<Eigen::Vector3d>& dyna_obstacles = {});
 
     /**
      * @brief Generate safe flight corridor cubes along a path with time allocation
      * @param path Input waypoint path
      * @param time_segments Time allocated for each path segment
      * @param cubes Output vector of inflated cubes
+     * @param dyna_obstacles Dynamic obstacle positions to treat as occupied
      * @return true if successful, false otherwise
      */
     bool generateSFC(const std::vector<Eigen::Vector3d>& path,
                      const std::vector<double>& time_segments,
-                     std::vector<Cube>& cubes);
+                     std::vector<Cube>& cubes,
+                     const std::vector<Eigen::Vector3d>& dyna_obstacles = {});
 
   private:
     SFCBoxParams params_;
     std::shared_ptr<VoxelMap> voxel_map_ptr_;
     rclcpp::Logger logger_;
 
+    std::vector<Eigen::Vector3d> dyna_obstacles_;
+
     // Map boundaries and properties
-    Eigen::Vector3d map_origin_;
     Eigen::Vector3d map_min_boundary_;
     Eigen::Vector3d map_max_boundary_;
-    double inv_resolution_;
     int max_x_id_, max_y_id_, max_z_id_;
 
     /**
@@ -98,20 +101,6 @@ namespace sfc_box
      * @return true if occupied, false if free
      */
     bool isOccupied(int x, int y, int z) const;
-
-    /**
-     * @brief Convert world coordinates to grid indices
-     * @param pt World coordinate point
-     * @return Grid index
-     */
-    Eigen::Vector3i worldToGrid(const Eigen::Vector3d& pt) const;
-
-    /**
-     * @brief Convert grid indices to world coordinates
-     * @param index Grid indices
-     * @return World coordinate point
-     */
-    Eigen::Vector3d gridToWorld(const Eigen::Vector3i& index) const;
 
     /**
      * @brief Clamp point to map boundaries

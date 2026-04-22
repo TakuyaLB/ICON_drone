@@ -21,6 +21,9 @@ void SFCBox::initializeSFCBoxParams()
   sfc_box_params_.is_proj_cube = false; // Always use 3D cubes
   sfc_box_params_.max_vel = params_.sfc_params.box_max_vel;
   sfc_box_params_.max_acc = params_.sfc_params.box_max_acc;
+  sfc_box_params_.obstacle_distance_threshold =
+    params_.path_planner_params.rrt_safety_margin + params_.sys_params.agent_size;
+  sfc_box_params_.dyna_obs_clearance_radius = params_.path_planner_params.dyna_obs_clearance_radius;
 
   sfc_box_generator_ = std::make_unique<sfc_box::SFCBoxGenerator>(sfc_box_params_, map_, logger_);
 
@@ -31,10 +34,13 @@ void SFCBox::initializeSFCBoxParams()
   RCLCPP_INFO(logger_, "  Max inflate iterations: %d", sfc_box_params_.max_inflate_iter);
   RCLCPP_INFO(logger_, "  Max velocity: %.2f m/s", sfc_box_params_.max_vel);
   RCLCPP_INFO(logger_, "  Max acceleration: %.2f m/s^2", sfc_box_params_.max_acc);
+  RCLCPP_INFO(logger_, "  Obstacle distance threshold: %.3f m (rrt_safety_margin + agent_size)",
+              sfc_box_params_.obstacle_distance_threshold);
 }
 
 bool SFCBox::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
-                    const std::vector<Eigen::Vector3d>& path)
+                    const std::vector<Eigen::Vector3d>& path,
+                    const std::vector<Eigen::Vector3d>& dyna_obstacles)
 {
   sfcPolys.clear();
 
@@ -45,7 +51,7 @@ bool SFCBox::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
 
   // Generate SFCBox cubes
   std::vector<sfc_box::Cube> cubes;
-  bool success = sfc_box_generator_->generateSFC(path, cubes);
+  bool success = sfc_box_generator_->generateSFC(path, cubes, dyna_obstacles);
 
   // Convert cubes to ICON polyhedron format
   convertCubesToPolyhedra(cubes, sfcPolys);

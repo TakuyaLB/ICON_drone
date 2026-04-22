@@ -96,13 +96,12 @@ namespace utilities
     double astar_clearance_cap;
     double astar_clearance_decay_rate;
     // RRT / RRT* parameters
-    double rrt_range;          // max extension step size (eta)
-    double rrt_goal_bias;      // probability of sampling the goal [0,1]
-    double rrt_goal_radius;    // tolerance around the goal (m)
-    double rrt_resolution;     // collision-checking resolution (m)
-    double rrt_max_solve_time; // time budget for planning (s)
-    double rrt_safety_margin;  // safety margin for obstacle inflation (m)
-    bool rrt_simplify_path;    // run OMPL path simplification
+    double rrt_range;         // max extension step size (eta)
+    double rrt_goal_bias;     // probability of sampling the goal [0,1]
+    double rrt_goal_radius;   // tolerance around the goal (m)
+    double rrt_resolution;    // collision-checking resolution (m)
+    double rrt_safety_margin; // safety margin for obstacle inflation (m)
+    bool rrt_simplify_path;   // run OMPL path simplification
   };
 
   struct TunningParams {
@@ -114,9 +113,13 @@ namespace utilities
     bool use_local_map;                    // if false, skip local planning and use global path directly
     double target_reached_tolerance;       // if within the tolerance, the target is considered reached
     bool use_FUEL_flag;                    // the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
-    double MPC_max_time;                   // the max time allowed for the MPC to optimize (excluding time for construction)
     double MPC_safety_margin;              // (m)
     double timeout_map_init;               // for initialization of map (s); the map update timeout is inverse of map_update_freq
+    double timeout_global_planner_ms;      // max wall-clock budget for global planner per control loop (ms)
+    double timeout_local_planner_ms;       // max wall-clock budget for local planner per control loop (ms)
+    double timeout_sfc_ms;                 // max wall-clock budget for SFC generation per replan (ms)
+    double timeout_governor_ms;            // max wall-clock budget for governor per control loop (ms)
+    double timeout_controller_ms;          // max wall-clock budget for MPC controller per control loop (ms)
     int max_poll_failures;                 // max consecutive poll failures before reporting stale map
     bool use_FUEL;                         // whether to use FUEL high level command for PX4 (next_viewpoint)
     Eigen::VectorXd dynamic_obs_inflation; // dynamic obstacle inflation radius [m]
@@ -161,6 +164,7 @@ namespace utilities
     int box_step_length;      // Inflation step length
     double box_max_vel;       // Maximum velocity for time allocation [m/s]
     double box_max_acc;       // Maximum acceleration for time allocation [m/s^2]
+    bool use_local_map;       // When true, SFC is initialized with local voxel map; otherwise global map
   };
 
   struct AllParams {
