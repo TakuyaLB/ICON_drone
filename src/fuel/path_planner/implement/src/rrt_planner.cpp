@@ -62,10 +62,12 @@ bool RRTPlanner::search(const Eigen::Vector3d& start_pt,
                         const Eigen::Vector3d& end_pt,
                         bool use_rrt_star,
                         std::vector<Eigen::Vector3d>& path,
-                        const std::vector<Eigen::Vector3d>& dyna_obstacles)
+                        const std::vector<Eigen::Vector3d>& dyna_obstacles,
+                        double max_solve_time_override)
 {
   path.clear();
   dyna_obstacles_ = dyna_obstacles;
+  const double solve_time = (max_solve_time_override > 0.0) ? max_solve_time_override : max_solve_time_;
 
   // Refresh map bounds (the local map's origin/size changes every update)
   map_->getRegion(origin_, map_size_3d_);
@@ -141,11 +143,11 @@ bool RRTPlanner::search(const Eigen::Vector3d& start_pt,
   }
 
   // ---- solve ----
-  ob::PlannerStatus solved = ss.solve(max_solve_time_);
+  ob::PlannerStatus solved = ss.solve(solve_time);
 
   if (!solved) {
     RCLCPP_WARN(logger_, "[RRTPlanner] %s failed to find a path (%.3fs budget)",
-                use_rrt_star ? "RRT*" : "RRT", max_solve_time_);
+                use_rrt_star ? "RRT*" : "RRT", solve_time);
     return false;
   }
 

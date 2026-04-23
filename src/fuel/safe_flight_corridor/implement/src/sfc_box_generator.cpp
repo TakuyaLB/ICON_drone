@@ -38,6 +38,7 @@ namespace sfc_box
     initializeMapParams(); // Refresh map bounds every call
 
     Cube lstcube;
+    bool lstcube_valid = false;
 
     for (size_t i = 0; i < path.size(); ++i) {
       Eigen::Vector3d pt = clampToMap(path[i]);
@@ -46,16 +47,19 @@ namespace sfc_box
       Cube cube = generateCube(pt);
 
       // Inflate the cube
-      auto result = inflateCube(cube, lstcube);
+      auto result = inflateCube(cube, lstcube, lstcube_valid);
 
-      if (!result.second) {
-        RCLCPP_WARN(logger_, "SFCBoxGenerator: Inflation failed at waypoint %zu at [%.3f, %.3f, %.3f]",
+      if (result.second == InflateResult::OCCUPIED) {
+        RCLCPP_WARN(logger_, "SFCBoxGenerator: waypoint %zu [%.3f, %.3f, %.3f] is occupied — skipping",
                     i, pt[0], pt[1], pt[2]);
-        continue; // Skip this point if inflation failed
+        continue;
+      } else if (result.second == InflateResult::ALREADY_COVERED) {
+        continue;
       }
 
       cube = result.first;
       lstcube = cube;
+      lstcube_valid = true;
       cubes.push_back(cube);
     }
 
@@ -80,6 +84,7 @@ namespace sfc_box
     initializeMapParams(); // Refresh map bounds every call
 
     Cube lstcube;
+    bool lstcube_valid = false;
 
     for (size_t i = 0; i < path.size(); ++i) {
       Eigen::Vector3d pt = clampToMap(path[i]);
@@ -88,16 +93,19 @@ namespace sfc_box
       Cube cube = generateCube(pt);
 
       // Inflate the cube
-      auto result = inflateCube(cube, lstcube);
+      auto result = inflateCube(cube, lstcube, lstcube_valid);
 
-      if (!result.second) {
-        RCLCPP_WARN(logger_, "SFCBoxGenerator: Inflation failed at waypoint %zu", i);
-        continue; // Skip this point if inflation failed
+      if (result.second == InflateResult::OCCUPIED) {
+        RCLCPP_WARN(logger_, "SFCBoxGenerator: waypoint %zu is occupied — skipping", i);
+        continue;
+      } else if (result.second == InflateResult::ALREADY_COVERED) {
+        continue; // silent skip
       }
 
       cube = result.first;
       cube.t = time_segments[i]; // Set allocated time
       lstcube = cube;
+      lstcube_valid = true;
       cubes.push_back(cube);
     }
 
@@ -155,7 +163,7 @@ namespace sfc_box
     return cube;
   }
 
-  std::pair<Cube, bool> SFCBoxGenerator::inflateCube(const Cube& cube, const Cube& lstcube)
+  std::pair<Cube, SFCBoxGenerator::InflateResult> SFCBoxGenerator::inflateCube(const Cube& cube, const Cube& lstcube, bool lstcube_valid)
   {
     /*
      * Direct implementation from SFCBox inflateCube function
@@ -170,6 +178,11 @@ namespace sfc_box
       Eigen::Vector3i grid_idx;
       voxel_map_ptr_->posToIndex(vertex_world, grid_idx);
       vertex_idx.row(i) = grid_idx.transpose();
+
+      if (isOccupied(grid_idx(0), grid_idx(1), grid_idx(2))) {
+        RCLCPP_DEBUG(logger_, "SFCBoxGenerator: seed vertex %d is occupied — skipping cube", i);
+        return std::make_pair(cubeMax, InflateResult::OCCUPIED);
+      }
     }
 
     /*
@@ -388,15 +401,15 @@ namespace sfc_box
 
       cubeMax.setVertex(vertex_coord, voxel_map_ptr_->map_params_.resolution_);
 
-      // Check if the new cube is contained within the last cube (SFCBox logic)
-      if (isContains(lstcube, cubeMax)) {
-        return std::make_pair(lstcube, false);
+      // Only check containment once we have a valid previous cube (skip for i=0)
+      if (lstcube_valid && isContains(lstcube, cubeMax)) {
+        return std::make_pair(cubeMax, InflateResult::ALREADY_COVERED);
       }
 
       iter++;
     }
 
-    return std::make_pair(cubeMax, true);
+    return std::make_pair(cubeMax, InflateResult::SUCCESS);
   }
 
   bool SFCBoxGenerator::isContains(const Cube& cube1, const Cube& cube2) const

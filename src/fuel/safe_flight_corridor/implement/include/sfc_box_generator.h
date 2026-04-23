@@ -17,6 +17,11 @@ namespace sfc_box
   class SFCBoxGenerator
   {
   public:
+    // Result of inflateCube: SUCCESS = new box, ALREADY_COVERED = waypoint inside prior box (silent skip), OCCUPIED = seed is in obstacle (warn)
+    enum class InflateResult { SUCCESS,
+                               ALREADY_COVERED,
+                               OCCUPIED };
+
     /**
      * @brief Constructor
      * @param params SFCBox SFC parameters
@@ -79,7 +84,7 @@ namespace sfc_box
      * @param lstcube Previous cube for containment check
      * @return Pair of (inflated cube, inflation success flag)
      */
-    std::pair<Cube, bool> inflateCube(const Cube& cube, const Cube& lstcube);
+    std::pair<Cube, InflateResult> inflateCube(const Cube& cube, const Cube& lstcube, bool lstcube_valid);
 
     /**
      * @brief Check if cube1 contains cube2

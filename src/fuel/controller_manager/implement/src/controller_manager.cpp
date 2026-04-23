@@ -202,7 +202,7 @@ namespace ctrl_manager
         const auto gp_start = std::chrono::steady_clock::now();
         global_path_flag_ = global_path_planner_ptr_->getPath(
           global_planner_choice_, current_state_.head<3>(), next_pos_and_yaw_.head<3>(),
-          global_path_, dyna_obstacles_);
+          global_path_, dyna_obstacles_, timeout_global_planner_ms_);
         global_planner_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - gp_start).count() * 1000.0;
         if (global_path_flag_ && !global_path_.empty()) {
           prior_global_path_ = global_path_;
@@ -418,7 +418,7 @@ namespace ctrl_manager
     // Try to plan a local path to the best candidate
     std::vector<Eigen::Vector3d> test_path;
     bool planner_ok = local_path_planner_ptr_->getPath(
-      local_planner_choice_, current_pos, best_candidate, test_path, dyna_obstacles_);
+      local_planner_choice_, current_pos, best_candidate, test_path, dyna_obstacles_, timeout_local_planner_ms_);
     if (planner_ok) {
       local_target = best_candidate;
       local_path_out = test_path;

@@ -18,10 +18,12 @@ public:
 
   /// Unified entry point: dispatches to the planner selected by @p choice
   /// ("rrt", "rrt_star", "astar", "potential_field").
+  /// @param max_solve_time_ms
   bool getPath(const std::string& choice,
                const Eigen::Vector3d start_pt, const Eigen::Vector3d end_pt,
                std::vector<Eigen::Vector3d>& path,
-               const std::vector<Eigen::Vector3d>& dyna_obstacles = {});
+               const std::vector<Eigen::Vector3d>& dyna_obstacles = {},
+               double max_solve_time_ms = -1.0);
 
   int getInflateOccupancy(const Eigen::Vector3d& pos);
 
