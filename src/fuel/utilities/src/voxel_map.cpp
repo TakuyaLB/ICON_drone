@@ -225,25 +225,78 @@ void VoxelMap::setMapData(std::vector<double>& occupancy_buffer,
   tmp_buffer2_ = std::vector<double>(map_params_.buffer_size_, 0);
 }
 
-std::vector<double>& VoxelMap::getSDFMapDistBuffer()
+void VoxelMap::setLocalMapData(const Eigen::Vector3d& origin,
+                               const Eigen::Vector3i& voxel_num,
+                               std::vector<double>& occupancy_buffer,
+                               std::vector<int8_t>& occupancy_buffer_inflate,
+                               std::vector<double>& distance_buffer,
+                               std::vector<double>& distance_buffer_neg)
 {
-  std::shared_lock<std::shared_mutex> g(mtx_);
-  return distance_buffer_;
+  std::unique_lock<std::shared_mutex> g(mtx_);
+
+  // Update sliding-window map params
+  map_params_.map_origin_ = origin; // local map origin is the min voxel (not center voxel) of the map
+  map_params_.map_voxel_num_ = voxel_num;
+  map_params_.map_size_ = voxel_num.cast<double>() * map_params_.resolution_;
+  map_params_.map_min_boundary_ = origin;
+  map_params_.map_max_boundary_ = origin + map_params_.map_size_;
+  map_params_.buffer_size_ = voxel_num(0) * voxel_num(1) * voxel_num(2);
+  map_params_.min_esdf_ = Eigen::Vector3i::Zero();
+  map_params_.max_esdf_ = voxel_num - Eigen::Vector3i::Ones();
+  map_params_.box_min_ = Eigen::Vector3i::Zero();
+  map_params_.box_max_ = voxel_num;
+  map_params_.box_mind_ = map_params_.map_min_boundary_;
+  map_params_.box_maxd_ = map_params_.map_max_boundary_;
+
+  // Update buffers
+  occupancy_buffer_ = std::move(occupancy_buffer);
+  occupancy_buffer_inflate_ = std::move(occupancy_buffer_inflate);
+  distance_buffer_ = std::move(distance_buffer);
+  distance_buffer_neg_ = std::move(distance_buffer_neg);
+  tmp_buffer1_ = std::vector<double>(map_params_.buffer_size_, 0);
+  tmp_buffer2_ = std::vector<double>(map_params_.buffer_size_, 0);
 }
 
-// row major:    first traverse the z axis, then y, then x
-// column major: first traverse the x axis, then y, then z
-std::vector<double> VoxelMap::rowMajorToColumnMajor(
-  std::vector<double>& row_major_vec, std::shared_ptr<VoxelMap> voxel_map_ptr)
+bool VoxelMap::getSDFGridLayout(std::vector<std::vector<double>>& layout_out) const
 {
-  std::vector<double> col_major_vec(row_major_vec.size());
-  Eigen::Vector3i map_dims = voxel_map_ptr->map_params_.map_voxel_num_;
+  std::shared_lock<std::shared_mutex> g(mtx_);
+
+  const Eigen::Vector3i& map_dims = map_params_.map_voxel_num_;
+  for (int dim = 0; dim < 3; dim++) {
+    if (map_dims(dim) < 2) {
+      RCLCPP_WARN(logger_, "[VoxelMap] Local map degenerate (axis %d has %d voxels < 2) — SDF grid layout unavailable", dim, map_dims(dim));
+      return false;
+    }
+  }
+
+  layout_out.resize(3);
+  for (int dim = 0; dim < 3; dim++) {
+    layout_out[dim].resize(map_dims(dim));
+    for (int i = 0; i < map_dims(dim); i++)
+      layout_out[dim][i] = map_params_.map_min_boundary_(dim) + i * map_params_.resolution_;
+  }
+  return true;
+}
+
+bool VoxelMap::rowMajorToColumnMajor(std::vector<double>& col_major_vec) const
+{
+  std::shared_lock<std::shared_mutex> g(mtx_);
+
+  const Eigen::Vector3i& map_dims = map_params_.map_voxel_num_;
+  for (int dim = 0; dim < 3; dim++) {
+    if (map_dims(dim) < 2) {
+      RCLCPP_WARN(logger_, "[VoxelMap] Local map degenerate (axis %d has %d voxels < 2) — SDF unavailable", dim, map_dims(dim));
+      return false;
+    }
+  }
+
+  col_major_vec.resize(distance_buffer_.size());
   for (int z = 0; z < map_dims(2); z++)
     for (int y = 0; y < map_dims(1); y++)
       for (int x = 0; x < map_dims(0); x++)
         col_major_vec[z * map_dims(1) * map_dims(0) + y * map_dims(0) + x] =
-          row_major_vec[x * map_dims(1) * map_dims(2) + y * map_dims(2) + z];
-  return col_major_vec;
+          distance_buffer_[x * map_dims(1) * map_dims(2) + y * map_dims(2) + z];
+  return true;
 }
 
 void VoxelMap::updateMovingObstacles(std::vector<Eigen::Vector3d> positions)

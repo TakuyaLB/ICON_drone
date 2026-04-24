@@ -84,10 +84,14 @@ public:
                   std::vector<double>& distance_buffer,
                   std::vector<double>& distance_buffer_neg);
 
-  std::vector<double> rowMajorToColumnMajor(std::vector<double>& row_major_vec,
-                                            std::shared_ptr<VoxelMap> voxel_map_ptr);
-
-  std::vector<double>& getSDFMapDistBuffer();
+  bool rowMajorToColumnMajor(std::vector<double>& col_major_vec) const;
+  void setLocalMapData(const Eigen::Vector3d& origin,
+                       const Eigen::Vector3i& voxel_num,
+                       std::vector<double>& occupancy_buffer,
+                       std::vector<int8_t>& occupancy_buffer_inflate,
+                       std::vector<double>& distance_buffer,
+                       std::vector<double>& distance_buffer_neg);
+  bool getSDFGridLayout(std::vector<std::vector<double>>& layout_out) const;
   void updateMovingObstacles(std::vector<Eigen::Vector3d> positions);
   void updateOccupancyBuffer(std::vector<Eigen::Vector3d> positions);
   template <typename F_get_val, typename F_set_val>

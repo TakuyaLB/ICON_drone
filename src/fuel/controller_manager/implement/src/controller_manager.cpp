@@ -53,13 +53,12 @@ namespace ctrl_manager
     local_path_planner_ptr_ = std::make_shared<PathPlanner>(params, local_voxel_map_ptr_, node->get_logger());
     RCLCPP_INFO_NODE("Local path planner instantiated");
 
-    // TODO: need to replace with local map for sfc, governor and controller
     auto sfc_map = params.sfc_params.use_local_map ? local_voxel_map_ptr_ : voxel_map_ptr_;
     sfc_ptr_ = std::make_shared<SafeFlightCorridor>(params, sfc_map, node->get_logger());
     RCLCPP_INFO_NODE("Safe flight corridor instantiated (using %s map)", params.sfc_params.use_local_map ? "local" : "global");
-    controller_ptr_ = std::make_shared<Controller>(params, voxel_map_ptr_, node->get_logger());
+    controller_ptr_ = std::make_shared<Controller>(params, local_voxel_map_ptr_, node->get_logger());
     RCLCPP_INFO_NODE("Controller instantiated");
-    governor_ptr_ = std::make_shared<Governor>(params, voxel_map_ptr_, node->get_logger());
+    governor_ptr_ = std::make_shared<Governor>(params, local_voxel_map_ptr_, node->get_logger());
     RCLCPP_INFO_NODE("Governor instantiated");
 
     init_hover_pos_and_yaw_ = Eigen::Vector4d(0.75, 0.0, 1.0, 0.0);
@@ -209,6 +208,7 @@ namespace ctrl_manager
           global_replan_requested_ = false;
           need_replan_global_ = false;
           need_replan_local_ = true;
+          first_time_global_planner_fail_flag_ = true;
           prior_global_target_ = next_pos_and_yaw_;
           last_global_plan_time_ = gp_start;
         } else {
@@ -232,6 +232,7 @@ namespace ctrl_manager
 
         if (goal_found) {
           local_path_flag_ = true;
+          first_time_local_planner_fail_flag_ = true;
           if ((local_target - prior_local_target_).norm() > 0.1) {
             need_replan_local_ = true;
           } else {
@@ -245,17 +246,14 @@ namespace ctrl_manager
             local_path_ = planned_local_path;
             prior_local_path_ = local_path_;
             prior_s_ = 0.0;
-            first_time_local_planner_fail_flag_ = true;
             need_replan_local_ = false;
 
             // ---- SFC ---- (only on new path)
             const auto sfc_start = std::chrono::steady_clock::now();
             if (sfc_ptr_->getSFC(sfc_polys_, local_path_, dyna_obstacles_)) {
-              visualizeSFC(sfc_polys_);
             } else {
               RCLCPP_WARN_NODE("SFC failed"); // TODO: need to handle failure of SFC
               sfc_polys_.clear();
-              visualizeSFC(sfc_polys_);
             }
             sfc_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - sfc_start).count() * 1000.0;
           }
@@ -264,13 +262,13 @@ namespace ctrl_manager
           local_path_flag_ = false;
           need_replan_local_ = true;
           sfc_polys_.clear();
-          visualizeSFC(sfc_polys_);
           if (first_time_local_planner_fail_flag_) {
             prior_local_path_.clear();
             prior_local_path_.push_back(current_state_.head<3>());
             first_time_local_planner_fail_flag_ = false;
           }
           local_path_ = prior_local_path_;
+          prior_local_target_ = local_path_.back();
         }
       } else {
         local_path_ = global_path_; // use global path as the local path
@@ -640,6 +638,9 @@ namespace ctrl_manager
 
   void ControllerManager::plotTraj()
   {
+    // ---- Safe Flight Corridor ----
+    visualizeSFC(sfc_polys_);
+
     // ---- Agent (magenta sphere) ----
     std::vector<Eigen::Vector4d> agent_vec;
     Eigen::Vector4d current_state_4d;

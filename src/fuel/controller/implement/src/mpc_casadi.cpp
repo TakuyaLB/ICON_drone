@@ -155,19 +155,7 @@ void MPCCasadi::initConstr(const casadi::SX& current_state, const casadi::SX& re
   std::vector<casadi::SX> constraint_vec;
   constraint_vec.reserve(constraint_vec_size_);
 
-  // specify the grid layout (computed from the provided voxel map)
-  // format: {{x_1,..., x_L}, {y_1,..., y_M}, {z_1,..., z_N}} (nested vector)
-  Eigen::Vector3i SDF_dims = voxel_map_ptr_->map_params_.map_voxel_num_;
-  for (int dim = 0; dim < 3; dim++) {
-    SDF_layout_[dim].reserve(SDF_dims(dim));
-    for (int i = 0; i < SDF_dims(dim); i++) {
-      double pos = voxel_map_ptr_->map_params_.map_min_boundary_(dim) +
-                   i * voxel_map_ptr_->map_params_.resolution_;
-      SDF_layout_[dim].push_back(pos);
-    }
-  }
-
-  // placeholder for the obstacle abvoidance constraints;
+  // placeholder for the obstacle avoidance constraints;
   // using the parametric version casadi::interpolant makes the program run slower than a rock
   constraint_vec.push_back(casadi::SX::zeros(N_));
 
@@ -260,10 +248,19 @@ casadi::SX MPCCasadi::getCost(const casadi::SX& ref_state)
 
 casadi::Function MPCCasadi::getSDFMap()
 {
-  std::vector<double> SDF_map =
-    voxel_map_ptr_->rowMajorToColumnMajor(voxel_map_ptr_->getSDFMapDistBuffer(), voxel_map_ptr_);
-  casadi::Function SDF = casadi::interpolant("SDF_repulsion", "linear", SDF_layout_, SDF_map);
-  return SDF;
+  // Rebuild SDF_layout_ every call because the sliding-window local map origin/size changes after construction.
+  if (!voxel_map_ptr_->getSDFGridLayout(SDF_layout_)) {
+    casadi::SX pos = casadi::SX::sym("pos", 3);
+    return casadi::Function("SDF_repulsion", {pos}, {casadi::SX::zeros(1)});
+  }
+
+  std::vector<double> col_major_distances;
+  if (!voxel_map_ptr_->rowMajorToColumnMajor(col_major_distances)) {
+    casadi::SX pos = casadi::SX::sym("pos", 3);
+    return casadi::Function("SDF_repulsion", {pos}, {casadi::SX::zeros(1)});
+  }
+
+  return casadi::interpolant("SDF_repulsion", "linear", SDF_layout_, col_major_distances);
 }
 
 // penalizes predicted positions that are too close to obstacles

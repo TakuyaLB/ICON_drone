@@ -328,11 +328,13 @@ namespace ctrl_manager
     }
     local_poll_fail_count_ = 0;
 
-    applyLocalMapParams(voxel_map_ptr, *resp);
-    voxel_map_ptr->setMapData(resp->occupancy_buffer,
-                              resp->occupancy_buffer_inflate,
-                              resp->distance_buffer,
-                              resp->distance_buffer_neg);
+    Eigen::Vector3d origin(resp->local_origin.x, resp->local_origin.y, resp->local_origin.z);
+    Eigen::Vector3i voxel_num(resp->local_voxel_num[0], resp->local_voxel_num[1], resp->local_voxel_num[2]);
+    voxel_map_ptr->setLocalMapData(origin, voxel_num,
+                                   resp->occupancy_buffer,
+                                   resp->occupancy_buffer_inflate,
+                                   resp->distance_buffer,
+                                   resp->distance_buffer_neg);
 
     std::lock_guard<std::mutex> lk_v(local_version_mtx_);
     ++local_map_version_;
@@ -341,33 +343,6 @@ namespace ctrl_manager
   }
 
   // --- Update dynamic local VoxelMap params from each GetLocalMapData response ---
-  //   - map_origin_:        min corner of the local map in world frame (shifts with agent)
-  //   - map_voxel_num_:     may shrink near global map boundaries due to clamping
-  //   - All derived fields: map_size_, boundaries, buffer_size_, esdf bounds, box bounds
-  // Static params (resolution, logit thresholds, local_map_size) are set once in updateMapParam().
-  void ServiceManager::applyLocalMapParams(
-    std::shared_ptr<VoxelMap> voxel_map_ptr,
-    const quadrotor_msgs::srv::GetLocalMapData::Response& resp)
-  {
-    auto& p = voxel_map_ptr->map_params_;
-
-    p.map_origin_ = Eigen::Vector3d(resp.local_origin.x, resp.local_origin.y, resp.local_origin.z);
-    p.map_voxel_num_ = Eigen::Vector3i(resp.local_voxel_num[0], resp.local_voxel_num[1], resp.local_voxel_num[2]);
-
-    p.map_size_ = p.map_voxel_num_.cast<double>() * p.resolution_;
-    p.map_min_boundary_ = p.map_origin_;
-    p.map_max_boundary_ = p.map_origin_ + p.map_size_;
-
-    p.buffer_size_ = p.map_voxel_num_(0) * p.map_voxel_num_(1) * p.map_voxel_num_(2);
-    p.min_esdf_ = Eigen::Vector3i::Zero();
-    p.max_esdf_ = p.map_voxel_num_ - Eigen::Vector3i::Ones();
-
-    p.box_min_ = Eigen::Vector3i::Zero();
-    p.box_max_ = p.map_voxel_num_;
-    p.box_mind_ = p.map_min_boundary_;
-    p.box_maxd_ = p.map_max_boundary_;
-  }
-
   bool ServiceManager::hasNewLocalMap(std::uint64_t since_version) const
   {
     std::lock_guard<std::mutex> lk(local_version_mtx_);

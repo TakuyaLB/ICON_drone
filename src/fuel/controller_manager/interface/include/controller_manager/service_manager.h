@@ -75,10 +75,6 @@ namespace ctrl_manager
     mutable std::mutex version_mtx_;
     mutable std::mutex local_version_mtx_;
 
-    /// Update dynamic local VoxelMap params
-    void applyLocalMapParams(std::shared_ptr<VoxelMap> voxel_map_ptr,
-                             const quadrotor_msgs::srv::GetLocalMapData::Response& resp);
-
     rclcpp::CallbackGroup::SharedPtr cb_group_;
 
     int timeout_map_;        // timeout for synchronous map data update (in milliseconds)

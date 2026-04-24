@@ -24,10 +24,11 @@ bool PathPlanner::getPath(const std::string& choice,
                           const std::vector<Eigen::Vector3d>& dyna_obstacles,
                           double max_solve_time_ms)
 {
+  double max_solve_time = max_solve_time_ms / 1000.0; // convert ms to seconds
   if (choice == "rrt") {
-    return rrt_planner_ptr_->search(start_pt, end_pt, /*use_rrt_star=*/false, path, dyna_obstacles, max_solve_time_ms);
+    return rrt_planner_ptr_->search(start_pt, end_pt, /*use_rrt_star=*/false, path, dyna_obstacles, max_solve_time);
   } else if (choice == "rrt_star") {
-    return rrt_planner_ptr_->search(start_pt, end_pt, /*use_rrt_star=*/true, path, dyna_obstacles, max_solve_time_ms);
+    return rrt_planner_ptr_->search(start_pt, end_pt, /*use_rrt_star=*/true, path, dyna_obstacles, max_solve_time);
   } else if (choice == "astar") {
     astar_ptr_->reset();
     if (astar_ptr_->search(start_pt, end_pt, std::vector<Eigen::Vector3d>(dyna_obstacles))) {
@@ -40,7 +41,7 @@ bool PathPlanner::getPath(const std::string& choice,
     return potential_field_ptr_->calcNavField(start_pt, end_pt, path);
   } else {
     RCLCPP_ERROR(logger_, "Unknown path_planner_choice: %s, falling back to RRT", choice.c_str());
-    return rrt_planner_ptr_->search(start_pt, end_pt, /*use_rrt_star=*/false, path, dyna_obstacles, max_solve_time_ms);
+    return rrt_planner_ptr_->search(start_pt, end_pt, /*use_rrt_star=*/false, path, dyna_obstacles, max_solve_time);
   }
 }
 
