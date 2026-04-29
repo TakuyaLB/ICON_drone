@@ -4,6 +4,7 @@
 #include "utilities/voxel_map.h"
 #include <Eigen/Core>
 #include <memory>
+#include <mutex>
 #include <rclcpp/rclcpp.hpp>
 #include <vector>
 
@@ -18,11 +19,16 @@ public:
   double getLyapunovValue(const Eigen::VectorXd& current_state,
                           const Eigen::VectorXd& ref_state) const;
 
+  void setSFCData(const std::vector<utilities::SFCPolyhedron>& sfc_polys);
+  int getBestSFCBoxIdx(const Eigen::Vector3d& ref_pos) const;
+
 private:
   double thrustThreshold() const;
   double obstacleThreshold(const std::vector<Eigen::Vector3d>& dynamic_obstacles) const;
   double angularRateThreshold() const;
   double mapBoundaryThreshold();
+  double sfcThreshold() const;
+  double minMarginInBox(const Eigen::MatrixX4d& hPoly, const Eigen::Vector3d& pt) const;
   std::vector<std::pair<Eigen::VectorXd, double>> buildBoxPolyhedral(const Eigen::Vector3d& lower_corner,
                                                                      const Eigen::Vector3d& upper_corner);
   double lyapunovThreshold(const double& d, const Eigen::VectorXd& c) const;
@@ -40,6 +46,7 @@ private:
   Eigen::MatrixXd P_matrix_;
   double dynamic_obstacle_size_;
   std::vector<Eigen::Vector3d> dynamic_obstacles_;
+  std::vector<utilities::SFCPolyhedron> sfc_polys_;
 
   // DSM variables
   double lyapunov_val_;           // lyapunov value of the state with respect to reference
@@ -49,4 +56,5 @@ private:
   // map
   std::shared_ptr<VoxelMap> voxel_map_ptr_;
   rclcpp::Logger logger_;
+  mutable std::shared_mutex mtx_;
 };

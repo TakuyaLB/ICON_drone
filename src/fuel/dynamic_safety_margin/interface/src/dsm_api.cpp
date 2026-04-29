@@ -37,3 +37,13 @@ double DynamicSafetyMargin::getLyapunovValue(const Eigen::VectorXd& current_stat
 {
   dsm_ptr_->getLyapunovValue(current_state, ref_state);
 }
+
+void DynamicSafetyMargin::setSFCData(const std::vector<utilities::SFCPolyhedron>& sfc_polys)
+{
+  dsm_ptr_->setSFCData(sfc_polys);
+}
+
+int DynamicSafetyMargin::getBestSFCBoxIdx(const Eigen::Vector3d& ref_pos) const
+{
+  return dsm_ptr_->getBestSFCBoxIdx(ref_pos);
+}

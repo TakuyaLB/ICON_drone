@@ -46,6 +46,7 @@ double DSM::getDSM(const Eigen::VectorXd& current_state,
   double DSM_thrust = scale_factor_thrust_ * (thrustThreshold() - lyapunov_val_);
 
   auto DSM_obstacle = scale_factor_obstacle_ * (obstacleThreshold(dynamic_obstacles) - lyapunov_val_);
+  DSM_obstacle = 1e6;
 
   double DSM_map_boundary = scale_factor_obstacle_ * (mapBoundaryThreshold() - lyapunov_val_);
 
@@ -70,6 +71,7 @@ double DSM::getLyapunovThreshold(const Eigen::VectorXd& current_state,
   double DSM_thrust = scale_factor_thrust_ * thrustThreshold();
   std::vector<Eigen::Vector3d> dynamic_obstacles(0);
   double DSM_obstacle = scale_factor_obstacle_ * obstacleThreshold(dynamic_obstacles);
+  DSM_obstacle = 1e6;
   double DSM_map_boundary = scale_factor_obstacle_ * mapBoundaryThreshold();
   double DSM_angular_rate = scale_factor_angular_rate_ * angularRateThreshold();
   double min_threshold = std::min({DSM_thrust, DSM_obstacle, DSM_map_boundary, DSM_angular_rate});
@@ -129,9 +131,9 @@ double DSM::thrustThreshold() const
  */
 double DSM::obstacleThreshold(const std::vector<Eigen::Vector3d>& dynamic_obstacles) const
 {
-  double obs_lyap_threshold = 1000.0;
-  double dynamic_obs_lyap_threshold = 1000.0;
-  double static_obs_lyap_threshold = 1000.0;
+  double obs_lyap_threshold = 1e6;
+  double dynamic_obs_lyap_threshold = 1e6;
+  double static_obs_lyap_threshold = 1e6;
 
   // Dynamic obstacle Lyapunov threshold
   if (!dynamic_obstacles.empty()) {
@@ -157,19 +159,7 @@ double DSM::obstacleThreshold(const std::vector<Eigen::Vector3d>& dynamic_obstac
     }
   }
 
-  // // Static obstacle Lyapunov threshold
-  // Eigen::Vector3d pos = ref_state_.head<3>();
-  // double dist_static_obs = voxel_map_ptr_->getDistance(pos) - agent_size_;
-  // Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> solver(P_matrix_);
-  // if (solver.info() != Eigen::Success) {
-  //   std::cout << "Eigen decomposition failed\n";
-  //   return -1;
-  // }
-  // double lambda_min = solver.eigenvalues()(0); // smallest eigenvalue
-  // static_obs_lyap_threshold = dist_static_obs * dist_static_obs * lambda_min;
-  // if (static_obs_lyap_threshold < 0.01) {
-  //   RCLCPP_INFO(logger_, "smallest eigenvalue of P: %.3f, dist_static_obs: %.3f, static_obs_lyap_threshold: %.3f", lambda_min, dist_static_obs, static_obs_lyap_threshold);
-  // }
+  static_obs_lyap_threshold = sfcThreshold();
 
   obs_lyap_threshold = std::min(dynamic_obs_lyap_threshold, static_obs_lyap_threshold);
   return obs_lyap_threshold;
@@ -202,6 +192,86 @@ double DSM::angularRateThreshold() const
   double angular_rate_lyapunov_threshold = std::min(omega_max_thresh, omega_min_thresh);
 
   return angular_rate_lyapunov_threshold;
+}
+
+/**
+ * @brief Store the latest SFC polyhedra.
+ */
+void DSM::setSFCData(const std::vector<utilities::SFCPolyhedron>& sfc_polys)
+{
+  std::unique_lock<std::shared_mutex> g(mtx_);
+  sfc_polys_ = sfc_polys;
+}
+
+int DSM::getBestSFCBoxIdx(const Eigen::Vector3d& ref_pos) const
+{
+  std::shared_lock<std::shared_mutex> g(mtx_);
+
+  int best_idx = -1;
+  double best_margin = -std::numeric_limits<double>::max();
+  for (int i = 0; i < static_cast<int>(sfc_polys_.size()); ++i) {
+    double m = minMarginInBox(sfc_polys_[i].hPoly, ref_pos);
+    if (m >= -1e-6 && m > best_margin) {
+      best_margin = m;
+      best_idx = i;
+    }
+  }
+  return best_idx;
+}
+
+/**
+ * @brief Compute the minimum signed distance from a point to any face of an SFC box.
+ *        H-poly row format: nᵀx + d_coeff ≤ 0.
+ *        For a point inside the box every val = nᵀx + d_coeff ≤ 0, so
+ *        margin_per_face = -val ≥ 0.  The minimum over all faces is the distance to the closest wall.
+ *        Returns a large negative number if the point is outside the box.
+ */
+double DSM::minMarginInBox(const Eigen::MatrixX4d& hPoly, const Eigen::Vector3d& pt) const
+{
+  double min_margin = std::numeric_limits<double>::max();
+  for (int row = 0; row < hPoly.rows(); ++row) {
+    double val = hPoly(row, 0) * pt[0] +
+                 hPoly(row, 1) * pt[1] +
+                 hPoly(row, 2) * pt[2] +
+                 hPoly(row, 3);
+    min_margin = std::min(min_margin, -val); // negative val = positive margin inside
+  }
+  return min_margin;
+}
+
+/**
+ * @brief Compute the Lyapunov threshold imposed by the best SFC box for ref_state_.
+ * Box selection: iterate ALL boxes, find every one that contains ref_pos, and pick the one that gives ref_pos the MOST margin (distance to closest wall).
+ */
+double DSM::sfcThreshold() const
+{
+  std::shared_lock<std::shared_mutex> g(mtx_);
+
+  if (sfc_polys_.empty()) {
+    RCLCPP_INFO(logger_, "empty sfc_polys_");
+    return 1e-6;
+  }
+
+  const Eigen::Vector3d ref_pos = ref_state_.head<3>();
+  const int best_idx = getBestSFCBoxIdx(ref_pos);
+
+  if (best_idx < 0) {
+    RCLCPP_INFO(logger_, "ref_pos not inside any SFC box → return 0 (governor stop)");
+    return 0.0;
+  }
+
+  const Eigen::MatrixX4d& hPoly = sfc_polys_[best_idx].hPoly;
+  double min_thresh = 1e6;
+  for (int row = 0; row < hPoly.rows(); ++row) {
+    Eigen::VectorXd c = Eigen::VectorXd::Zero(9);
+    c.head<3>() = hPoly.row(row).head<3>().transpose(); // [nx, ny, nz]
+    double d_scalar = -hPoly(row, 3);                   // cᵀx ≤ d_scalar
+
+    double thresh = lyapunovThreshold(d_scalar, c);
+    min_thresh = std::min(min_thresh, thresh);
+  }
+
+  return min_thresh;
 }
 
 /**

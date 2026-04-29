@@ -5,14 +5,11 @@
 
 Controller::Controller(const utilities::AllParams& params,
                        const std::shared_ptr<VoxelMap> voxel_map_ptr,
+                       const std::shared_ptr<DynamicSafetyMargin> dsm_ptr,
                        const rclcpp::Logger& logger)
 {
-  // MPC_ptr_ = std::make_shared<MPC>(params, voxel_map_ptr);
   LQR_ptr_ = std::make_shared<LQR>(params);
-  std::shared_ptr<DynamicSafetyMargin> DSM_ptr =
-    std::make_shared<DynamicSafetyMargin>(params, voxel_map_ptr, logger);
-  MPCCasadi_ptr_ = std::make_shared<MPCCasadi>(params, voxel_map_ptr, DSM_ptr, logger);
-  // PID_ptr_ = std::make_shared<PID>(1.0, 0.1); // TODO tune the PD gains
+  MPCCasadi_ptr_ = std::make_shared<MPCCasadi>(params, voxel_map_ptr, dsm_ptr, logger);
 }
 
 std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, bool>

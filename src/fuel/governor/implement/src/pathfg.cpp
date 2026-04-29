@@ -1,20 +1,20 @@
 #include "pathfg.h"
 #include <iostream>
 
-PathFG::PathFG(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> voxel_map_ptr, const rclcpp::Logger& logger)
+PathFG::PathFG(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> voxel_map_ptr,
+               const std::shared_ptr<DynamicSafetyMargin> dsm_ptr, const rclcpp::Logger& logger)
 : interpolation_factor_(params.governor_params.interpolation_factor),
   max_iter_PathFG_(params.governor_params.max_iter_PathFG),
   voxel_map_ptr_(voxel_map_ptr),
   lower_dsm_bound_PathFG_(params.governor_params.lower_dsm_bound_PathFG),
   upper_dsm_bound_PathFG_(params.governor_params.upper_dsm_bound_PathFG),
+  dsm_ptr_(dsm_ptr),
   logger_(logger)
 {
-  dsm_ptr_ = std::make_shared<DynamicSafetyMargin>(params, voxel_map_ptr, logger);
 }
 
 std::pair<double, Eigen::VectorXd> PathFG::computePathFGRef(const std::vector<Eigen::VectorXd>& path, const Eigen::VectorXd& current_state, double prior_s, const std::vector<Eigen::Vector3d>& dyna_obstacles)
 {
-  // TODO reset s if the path is new
   double path_size = static_cast<double>(path.size());
   VectorXd ref_state = getRefState(path, path_size - 1); // the equilibrium state (position + yaw )at the reference
 

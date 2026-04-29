@@ -56,9 +56,11 @@ namespace ctrl_manager
     auto sfc_map = params.sfc_params.use_local_map ? local_voxel_map_ptr_ : voxel_map_ptr_;
     sfc_ptr_ = std::make_shared<SafeFlightCorridor>(params, sfc_map, node->get_logger());
     RCLCPP_INFO_NODE("Safe flight corridor instantiated (using %s map)", params.sfc_params.use_local_map ? "local" : "global");
-    controller_ptr_ = std::make_shared<Controller>(params, local_voxel_map_ptr_, node->get_logger());
+    dsm_ptr_ = std::make_shared<DynamicSafetyMargin>(params, local_voxel_map_ptr_, node->get_logger());
+    RCLCPP_INFO_NODE("Shared DSM instantiated");
+    controller_ptr_ = std::make_shared<Controller>(params, local_voxel_map_ptr_, dsm_ptr_, node->get_logger());
     RCLCPP_INFO_NODE("Controller instantiated");
-    governor_ptr_ = std::make_shared<Governor>(params, local_voxel_map_ptr_, node->get_logger());
+    governor_ptr_ = std::make_shared<Governor>(params, local_voxel_map_ptr_, dsm_ptr_, node->get_logger());
     RCLCPP_INFO_NODE("Governor instantiated");
 
     init_hover_pos_and_yaw_ = Eigen::Vector4d(0.75, 0.0, 1.0, 0.0);
@@ -251,9 +253,11 @@ namespace ctrl_manager
             // ---- SFC ---- (only on new path)
             const auto sfc_start = std::chrono::steady_clock::now();
             if (sfc_ptr_->getSFC(sfc_polys_, local_path_, dyna_obstacles_)) {
+              dsm_ptr_->setSFCData(sfc_polys_);
             } else {
               RCLCPP_WARN_NODE("SFC failed"); // TODO: need to handle failure of SFC
               sfc_polys_.clear();
+              dsm_ptr_->setSFCData(sfc_polys_);
             }
             sfc_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - sfc_start).count() * 1000.0;
           }
@@ -262,6 +266,7 @@ namespace ctrl_manager
           local_path_flag_ = false;
           need_replan_local_ = true;
           sfc_polys_.clear();
+          dsm_ptr_->setSFCData(sfc_polys_);
           if (first_time_local_planner_fail_flag_) {
             prior_local_path_.clear();
             prior_local_path_.push_back(current_state_.head<3>());
@@ -444,6 +449,7 @@ namespace ctrl_manager
     MPC_safety_margin_ = MPC_safety_margin_after_init_; // larger safety margin after initialization
     repulsion_weight_ = repulsion_weight_after_init_;   // enable repulsion cost after initialization
     next_pos_and_yaw_ = topic_manager_ptr_->getNewTarget();
+    // next_pos_and_yaw_ = Eigen::Vector4d(2.0, 0.0, 0.5, 0.0);
 
     // Reject degenerate targets (all zeros = no valid target received)
     if (next_pos_and_yaw_.head<3>().norm() < 1e-6) {
@@ -639,7 +645,7 @@ namespace ctrl_manager
   void ControllerManager::plotTraj()
   {
     // ---- Safe Flight Corridor ----
-    visualizeSFC(sfc_polys_);
+    visualizeSFC(sfc_polys_, dsm_ptr_->getBestSFCBoxIdx(ref_state_.head<3>()));
 
     // ---- Agent (magenta sphere) ----
     std::vector<Eigen::Vector4d> agent_vec;
@@ -833,10 +839,10 @@ namespace ctrl_manager
     }
   }
 
-  void ControllerManager::visualizeSFC(const std::vector<utilities::SFCPolyhedron>& sfcPolysWithInterior)
+  void ControllerManager::visualizeSFC(const std::vector<utilities::SFCPolyhedron>& sfcPolysWithInterior, int ref_box_idx)
   {
     if (map_visual_ptr_ && current_status_ != ctrl_manager::INIT) {
-      map_visual_ptr_->publishSFCPolyhedra(sfcPolysWithInterior);
+      map_visual_ptr_->publishSFCPolyhedra(sfcPolysWithInterior, ref_box_idx);
     }
   }
 

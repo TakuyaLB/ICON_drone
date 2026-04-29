@@ -14,6 +14,7 @@
 #include "controller_manager/service_manager.h"
 #include "controller_manager/topic_manager.h"
 #include "controller_manager_types.h"
+#include "dsm/dsm_api.h"
 #include "governor/governor_api.h"
 #include "path_planner/path_planner_api.h"
 #include "safe_flight_corridor/safe_flight_corridor_api.h"
@@ -57,7 +58,7 @@ namespace ctrl_manager
       const double yaw_start,
       const double yaw_target);
 
-    void visualizeSFC(const std::vector<utilities::SFCPolyhedron>& sfcPolysWithInterior);
+    void visualizeSFC(const std::vector<utilities::SFCPolyhedron>& sfcPolysWithInterior, int ref_box_idx = -1);
 
   private:
     std::shared_ptr<rclcpp::Node> node_;
@@ -148,6 +149,7 @@ namespace ctrl_manager
     std::shared_ptr<PathPlanner> global_path_planner_ptr_;
     std::shared_ptr<PathPlanner> local_path_planner_ptr_;
     std::shared_ptr<SafeFlightCorridor> sfc_ptr_;
+    std::shared_ptr<DynamicSafetyMargin> dsm_ptr_;
     std::shared_ptr<Controller> controller_ptr_;
     std::shared_ptr<Governor> governor_ptr_;
   };

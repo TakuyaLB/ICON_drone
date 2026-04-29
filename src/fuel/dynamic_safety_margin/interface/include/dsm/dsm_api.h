@@ -15,6 +15,8 @@ public:
   double getLyapunovThreshold(const Eigen::VectorXd& x, const Eigen::VectorXd& ref_state);
   double getLyapunovValue(const Eigen::VectorXd& current_state,
                           const Eigen::VectorXd& ref_state) const;
+  void setSFCData(const std::vector<utilities::SFCPolyhedron>& sfc_polys);
+  int getBestSFCBoxIdx(const Eigen::Vector3d& ref_pos) const;
 
 private:
   std::shared_ptr<DSM> dsm_ptr_;

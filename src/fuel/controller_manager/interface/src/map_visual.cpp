@@ -85,6 +85,8 @@ void MapVisual::init()
 
   sfc_mesh_pub_ = node_->create_publisher<visualization_msgs::msg::Marker>("/sfc/mesh", 10);
   sfc_edge_pub_ = node_->create_publisher<visualization_msgs::msg::Marker>("/sfc/edge", 10);
+  sfc_ref_mesh_pub_ = node_->create_publisher<visualization_msgs::msg::Marker>("/sfc/ref_box_mesh", 10);
+  sfc_ref_edge_pub_ = node_->create_publisher<visualization_msgs::msg::Marker>("/sfc/ref_box_edge", 10);
 
   // depth_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::msg::Image>>(node_, "/map_visual/depth");
   // cloud_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::msg::PointCloud2>>(node_, "/map_visual/cloud");
@@ -647,7 +649,7 @@ void MapVisual::publishLocalMapDist()
   local_map_dist_pub_->publish(cloud_msg);
 }
 
-void MapVisual::publishSFCPolyhedra(const std::vector<utilities::SFCPolyhedron>& sfcPolys)
+void MapVisual::publishSFCPolyhedra(const std::vector<utilities::SFCPolyhedron>& sfcPolys, int ref_box_idx)
 {
   if (sfcPolys.empty()) {
     // If no polyhedra, clear existing markers
@@ -661,6 +663,12 @@ void MapVisual::publishSFCPolyhedra(const std::vector<utilities::SFCPolyhedron>&
 
       clearMarker.ns = "sfc_edge";
       sfc_edge_pub_->publish(clearMarker);
+
+      clearMarker.ns = "sfc_ref_mesh";
+      sfc_ref_mesh_pub_->publish(clearMarker);
+
+      clearMarker.ns = "sfc_ref_edge";
+      sfc_ref_edge_pub_->publish(clearMarker);
 
       last_sfcPolys_.clear();
     }
@@ -812,6 +820,106 @@ void MapVisual::publishSFCPolyhedra(const std::vector<utilities::SFCPolyhedron>&
 
     sfc_mesh_pub_->publish(meshMarker);
     sfc_edge_pub_->publish(edgeMarker);
+  }
+
+  // ---- Ref-state box: highlight in semi-transparent purple (mesh + bright edges) ----
+  if (ref_box_idx >= 0 && ref_box_idx < static_cast<int>(sfcPolys.size())) {
+    Eigen::Matrix<double, 3, -1, Eigen::ColMajor> vPoly;
+    bool success = false;
+    try {
+      sfc_vis_utils::enumerateVs(sfcPolys[ref_box_idx].hPoly, sfcPolys[ref_box_idx].interiorPoint, vPoly);
+      success = (vPoly.cols() > 0);
+    } catch (...) {
+    }
+
+    if (success) {
+      Eigen::Matrix3Xd refMesh(3, 0);
+      try {
+        quickhull::QuickHull<double> qh;
+        auto cvxHull = qh.getConvexHull(vPoly.data(), vPoly.cols(), false, true, quickhull::defaultEps<double>());
+        const auto& idBuffer = cvxHull.getIndexBuffer();
+        if (idBuffer.size() % 3 == 0) {
+          const int tris = idBuffer.size() / 3;
+          refMesh.resize(3, 3 * tris);
+          for (size_t i = 0; i < idBuffer.size(); i += 3) {
+            int base = i / 3;
+            refMesh.col(3 * base + 0) = vPoly.col(idBuffer[i]);
+            refMesh.col(3 * base + 1) = vPoly.col(idBuffer[i + 1]);
+            refMesh.col(3 * base + 2) = vPoly.col(idBuffer[i + 2]);
+          }
+        }
+      } catch (...) {
+      }
+
+      if (refMesh.cols() > 0) {
+        // Mesh: semi-transparent purple fill
+        visualization_msgs::msg::Marker refMeshMarker;
+        refMeshMarker.header.stamp = node_->get_clock()->now();
+        refMeshMarker.header.frame_id = frame_id_;
+        refMeshMarker.type = visualization_msgs::msg::Marker::TRIANGLE_LIST;
+        refMeshMarker.action = visualization_msgs::msg::Marker::ADD;
+        refMeshMarker.ns = "sfc_ref_mesh";
+        refMeshMarker.id = 0;
+        refMeshMarker.scale.x = refMeshMarker.scale.y = refMeshMarker.scale.z = 1.0;
+        refMeshMarker.color.r = 0.7;
+        refMeshMarker.color.g = 0.0;
+        refMeshMarker.color.b = 1.0;
+        refMeshMarker.color.a = 0.25;
+        refMeshMarker.pose.orientation.w = 1.0;
+
+        // Edge: bright magenta/purple, thick, fully opaque
+        visualization_msgs::msg::Marker refEdgeMarker;
+        refEdgeMarker.header = refMeshMarker.header;
+        refEdgeMarker.type = visualization_msgs::msg::Marker::LINE_LIST;
+        refEdgeMarker.action = visualization_msgs::msg::Marker::ADD;
+        refEdgeMarker.ns = "sfc_ref_edge";
+        refEdgeMarker.id = 0;
+        refEdgeMarker.scale.x = 0.02; // thicker than the normal 0.02 edge
+        refEdgeMarker.color.r = 0.9;
+        refEdgeMarker.color.g = 0.0;
+        refEdgeMarker.color.b = 1.0;
+        refEdgeMarker.color.a = 1.0; // fully opaque so it's always visible
+        refEdgeMarker.pose.orientation.w = 1.0;
+
+        const int num_ref_tris = refMesh.cols() / 3;
+        refMeshMarker.points.reserve(refMesh.cols());
+        refEdgeMarker.points.reserve(refMesh.cols() * 2);
+        for (int i = 0; i < num_ref_tris; ++i) {
+          std::array<Eigen::Vector3d, 3> tv = {
+            refMesh.col(3 * i), refMesh.col(3 * i + 1), refMesh.col(3 * i + 2)};
+          for (int j = 0; j < 3; ++j) {
+            geometry_msgs::msg::Point pt;
+            pt.x = tv[j].x();
+            pt.y = tv[j].y();
+            pt.z = tv[j].z();
+            refMeshMarker.points.push_back(pt);
+          }
+          for (int j = 0; j < 3; ++j) {
+            geometry_msgs::msg::Point p1, p2;
+            p1.x = tv[j].x();
+            p1.y = tv[j].y();
+            p1.z = tv[j].z();
+            p2.x = tv[(j + 1) % 3].x();
+            p2.y = tv[(j + 1) % 3].y();
+            p2.z = tv[(j + 1) % 3].z();
+            refEdgeMarker.points.push_back(p1);
+            refEdgeMarker.points.push_back(p2);
+          }
+        }
+        sfc_ref_mesh_pub_->publish(refMeshMarker);
+        sfc_ref_edge_pub_->publish(refEdgeMarker);
+      }
+    }
+  } else {
+    // Clear both ref-box markers
+    visualization_msgs::msg::Marker clearRef;
+    clearRef.header.stamp = node_->get_clock()->now();
+    clearRef.header.frame_id = frame_id_;
+    clearRef.action = visualization_msgs::msg::Marker::DELETEALL;
+    clearRef.ns = "sfc_ref_mesh";
+    sfc_ref_mesh_pub_->publish(clearRef);
+    clearRef.ns = "sfc_ref_edge";
+    sfc_ref_edge_pub_->publish(clearRef);
   }
 
   last_sfcPolys_ = sfcPolys;

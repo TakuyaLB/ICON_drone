@@ -31,7 +31,7 @@ public:
   ~MapVisual();
   void init();
 
-  void publishSFCPolyhedra(const std::vector<utilities::SFCPolyhedron>& sfcPolys);
+  void publishSFCPolyhedra(const std::vector<utilities::SFCPolyhedron>& sfcPolys, int ref_box_idx = -1);
 
 private:
   // void depthPoseCallback(const sensor_msgs::msg::Image::ConstSharedPtr& img,
@@ -74,7 +74,7 @@ private:
   // SynchronizerCloudPose sync_cloud_pose_;
 
   rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr map_local_pub_, map_local_inflate_pub_, esdf_pub_, map_all_pub_, map_dist_pub_, unknown_pub_, depth_pub_, local_map_occ_pub_, local_map_dist_pub_;
-  rclcpp::Publisher<visualization_msgs::msg::Marker>::SharedPtr update_range_pub_, sfc_mesh_pub_, sfc_edge_pub_;
+  rclcpp::Publisher<visualization_msgs::msg::Marker>::SharedPtr update_range_pub_, sfc_mesh_pub_, sfc_edge_pub_, sfc_ref_mesh_pub_, sfc_ref_edge_pub_;
   rclcpp::TimerBase::SharedPtr esdf_timer_, vis_timer_, vis_dist_timer_, vis_unknown_timer_, vis_local_map_timer_;
 
   // params, depth projection

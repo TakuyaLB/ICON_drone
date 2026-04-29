@@ -3,9 +3,10 @@
 #include "pathfg.h"
 #include <iostream>
 
-Governor::Governor(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> voxel_map_ptr, const rclcpp::Logger& logger)
+Governor::Governor(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> voxel_map_ptr,
+                   const std::shared_ptr<DynamicSafetyMargin> dsm_ptr, const rclcpp::Logger& logger)
 {
-  pathFG_ptr_ = std::make_shared<PathFG>(params, voxel_map_ptr, logger);
+  pathFG_ptr_ = std::make_shared<PathFG>(params, voxel_map_ptr, dsm_ptr, logger);
 }
 
 std::pair<double, Eigen::VectorXd> Governor::getGovernorRef(const std::vector<Eigen::VectorXd>& path, const Eigen::VectorXd& current_state, double prior_s, const std::vector<Eigen::Vector3d>& dyna_obstacles)

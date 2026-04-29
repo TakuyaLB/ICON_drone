@@ -8,7 +8,7 @@ Panels:
         - //ctrl_cmd/travel_traj1/Topic1
         - //sdf_map/dist1/Topic1
       Splitter Ratio: 0.5
-    Tree Height: 282
+    Tree Height: 590
   - Class: rviz_common/Views
     Expanded:
       - /Current View1
@@ -281,8 +281,7 @@ Visualization Manager:
       Enabled: true
       Name: /ctrl_cmd/planned_path
       Namespaces:
-        trajectory: true
-        yaw_direction: true
+        {}
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -309,8 +308,7 @@ Visualization Manager:
       Enabled: true
       Name: /ctrl_cmd/predicted_poses
       Namespaces:
-        trajectory: true
-        yaw_direction: true
+        {}
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -351,8 +349,7 @@ Visualization Manager:
       Enabled: true
       Name: /ctrl_cmd/local_target
       Namespaces:
-        trajectory: true
-        yaw_direction: true
+        {}
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -466,7 +463,7 @@ Visualization Manager:
     - Alpha: 1
       Autocompute Intensity Bounds: true
       Autocompute Value Bounds:
-        Max Value: 2.674999952316284
+        Max Value: 2.5250000953674316
         Min Value: -0.32499998807907104
         Value: true
       Axis: Z
@@ -498,7 +495,7 @@ Visualization Manager:
       Use rainbow: true
       Value: true
     - Class: rviz_default_plugins/Marker
-      Enabled: true
+      Enabled: false
       Name: /sfc/edge
       Namespaces:
         {}
@@ -509,9 +506,9 @@ Visualization Manager:
         History Policy: Keep Last
         Reliability Policy: Reliable
         Value: /sfc/edge
-      Value: true
+      Value: false
     - Class: rviz_default_plugins/Marker
-      Enabled: true
+      Enabled: false
       Name: /sfc/mesh
       Namespaces:
         {}
@@ -522,7 +519,7 @@ Visualization Manager:
         History Policy: Keep Last
         Reliability Policy: Reliable
         Value: /sfc/mesh
-      Value: true
+      Value: false
     - Alpha: 1
       Autocompute Intensity Bounds: true
       Autocompute Value Bounds:
@@ -659,6 +656,32 @@ Visualization Manager:
       Use Fixed Frame: true
       Use rainbow: true
       Value: false
+    - Class: rviz_default_plugins/Marker
+      Enabled: false
+      Name: /sfc/ref_box_edge
+      Namespaces:
+        {}
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /sfc/ref_box_edge
+      Value: false
+    - Class: rviz_default_plugins/Marker
+      Enabled: false
+      Name: /sfc/ref_box_mesh
+      Namespaces:
+        {}
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /sfc/ref_box_mesh
+      Value: false
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
@@ -704,37 +727,37 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 9.522562026977539
+      Distance: 11.577954292297363
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
         Swap Stereo Eyes: false
         Value: false
       Focal Point:
-        X: -0.027007736265659332
-        Y: -0.5749163031578064
-        Z: 0.9746319055557251
+        X: 0.5775212049484253
+        Y: -0.5154077410697937
+        Z: 0.6379489898681641
       Focal Shape Fixed Size: true
       Focal Shape Size: 0.05000000074505806
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 0.21979790925979614
+      Pitch: 0.6497977375984192
       Target Frame: world
       Value: Orbit (rviz_default_plugins)
-      Yaw: 4.473718643188477
+      Yaw: 4.7155303955078125
     Saved: ~
 Window Geometry:
   CameraImage:
     collapsed: false
   Displays:
     collapsed: false
-  Height: 985
+  Height: 1471
   Hide Left Dock: false
   Hide Right Dock: false
-  QMainWindow State: 000000ff00000000fd0000000100000000000002ac00000371fc0200000003fb0000001600430061006d0065007200610049006d00610067006501000000470000004e0000002f00fffffffb000000100044006900730070006c006100790073010000009c000001da000000f100fffffffb0000000a00560069006500770073010000027d0000013b000000c200ffffff000004cd0000037100000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  QMainWindow State: 000000ff00000000fd0000000100000000000002ac00000557fc0200000003fb0000001600430061006d0065007200610049006d00610067006501000000470000004f0000002f00fffffffb000000100044006900730070006c006100790073010000009d0000030e000000f100fffffffb0000000a0056006900650077007301000003b2000001ec000000c200ffffff0000074d0000055700000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
   Views:
     collapsed: false
-  Width: 1920
-  X: 0
-  Y: 0
+  Width: 2560
+  X: 3840
+  Y: 34
