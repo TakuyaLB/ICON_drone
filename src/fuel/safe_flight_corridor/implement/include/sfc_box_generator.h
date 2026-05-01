@@ -87,6 +87,27 @@ namespace sfc_box
     std::pair<Cube, InflateResult> inflateCube(const Cube& cube, const Cube& lstcube, bool lstcube_valid);
 
     /**
+     * @brief Inflate one axis-pair (±) of faces on the given vertex index matrix.
+     *        Each helper modifies v in-place; called inside inflateCubeWithOrder.
+     */
+    void inflateAxisPairX(Eigen::MatrixXi& v) const;
+    void inflateAxisPairY(Eigen::MatrixXi& v) const;
+    void inflateAxisPairZ(Eigen::MatrixXi& v) const;
+
+    /**
+     * @brief Run the full inflation loop for a given axis-pair ordering (0=X,1=Y,2=Z)
+     *        and return the resulting cube.  Does NOT check containment vs lstcube.
+     */
+    Cube inflateCubeWithOrder(const Eigen::MatrixXi& seed_idx,
+                              const std::array<int, 3>& axis_order) const;
+
+    /**
+     * @brief Minimum signed distance from pt to the closest face of cube.
+     *        Positive = inside, negative = outside.  Uses cube.box (AABB).
+     */
+    double pointMarginInCube(const Cube& cube, const Eigen::Vector3d& pt) const;
+
+    /**
      * @brief Check if cube1 contains cube2
      * @param cube1 Outer cube
      * @param cube2 Inner cube

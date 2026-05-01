@@ -196,220 +196,248 @@ namespace sfc_box
             P5------------P6              / x
     */
 
-    // Y- now is the left side : (p1 -- p4 -- p8 -- p5) face sweep
-    // ############################################################################################################
+    // Try all 6 axis-pair orderings (0=X, 1=Y, 2=Z).
+    // Original SFCBox order was Y,X,Z (index 3 below).
+    static const std::array<std::array<int, 3>, 6> orderings = {{
+      {0, 1, 2}, // XYZ
+      {0, 2, 1}, // XZY
+      {1, 0, 2}, // YXZ  ← original
+      {1, 2, 0}, // YZX
+      {2, 0, 1}, // ZXY
+      {2, 1, 0}, // ZYX
+    }};
 
+    double best_margin = -std::numeric_limits<double>::max();
+
+    for (const auto& order : orderings) {
+      Cube candidate = inflateCubeWithOrder(vertex_idx, order);
+      double margin = pointMarginInCube(candidate, cube.center);
+      if (margin > best_margin) {
+        best_margin = margin;
+        cubeMax = candidate;
+      }
+    }
+
+    // Containment check: if the best candidate is fully inside the previous box, skip it
+    if (lstcube_valid && isContains(lstcube, cubeMax)) {
+      return std::make_pair(cubeMax, InflateResult::ALREADY_COVERED);
+    }
+
+    return std::make_pair(cubeMax, InflateResult::SUCCESS);
+  }
+
+  Cube SFCBoxGenerator::inflateCubeWithOrder(const Eigen::MatrixXi& seed_idx,
+                                             const std::array<int, 3>& axis_order) const
+  {
+    Eigen::MatrixXi vertex_idx = seed_idx;
     Eigen::MatrixXi vertex_idx_lst = vertex_idx;
 
-    int iter = 0;
-    while (iter < params_.max_inflate_iter) {
-      bool collide = false;
-      int y_lo = std::max(0, vertex_idx(0, 1) - params_.step_length);
-      int id_x, id_y, id_z; // Declare loop variables outside scope
-
-      for (id_y = vertex_idx(0, 1); id_y >= y_lo; --id_y) {
-        if (collide) break;
-
-        for (id_x = vertex_idx(0, 0); id_x >= vertex_idx(3, 0); --id_x) {
-          if (collide) break;
-
-          for (id_z = vertex_idx(0, 2); id_z >= vertex_idx(4, 2); --id_z) {
-            if (isOccupied(id_x, id_y, id_z)) {
-              collide = true;
-              break;
-            }
-          }
-        }
+    for (int iter = 0; iter < params_.max_inflate_iter; ++iter) {
+      for (int axis : axis_order) {
+        if (axis == 0)
+          inflateAxisPairX(vertex_idx);
+        else if (axis == 1)
+          inflateAxisPairY(vertex_idx);
+        else
+          inflateAxisPairZ(vertex_idx);
       }
 
-      if (collide) {
-        vertex_idx(0, 1) = std::min(id_y + 2, vertex_idx(0, 1));
-        vertex_idx(3, 1) = std::min(id_y + 2, vertex_idx(3, 1));
-        vertex_idx(7, 1) = std::min(id_y + 2, vertex_idx(7, 1));
-        vertex_idx(4, 1) = std::min(id_y + 2, vertex_idx(4, 1));
-      } else {
-        vertex_idx(0, 1) = vertex_idx(3, 1) = vertex_idx(7, 1) = vertex_idx(4, 1) = id_y + 1;
-      }
-
-      /*
-       * Y+ face inflation (right side: P2-P3-P7-P6)
-       */
-      collide = false;
-      int y_up = std::min(max_y_id_, vertex_idx(1, 1) + params_.step_length);
-
-      for (id_y = vertex_idx(1, 1); id_y <= y_up; ++id_y) {
-        if (collide) break;
-
-        for (id_x = vertex_idx(1, 0); id_x >= vertex_idx(2, 0); --id_x) {
-          if (collide) break;
-
-          for (id_z = vertex_idx(1, 2); id_z >= vertex_idx(5, 2); --id_z) {
-            if (isOccupied(id_x, id_y, id_z)) {
-              collide = true;
-              break;
-            }
-          }
-        }
-      }
-
-      if (collide) {
-        vertex_idx(1, 1) = std::max(id_y - 2, vertex_idx(1, 1));
-        vertex_idx(2, 1) = std::max(id_y - 2, vertex_idx(2, 1));
-        vertex_idx(6, 1) = std::max(id_y - 2, vertex_idx(6, 1));
-        vertex_idx(5, 1) = std::max(id_y - 2, vertex_idx(5, 1));
-      } else {
-        vertex_idx(1, 1) = vertex_idx(2, 1) = vertex_idx(6, 1) = vertex_idx(5, 1) = id_y - 1;
-      }
-
-      /*
-       * X+ face inflation (front side: P1-P2-P6-P5)
-       */
-      int x_lo = std::max(0, vertex_idx(3, 0) - params_.step_length);
-      int x_up = std::min(max_x_id_, vertex_idx(0, 0) + params_.step_length);
-
-      collide = false;
-      for (id_x = vertex_idx(0, 0); id_x <= x_up; ++id_x) {
-        if (collide) break;
-
-        for (id_y = vertex_idx(0, 1); id_y <= vertex_idx(1, 1); ++id_y) {
-          if (collide) break;
-
-          for (id_z = vertex_idx(0, 2); id_z >= vertex_idx(4, 2); --id_z) {
-            if (isOccupied(id_x, id_y, id_z)) {
-              collide = true;
-              break;
-            }
-          }
-        }
-      }
-
-      if (collide) {
-        vertex_idx(0, 0) = std::max(id_x - 2, vertex_idx(0, 0));
-        vertex_idx(1, 0) = std::max(id_x - 2, vertex_idx(1, 0));
-        vertex_idx(5, 0) = std::max(id_x - 2, vertex_idx(5, 0));
-        vertex_idx(4, 0) = std::max(id_x - 2, vertex_idx(4, 0));
-      } else {
-        vertex_idx(0, 0) = vertex_idx(1, 0) = vertex_idx(5, 0) = vertex_idx(4, 0) = id_x - 1;
-      }
-
-      /*
-       * X- face inflation (back side: P4-P3-P7-P8)
-       */
-      collide = false;
-      for (id_x = vertex_idx(3, 0); id_x >= x_lo; --id_x) {
-        if (collide) break;
-
-        for (id_y = vertex_idx(3, 1); id_y <= vertex_idx(2, 1); ++id_y) {
-          if (collide) break;
-
-          for (id_z = vertex_idx(3, 2); id_z >= vertex_idx(7, 2); --id_z) {
-            if (isOccupied(id_x, id_y, id_z)) {
-              collide = true;
-              break;
-            }
-          }
-        }
-      }
-
-      if (collide) {
-        vertex_idx(3, 0) = std::min(id_x + 2, vertex_idx(3, 0));
-        vertex_idx(2, 0) = std::min(id_x + 2, vertex_idx(2, 0));
-        vertex_idx(6, 0) = std::min(id_x + 2, vertex_idx(6, 0));
-        vertex_idx(7, 0) = std::min(id_x + 2, vertex_idx(7, 0));
-      } else {
-        vertex_idx(3, 0) = vertex_idx(2, 0) = vertex_idx(6, 0) = vertex_idx(7, 0) = id_x + 1;
-      }
-
-      /*
-       * Z+ face inflation (top side: P1-P2-P3-P4)
-       */
-      collide = false;
-      int z_lo = std::max(0, vertex_idx(4, 2) - params_.step_length);
-      int z_up = std::min(max_z_id_, vertex_idx(0, 2) + params_.step_length);
-
-      for (id_z = vertex_idx(0, 2); id_z <= z_up; ++id_z) {
-        if (collide) break;
-
-        for (id_y = vertex_idx(0, 1); id_y <= vertex_idx(1, 1); ++id_y) {
-          if (collide) break;
-
-          for (id_x = vertex_idx(0, 0); id_x >= vertex_idx(3, 0); --id_x) {
-            if (isOccupied(id_x, id_y, id_z)) {
-              collide = true;
-              break;
-            }
-          }
-        }
-      }
-
-      if (collide) {
-        vertex_idx(0, 2) = std::max(id_z - 2, vertex_idx(0, 2));
-        vertex_idx(1, 2) = std::max(id_z - 2, vertex_idx(1, 2));
-        vertex_idx(2, 2) = std::max(id_z - 2, vertex_idx(2, 2));
-        vertex_idx(3, 2) = std::max(id_z - 2, vertex_idx(3, 2));
-      } else {
-        vertex_idx(0, 2) = vertex_idx(1, 2) = vertex_idx(2, 2) = vertex_idx(3, 2) = id_z - 1;
-      }
-
-      /*
-       * Z- face inflation (bottom side: P5-P6-P7-P8)
-       */
-      collide = false;
-      for (id_z = vertex_idx(4, 2); id_z >= z_lo; --id_z) {
-        if (collide) break;
-
-        for (id_y = vertex_idx(4, 1); id_y <= vertex_idx(5, 1); ++id_y) {
-          if (collide) break;
-
-          for (id_x = vertex_idx(4, 0); id_x >= vertex_idx(7, 0); --id_x) {
-            if (isOccupied(id_x, id_y, id_z)) {
-              collide = true;
-              break;
-            }
-          }
-        }
-      }
-
-      if (collide) {
-        vertex_idx(4, 2) = std::min(id_z + 2, vertex_idx(4, 2));
-        vertex_idx(5, 2) = std::min(id_z + 2, vertex_idx(5, 2));
-        vertex_idx(6, 2) = std::min(id_z + 2, vertex_idx(6, 2));
-        vertex_idx(7, 2) = std::min(id_z + 2, vertex_idx(7, 2));
-      } else {
-        vertex_idx(4, 2) = vertex_idx(5, 2) = vertex_idx(6, 2) = vertex_idx(7, 2) = id_z + 1;
-      }
-
-      // Check if inflation converged (no change in vertex positions)
       if (vertex_idx_lst == vertex_idx) {
         break;
       }
 
       vertex_idx_lst = vertex_idx;
-
-      // Convert grid indices back to world coordinates
-      Eigen::MatrixXd vertex_coord(8, 3);
-      for (int i = 0; i < 8; ++i) {
-        int index_x = std::max(std::min(vertex_idx(i, 0), max_x_id_ - 1), 0);
-        int index_y = std::max(std::min(vertex_idx(i, 1), max_y_id_ - 1), 0);
-        int index_z = std::max(std::min(vertex_idx(i, 2), max_z_id_ - 1), 0);
-
-        Eigen::Vector3i index(index_x, index_y, index_z);
-        Eigen::Vector3d pos;
-        voxel_map_ptr_->indexToPos(index, pos);
-        vertex_coord.row(i) = pos;
-      }
-
-      cubeMax.setVertex(vertex_coord, voxel_map_ptr_->map_params_.resolution_);
-
-      // Only check containment once we have a valid previous cube (skip for i=0)
-      if (lstcube_valid && isContains(lstcube, cubeMax)) {
-        return std::make_pair(cubeMax, InflateResult::ALREADY_COVERED);
-      }
-
-      iter++;
     }
 
-    return std::make_pair(cubeMax, InflateResult::SUCCESS);
+    // Convert grid indices back to world coordinates
+    // Build the final Cube from converged vertex indices
+    Eigen::MatrixXd vertex_coord(8, 3);
+    for (int i = 0; i < 8; ++i) {
+      int index_x = std::max(std::min(vertex_idx(i, 0), max_x_id_ - 1), 0);
+      int index_y = std::max(std::min(vertex_idx(i, 1), max_y_id_ - 1), 0);
+      int index_z = std::max(std::min(vertex_idx(i, 2), max_z_id_ - 1), 0);
+
+      Eigen::Vector3i index(index_x, index_y, index_z);
+      Eigen::Vector3d pos;
+      voxel_map_ptr_->indexToPos(index, pos);
+      vertex_coord.row(i) = pos;
+    }
+
+    Cube result;
+    result.setVertex(vertex_coord, voxel_map_ptr_->map_params_.resolution_);
+    return result;
+  }
+
+  double SFCBoxGenerator::pointMarginInCube(const Cube& cube, const Eigen::Vector3d& pt) const
+  {
+    // cube.box[axis] = (min, max) maintained by setBox() / setVertex()
+    return std::min({pt[0] - cube.box[0].first, cube.box[0].second - pt[0],
+                     pt[1] - cube.box[1].first, cube.box[1].second - pt[1],
+                     pt[2] - cube.box[2].first, cube.box[2].second - pt[2]});
+  }
+
+  // ---------------------------------------------------------------------------
+  // Per-axis-pair inflation helpers
+  // Each helper inflates the ± faces of one axis by up to step_length voxels, stopping at the first occupied voxel.  vertex_idx is modified in-place.
+  // ---------------------------------------------------------------------------
+
+  void SFCBoxGenerator::inflateAxisPairY(Eigen::MatrixXi& vertex_idx) const
+  {
+    // Y- now is the left side : (p1 -- p4 -- p8 -- p5) face sweep
+    bool collide = false;
+    int y_lo = std::max(0, vertex_idx(0, 1) - params_.step_length);
+    int id_x, id_y, id_z; // Declare loop variables outside scope
+
+    for (id_y = vertex_idx(0, 1); id_y >= y_lo; --id_y) {
+      if (collide) break;
+
+      for (id_x = vertex_idx(0, 0); id_x >= vertex_idx(3, 0); --id_x) {
+        if (collide) break;
+        for (id_z = vertex_idx(0, 2); id_z >= vertex_idx(4, 2); --id_z) {
+          if (isOccupied(id_x, id_y, id_z)) {
+            collide = true;
+            break;
+          }
+        }
+      }
+    }
+    if (collide) {
+      vertex_idx(0, 1) = vertex_idx(3, 1) = vertex_idx(7, 1) = vertex_idx(4, 1) = std::min(id_y + 2, vertex_idx(0, 1));
+    } else {
+      vertex_idx(0, 1) = vertex_idx(3, 1) = vertex_idx(7, 1) = vertex_idx(4, 1) = id_y + 1;
+    }
+
+    /*
+     * Y+ face inflation (right side: P2-P3-P7-P6)
+     */
+    collide = false;
+    int y_up = std::min(max_y_id_, vertex_idx(1, 1) + params_.step_length);
+
+    for (id_y = vertex_idx(1, 1); id_y <= y_up; ++id_y) {
+      if (collide) break;
+      for (id_x = vertex_idx(1, 0); id_x >= vertex_idx(2, 0); --id_x) {
+        if (collide) break;
+        for (id_z = vertex_idx(1, 2); id_z >= vertex_idx(5, 2); --id_z) {
+          if (isOccupied(id_x, id_y, id_z)) {
+            collide = true;
+            break;
+          }
+        }
+      }
+    }
+
+    if (collide) {
+      vertex_idx(1, 1) = vertex_idx(2, 1) = vertex_idx(6, 1) = vertex_idx(5, 1) = std::max(id_y - 2, vertex_idx(1, 1));
+    } else {
+      vertex_idx(1, 1) = vertex_idx(2, 1) = vertex_idx(6, 1) = vertex_idx(5, 1) = id_y - 1;
+    }
+  }
+
+  void SFCBoxGenerator::inflateAxisPairX(Eigen::MatrixXi& vertex_idx) const
+  {
+    /*
+     * X+ face inflation (front side: P1-P2-P6-P5)
+     */
+    int id_x, id_y, id_z;
+    bool collide;
+
+    int x_up = std::min(max_x_id_, vertex_idx(0, 0) + params_.step_length);
+    collide = false;
+    for (id_x = vertex_idx(0, 0); id_x <= x_up; ++id_x) {
+      if (collide) break;
+      for (id_y = vertex_idx(0, 1); id_y <= vertex_idx(1, 1); ++id_y) {
+        if (collide) break;
+        for (id_z = vertex_idx(0, 2); id_z >= vertex_idx(4, 2); --id_z) {
+          if (isOccupied(id_x, id_y, id_z)) {
+            collide = true;
+            break;
+          }
+        }
+      }
+    }
+
+    if (collide) {
+      vertex_idx(0, 0) = vertex_idx(1, 0) = vertex_idx(5, 0) = vertex_idx(4, 0) = std::max(id_x - 2, vertex_idx(0, 0));
+    } else {
+      vertex_idx(0, 0) = vertex_idx(1, 0) = vertex_idx(5, 0) = vertex_idx(4, 0) = id_x - 1;
+    }
+
+    /*
+     * X- face inflation (back side: P4-P3-P7-P8)
+     */
+    int x_lo = std::max(0, vertex_idx(3, 0) - params_.step_length);
+    collide = false;
+    for (id_x = vertex_idx(3, 0); id_x >= x_lo; --id_x) {
+      if (collide) break;
+      for (id_y = vertex_idx(3, 1); id_y <= vertex_idx(2, 1); ++id_y) {
+        if (collide) break;
+        for (id_z = vertex_idx(3, 2); id_z >= vertex_idx(7, 2); --id_z) {
+          if (isOccupied(id_x, id_y, id_z)) {
+            collide = true;
+            break;
+          }
+        }
+      }
+    }
+    if (collide) {
+      vertex_idx(3, 0) = vertex_idx(2, 0) = vertex_idx(6, 0) = vertex_idx(7, 0) = std::min(id_x + 2, vertex_idx(3, 0));
+    } else {
+      vertex_idx(3, 0) = vertex_idx(2, 0) = vertex_idx(6, 0) = vertex_idx(7, 0) = id_x + 1;
+    }
+  }
+
+  void SFCBoxGenerator::inflateAxisPairZ(Eigen::MatrixXi& vertex_idx) const
+  {
+    int id_x, id_y, id_z;
+    bool collide;
+
+    /*
+     * Z+ face inflation (top side: P1-P2-P3-P4)
+     */
+    collide = false;
+    int z_up = std::min(max_z_id_, vertex_idx(0, 2) + params_.step_length);
+
+    for (id_z = vertex_idx(0, 2); id_z <= z_up; ++id_z) {
+      if (collide) break;
+      for (id_y = vertex_idx(0, 1); id_y <= vertex_idx(1, 1); ++id_y) {
+        if (collide) break;
+        for (id_x = vertex_idx(0, 0); id_x >= vertex_idx(3, 0); --id_x) {
+          if (isOccupied(id_x, id_y, id_z)) {
+            collide = true;
+            break;
+          }
+        }
+      }
+    }
+    if (collide) {
+      vertex_idx(0, 2) = vertex_idx(1, 2) = vertex_idx(2, 2) = vertex_idx(3, 2) = std::max(id_z - 2, vertex_idx(0, 2));
+    } else {
+      vertex_idx(0, 2) = vertex_idx(1, 2) = vertex_idx(2, 2) = vertex_idx(3, 2) = id_z - 1;
+    }
+
+    /*
+     * Z- face inflation (bottom side: P5-P6-P7-P8)
+     */
+    int z_lo = std::max(0, vertex_idx(4, 2) - params_.step_length);
+    collide = false;
+    for (id_z = vertex_idx(4, 2); id_z >= z_lo; --id_z) {
+      if (collide) break;
+      for (id_y = vertex_idx(4, 1); id_y <= vertex_idx(5, 1); ++id_y) {
+        if (collide) break;
+        for (id_x = vertex_idx(4, 0); id_x >= vertex_idx(7, 0); --id_x) {
+          if (isOccupied(id_x, id_y, id_z)) {
+            collide = true;
+            break;
+          }
+        }
+      }
+    }
+
+    if (collide) {
+      vertex_idx(4, 2) = vertex_idx(5, 2) = vertex_idx(6, 2) = vertex_idx(7, 2) = std::min(id_z + 2, vertex_idx(4, 2));
+    } else {
+      vertex_idx(4, 2) = vertex_idx(5, 2) = vertex_idx(6, 2) = vertex_idx(7, 2) = id_z + 1;
+    }
   }
 
   bool SFCBoxGenerator::isContains(const Cube& cube1, const Cube& cube2) const
