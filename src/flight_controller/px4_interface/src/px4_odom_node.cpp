@@ -8,17 +8,17 @@
 
 using std::placeholders::_1;
 
-class OdometryConverter : public rclcpp::Node
+class PX4OdomNode : public rclcpp::Node
 {
 public:
-  OdometryConverter() : Node("px4_odometry_converter")
+  PX4OdomNode() : Node("px4_odom_node")
   {
     this->set_parameter(rclcpp::Parameter("use_sim_time", true));
 
     // Subscriber to PX4 odometry
     subscription_ = this->create_subscription<px4_msgs::msg::VehicleOdometry>(
       "/fmu/out/vehicle_odometry", rclcpp::SensorDataQoS(),
-      std::bind(&OdometryConverter::odometry_callback, this, _1));
+      std::bind(&PX4OdomNode::odometry_callback, this, _1));
 
     // Publisher for standard Odometry
     publisher_ = this->create_publisher<nav_msgs::msg::Odometry>("/odom", 200);
@@ -27,7 +27,7 @@ public:
     // Publisher for rotated PoseStamped
     rotated_pose_publisher_ = this->create_publisher<geometry_msgs::msg::PoseStamped>("/pose_rotated", 200);
 
-    RCLCPP_INFO(this->get_logger(), "PX4 VehicleOdometry -> Odometry converter started.");
+    RCLCPP_INFO(this->get_logger(), "PX4 odometry node started (VehicleOdometry → /odom)");
   }
 
 private:
@@ -35,10 +35,10 @@ private:
   std::array<double, 4> quat_multiply(const std::array<double, 4>& q1, const std::array<double, 4>& q2)
   {
     return {
-      q1[0] * q2[0] - q1[1] * q2[1] - q1[2] * q2[2] - q1[3] * q2[3], // w
-      q1[0] * q2[1] + q1[1] * q2[0] + q1[2] * q2[3] - q1[3] * q2[2], // x
-      q1[0] * q2[2] - q1[1] * q2[3] + q1[2] * q2[0] + q1[3] * q2[1], // y
-      q1[0] * q2[3] + q1[1] * q2[2] - q1[2] * q2[1] + q1[3] * q2[0]  // z
+      q1[0]*q2[0] - q1[1]*q2[1] - q1[2]*q2[2] - q1[3]*q2[3], // w
+      q1[0]*q2[1] + q1[1]*q2[0] + q1[2]*q2[3] - q1[3]*q2[2], // x
+      q1[0]*q2[2] - q1[1]*q2[3] + q1[2]*q2[0] + q1[3]*q2[1], // y
+      q1[0]*q2[3] + q1[1]*q2[2] - q1[2]*q2[1] + q1[3]*q2[0]  // z
     };
   }
 
@@ -103,7 +103,7 @@ private:
 int main(int argc, char** argv)
 {
   rclcpp::init(argc, argv);
-  rclcpp::spin(std::make_shared<OdometryConverter>());
+  rclcpp::spin(std::make_shared<PX4OdomNode>());
   rclcpp::shutdown();
   return 0;
 }

@@ -1,0 +1,176 @@
+
+# Crazyflie 2.1 with flow deck + multi-ranger
+# Compare with x500_depth.yaml — changed values are marked [CF]
+
+# performance tuning parameters
+zero_threshold: 1e-6
+ctrl_freq: 10.0
+global_map_update_freq: 2.0
+local_map_update_freq: 10.0
+global_plan_freq: 1.0
+use_local_map: true
+target_reached_tolerance: 0.2          # [CF] tighter: 0.3 → 0.2 (smaller drone, smaller space)
+use_FUEL_flag: false
+MPC_safety_margin: 0.05
+timeout_map_init: 1.0
+timeout_global_planner_ms: 15.0
+timeout_local_planner_ms: 5.0
+timeout_sfc_ms: 2.0
+timeout_governor_ms: 2.0
+timeout_controller_ms: 50.0
+max_poll_failures: 5
+dynamic_obs_inflation: [0.15, 0.15, 0.5]  # [CF] smaller drone: 0.3 → 0.15
+global_planner_choice: "rrt"
+local_planner_choice: "rrt"
+
+# system parameters
+g: 9.81
+agent_mass: 0.027                       # [CF] 2.66 → 0.027 kg (27 g)
+agent_size: 0.05                        # [CF] 0.246 → 0.05 m (motor-to-motor ~92 mm)
+max_thrust: 0.352                       # [CF] 34.192 → 0.352 N (4 × motorConstant × maxRotVelocity²)
+state_dim: 9
+ctrl_input_dim: 4
+equilib_dim: 4
+equilib_yaw_intervals: 36
+sampling_time: 0.05
+discretization_integration_num_intervals: 200
+
+# constraints
+ctrl_input_min: [-0.27, -3.14, -3.14, -1.0]   # [CF] thrust: -25.30 → -0.27
+ctrl_input_max: [ 0.09,  3.14,  3.14,  1.0]   # [CF] thrust:   8.892 → 0.09
+# state_max order: x y z x_dot y_dot z_dot roll pitch yaw (m, m/s, rad)
+state_max: [5.0, 5.0, 2.0, 2.5, 2.5, 2.5, 0.5, 0.5, 20.0]
+
+# MPC parameters
+N: 10
+Q_MPC_diagonal: [1, 1, 1, 0.5, 0.5, 0.5, 1, 1, 1]
+R_MPC_diagonal: [0.5, 1, 1, 1]
+repulsion_weight: 0.25
+repulsion_threshold: 0.5               # [CF] 1.0 → 0.5 m (tighter quarters)
+repulsion_alpha: 3.0
+
+# governor parameters
+scale_factor_thrust:       2.0
+scale_factor_angular_rate: 10.0
+scale_factor_obstacle:     5.0
+interpolation_factor:      0.5
+max_iter_PathFG:           50
+lower_dsm_bound_PathFG:    0.0
+upper_dsm_bound_PathFG:    1.0
+
+# path planner parameters
+pot_field_step_size: 0.1
+pot_field_smoothing_radius: 0.5
+pot_field_influence_margin: 0.8        # [CF] 1.5 → 0.8 (smaller space)
+pot_field_static_safety_margin: 0.1   # [CF] 0.2 → 0.1
+pot_field_circulation_gain: 0.4
+pot_field_max_iter: 1000
+
+astar_resolution: 0.15                 # [CF] 0.3 → 0.15 (finer grid for smaller space)
+astar_lambda_heu: 1000.0
+astar_max_search_time: 0.01
+astar_allocate_num: 10000000
+dyna_obs_clearance_radius: 0.15        # [CF] 0.30 → 0.15
+astar_safety_margin: 0.05
+astar_clearance_weight: 2000.0
+astar_clearance_cap: 100000.0
+astar_clearance_decay_rate: 0.9
+
+# RRT / RRT* parameters
+rrt_range: 0.7                         # [CF] 1.0 → 0.7 m step size (smaller space)
+rrt_goal_bias: 0.05
+rrt_goal_radius: 0.1
+rrt_resolution: 0.1
+rrt_safety_margin: 0.05
+rrt_simplify_path: true
+
+# safe flight corridor parameters
+sfc_algorithm: 1
+sfc_path_boundary_buffer: 2.0         # [CF] 4.0 → 2.0 (smaller map)
+sfc_surface_point_margin: 0.10        # [CF] 0.15 → 0.10
+sfc_max_polyhedra_count: 50
+sfc_min_polyhedron_volume: 0.005      # [CF] 0.01 → 0.005 (smaller corridors)
+sfc_progress_value: 5.0
+sfc_range_value: 3.0
+sfc_enable_shortcut: true
+sfc_box_resolution: 0.15              # [CF] 0.2 → 0.15
+sfc_box_cloud_margin: 0.15            # [CF] 0.25 → 0.15
+sfc_box_cube_margin: 0.05             # [CF] 0.1 → 0.05
+sfc_box_max_inflate_iter: 100
+sfc_box_step_length: 2
+sfc_box_max_vel: 2.5                  # [CF] 5.0 → 2.5
+sfc_box_max_acc: 1.5                  # [CF] 3.0 → 1.5
+sfc_use_local_map: true
+
+# --- launch / connectivity parameters (read by Python launch via yaml.safe_load) ---
+gz_world: baylands
+gz_airframe: crazyflie
+gz_model: crazyflie_0
+gz_bridge_topics:
+  - "/model/crazyflie_0/odometry@nav_msgs/msg/Odometry@gz.msgs.Odometry"
+  - "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"
+  - "/multiranger/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked"
+
+odometry_topic: /model/crazyflie_0/odometry
+sensor_pose_topic: /model/crazyflie_0/odometry
+depth_topic: /no_depth
+cloud_topic: /multiranger/points
+gazebo_odom_topic: /model/crazyflie_0/odometry
+
+map_ros/sensor_mode: lidar             # depth | lidar | both (crazyflie has multiranger only)
+map_ros/cx: 321.04638671875
+map_ros/cy: 243.44969177246094
+map_ros/fx: 387.229248046875
+map_ros/fy: 387.229248046875
+
+sdf_map/map_size_x: 10.0
+sdf_map/map_size_y: 10.0
+sdf_map/map_size_z: 2.5
+sdf_map/box_min_z: -0.1
+
+max_vel: 0.3                           # [CF] 0.4 → 0.3 m/s
+max_acc: 0.3                           # [CF] 0.4 → 0.3 m/s²
+traj_server/init_x: 0.0
+traj_server/init_y: 0.0
+traj_server/init_z: 0.0
+
+# --- per-drone FUEL exploration params ([CF] overrides from x500 defaults) ---
+sdf_map/resolution: 0.10              # [CF] 0.15 → 0.10
+sdf_map/local_map_size_x: 2.0        # [CF] 3.0 → 2.0
+sdf_map/local_map_size_y: 2.0
+sdf_map/local_map_size_z: 2.0
+sdf_map/obstacles_inflation: 0.15    # [CF] 0.3 → 0.15
+sdf_map/local_bound_inflate: 0.1     # [CF] 0.2 → 0.1
+sdf_map/ground_height: -0.5          # [CF] -1.0 → -0.5
+sdf_map/p_hit: 0.80                  # [CF] 0.65 → 0.80
+sdf_map/p_miss: 0.35
+sdf_map/p_min: 0.12
+sdf_map/p_max: 0.90
+sdf_map/p_occ: 0.70                  # [CF] 0.80 → 0.70
+sdf_map/min_ray_length: 0.10         # [CF] 0.5 → 0.10
+sdf_map/max_ray_length: 3.49         # [CF] 4.5 → 3.49
+map_ros/depth_filter_maxdist: 3.49   # [CF] 5.0 → 3.49
+map_ros/depth_filter_mindist: 0.05   # [CF] 0.2 → 0.05
+map_ros/visualization_truncate_height: 2.5   # [CF] 10.09 → 2.5
+map_ros/visualization_truncate_low: -0.5     # [CF] -2.0 → -0.5
+exploration/refined_radius: 3.0      # [CF] 5.0 → 3.0
+frontier/cluster_min: 50             # [CF] 100 → 50
+frontier/min_candidate_dist: 0.5     # [CF] 0.75 → 0.5
+frontier/min_candidate_clearance: 0.10  # [CF] 0.21 → 0.10
+frontier/candidate_rmin: 1.0         # [CF] 1.5 → 1.0
+frontier/candidate_rmax: 2.0         # [CF] 2.5 → 2.0
+frontier/min_visib_num: 8            # [CF] 15 → 8
+perception_utils/top_angle: 0.20    # [CF] 0.56125 → 0.20
+perception_utils/left_angle: 1.5708 # [CF] 0.69222 → 1.5708 (~90°, covers horizontal)
+perception_utils/right_angle: 1.5708
+perception_utils/max_dist: 3.0      # [CF] 4.5 → 3.0
+manager/max_jerk: 2.0               # [CF] 4.0 → 2.0
+manager/local_segment_length: 3.0   # [CF] 6.0 → 3.0
+manager/clearance_threshold: 0.1    # [CF] 0.2 → 0.1
+manager/control_points_distance: 0.25  # [CF] 0.35 → 0.25
+search/vel_margin: 0.1              # [CF] 0.25 → 0.1
+search/horizon: 3.0                 # [CF] 5.0 → 3.0
+search/resolution_astar: 0.02       # [CF] 0.025 → 0.02
+search/margin: 0.1                  # [CF] 0.2 → 0.1
+astar/resolution_astar: 0.15        # [CF] 0.2 → 0.15
+optimization/dist0: 0.4             # [CF] 0.7 → 0.4

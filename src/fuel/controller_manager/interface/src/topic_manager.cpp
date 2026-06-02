@@ -12,8 +12,11 @@ namespace ctrl_manager
       "/odom", rclcpp::QoS(10),
       std::bind(&TopicManager::px4OdomCallback, this, std::placeholders::_1));
 
+    std::string gazebo_odom_topic;
+    node_->get_parameter_or("gazebo_odom_topic", gazebo_odom_topic,
+                            std::string("/model/x500_depth_0/odometry"));
     gazebo_odom_sub_ = node_->create_subscription<nav_msgs::msg::Odometry>(
-      "/model/x500_depth_0/odometry", rclcpp::QoS(10),
+      gazebo_odom_topic, rclcpp::QoS(10),
       std::bind(&TopicManager::gazeboOdomCallback, this, std::placeholders::_1));
 
     thrust_omega_pub_ = node_->create_publisher<quadrotor_msgs::msg::ThrustAndOmega>(

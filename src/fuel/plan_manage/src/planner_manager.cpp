@@ -47,8 +47,8 @@ namespace fast_planner
     // nh->declare_parameter("manager/use_optimization", false);
     // nh->declare_parameter("manager/use_active_perception", false);
 
-    nh->get_parameter("manager/max_vel", pp_.max_vel_);
-    nh->get_parameter("manager/max_acc", pp_.max_acc_);
+    nh->get_parameter("max_vel", pp_.max_vel_);
+    nh->get_parameter("max_acc", pp_.max_acc_);
     nh->get_parameter("manager/max_jerk", pp_.max_jerk_);
     nh->get_parameter_or("manager/accept_vel", pp_.accept_vel_, pp_.max_vel_ + 0.5);
     nh->get_parameter_or("manager/accept_acc", pp_.accept_acc_, pp_.max_acc_ + 0.5);
