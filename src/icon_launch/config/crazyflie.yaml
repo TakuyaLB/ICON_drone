@@ -116,6 +116,7 @@ sensor_pose_topic: /model/crazyflie_0/odometry
 depth_topic: /no_depth
 cloud_topic: /multiranger/points
 gazebo_odom_topic: /model/crazyflie_0/odometry
+controller_use_gazebo_odom: false   # true = Gazebo ground-truth odom; false = PX4 EKF2 odom
 
 map_ros/sensor_mode: lidar             # depth | lidar | both (crazyflie has multiranger only)
 map_ros/cx: 321.04638671875

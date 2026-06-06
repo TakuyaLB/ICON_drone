@@ -12,7 +12,7 @@ MPC_safety_margin: 0.05 # after the init stage
 timeout_map_init: 1.0 # for initialization of map (s); the map update timeout is inverse of map_update_freq
 timeout_global_planner_ms: 15.0  # max allowed wall-clock time for global planner per control loop (ms)
 timeout_local_planner_ms: 5.0   # max allowed wall-clock time for local planner per control loop (ms)
-timeout_sfc_ms: 2.0             # max allowed wall-clock time for SFC generation per replan (ms)
+timeout_sfc_ms: 10.0             # max allowed wall-clock time for SFC generation per replan (ms)
 timeout_governor_ms: 2.0        # max allowed wall-clock time for governor per control loop (ms)
 timeout_controller_ms: 50.0      # max allowed wall-clock time for MPC controller per control loop (ms)
 max_poll_failures: 5 # max consecutive poll failures before returning false (stale map warning)
@@ -121,6 +121,7 @@ sensor_pose_topic: /model/x500_depth_0/odometry
 depth_topic: /depth_camera
 cloud_topic: /lidar_points/points
 gazebo_odom_topic: /model/x500_depth_0/odometry
+controller_use_gazebo_odom: false   # true = Gazebo ground-truth odom; false = PX4 EKF2 odom
 
 map_ros/sensor_mode: both   # depth | lidar | both
 map_ros/cx: 321.04638671875

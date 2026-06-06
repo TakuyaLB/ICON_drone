@@ -17,7 +17,7 @@ public:
              const std::shared_ptr<VoxelMap> voxel_map_ptr,
              const std::shared_ptr<DynamicSafetyMargin> dsm_ptr,
              const rclcpp::Logger& logger);
-  std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, bool>
+  std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, utilities::SolveStatus>
   getMPCCommand(const Eigen::VectorXd& current_state, const Eigen::VectorXd& ref_state, double safety_margin,
                 double repulsion_weight);
   Eigen::VectorXd getLQRCommand(const Eigen::VectorXd& current_state, const Eigen::VectorXd& ref_state);

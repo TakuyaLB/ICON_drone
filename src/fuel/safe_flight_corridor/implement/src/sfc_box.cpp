@@ -5,7 +5,7 @@
 SFCBox::SFCBox(const utilities::AllParams& params,
                const std::shared_ptr<VoxelMap> map,
                const rclcpp::Logger& logger)
-: params_(params), map_(map), logger_(logger)
+: params_(params), map_(map), logger_(logger), timeout_ms_(params.tunning_params.timeout_sfc_ms)
 {
   initializeSFCBoxParams();
 }
@@ -38,20 +38,22 @@ void SFCBox::initializeSFCBoxParams()
               sfc_box_params_.obstacle_distance_threshold);
 }
 
-bool SFCBox::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
-                    const std::vector<Eigen::Vector3d>& path,
-                    const std::vector<Eigen::Vector3d>& dyna_obstacles)
+utilities::SolveStatus SFCBox::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
+                                      const std::vector<Eigen::Vector3d>& path,
+                                      const std::vector<Eigen::Vector3d>& dyna_obstacles)
 {
   sfcPolys.clear();
 
   if (path.empty()) {
     RCLCPP_WARN(logger_, "SFCBox generation failed - empty path provided");
-    return false;
+    return utilities::SolveStatus::FAILURE;
   }
 
-  // Generate SFCBox cubes
   std::vector<sfc_box::Cube> cubes;
-  bool success = sfc_box_generator_->generateSFC(path, cubes, dyna_obstacles);
+  utilities::SolveStatus gen_status = sfc_box_generator_->generateSFC(path, cubes, dyna_obstacles, timeout_ms_);
+
+  if (gen_status == utilities::SolveStatus::TIMEOUT)
+    return utilities::SolveStatus::TIMEOUT;
 
   // Convert cubes to ICON polyhedron format
   convertCubesToPolyhedra(cubes, sfcPolys);
@@ -59,12 +61,11 @@ bool SFCBox::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
   // Validate and filter the polyhedra
   size_t valid_count = validateAndFilterPolyhedra(sfcPolys);
 
-  if (success && valid_count > 0) {
-    return true;
+  if (gen_status == utilities::SolveStatus::SUCCESS && valid_count > 0) {
+    return utilities::SolveStatus::SUCCESS;
   } else {
-    RCLCPP_WARN(logger_, "=== SFCBox FAILED: success=%s, polyhedra_count=%zu ===",
-                success ? "true" : "false", valid_count);
-    return false;
+    RCLCPP_WARN(logger_, "=== SFCBox FAILED: polyhedra_count=%zu ===", valid_count);
+    return utilities::SolveStatus::FAILURE;
   }
 }
 

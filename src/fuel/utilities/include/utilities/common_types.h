@@ -5,6 +5,8 @@
 
 namespace utilities
 {
+  enum class SolveStatus { FAILURE = 0, SUCCESS = 1, TIMEOUT = 2 };
+
   struct SysParams {
     double g;          // gravitational acceleration
     double agent_mass; // [kg]

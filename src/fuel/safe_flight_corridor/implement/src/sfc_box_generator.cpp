@@ -28,19 +28,27 @@ namespace sfc_box
     max_z_id_ = static_cast<int>(map_size[2] * inv_res);
   }
 
-  bool SFCBoxGenerator::generateSFC(const std::vector<Eigen::Vector3d>& path,
-                                    std::vector<Cube>& cubes,
-                                    const std::vector<Eigen::Vector3d>& dyna_obstacles)
+  utilities::SolveStatus SFCBoxGenerator::generateSFC(const std::vector<Eigen::Vector3d>& path,
+                                                      std::vector<Cube>& cubes,
+                                                      const std::vector<Eigen::Vector3d>& dyna_obstacles,
+                                                      double timeout_ms)
   {
     cubes.clear();
     dyna_obstacles_ = dyna_obstacles;
 
-    initializeMapParams(); // Refresh map bounds every call
+    initializeMapParams();
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(static_cast<int64_t>(timeout_ms));
 
     Cube lstcube;
     bool lstcube_valid = false;
 
     for (size_t i = 0; i < path.size(); ++i) {
+      if (std::chrono::steady_clock::now() >= deadline) {
+        RCLCPP_WARN(logger_, "SFCBoxGenerator timed out at waypoint %zu/%zu", i, path.size());
+        return utilities::SolveStatus::TIMEOUT;
+      }
+
       Eigen::Vector3d pt = clampToMap(path[i]);
 
       // Generate initial cube around the point
@@ -66,7 +74,7 @@ namespace sfc_box
     // Allocate time to corridor segments
     timeAllocation(cubes);
 
-    return !cubes.empty();
+    return cubes.empty() ? utilities::SolveStatus::FAILURE : utilities::SolveStatus::SUCCESS;
   }
 
   bool SFCBoxGenerator::generateSFC(const std::vector<Eigen::Vector3d>& path,

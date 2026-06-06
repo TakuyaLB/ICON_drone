@@ -42,8 +42,8 @@ MPCCasadi::MPCCasadi(const utilities::AllParams& params,
   initNLPAndSolverOptions(current_state, ref_state, params.tunning_params.timeout_controller_ms / 1000.0);
 }
 
-// outputs the control input, the predicted trajectory and whether or not the optimization was successful
-std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, bool>
+// outputs the control input, the predicted trajectory, and the solve status
+std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, utilities::SolveStatus>
 MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
                          const Eigen::VectorXd& ref_state, double safety_margin,
                          double repulsion_weight)
@@ -108,12 +108,17 @@ MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
     predicted_traj.push_back(casadiToEigen(pos_and_yaw));
   }
 
-  // did the MPC take too long?
   casadi::Dict stats = solver.stats();
-  bool success = stats["success"];
+  const std::string return_status = stats["return_status"].get_str();
+  utilities::SolveStatus status;
+  if (return_status == "Solve_Succeeded" || return_status == "Solved_To_Acceptable_Level")
+    status = utilities::SolveStatus::SUCCESS;
+  else if (return_status == "Maximum_CpuTime_Exceeded")
+    status = utilities::SolveStatus::TIMEOUT;
+  else
+    status = utilities::SolveStatus::FAILURE;
 
-  return std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, bool>(
-    casadiToEigen(optimal_ctrl_input), predicted_traj, success);
+  return {casadiToEigen(optimal_ctrl_input), predicted_traj, status};
 }
 
 // conversion from Eigen matrices to CasADi matices

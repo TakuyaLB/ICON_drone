@@ -248,7 +248,6 @@ double DSM::sfcThreshold() const
   std::shared_lock<std::shared_mutex> g(mtx_);
 
   if (sfc_polys_.empty()) {
-    RCLCPP_INFO(logger_, "empty sfc_polys_");
     return 1e-6;
   }
 
@@ -256,7 +255,9 @@ double DSM::sfcThreshold() const
   const int best_idx = getBestSFCBoxIdx(ref_pos);
 
   if (best_idx < 0) {
-    RCLCPP_INFO(logger_, "ref_pos not inside any SFC box → return 0 (governor stop)");
+    static rclcpp::Clock steady_clock(RCL_STEADY_TIME);
+    RCLCPP_WARN_THROTTLE(logger_, steady_clock, 2000,
+                         "[DSM] ref_pos not inside any SFC box, governor stop");
     return 0.0;
   }
 

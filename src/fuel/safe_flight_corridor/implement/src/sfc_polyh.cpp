@@ -8,7 +8,8 @@
 SFCPolyH::SFCPolyH(const utilities::AllParams& params,
                    const std::shared_ptr<VoxelMap> voxel_map_ptr,
                    const rclcpp::Logger& logger)
-: sfc_params_(params.sfc_params), voxel_map_ptr_(voxel_map_ptr), logger_(logger)
+: sfc_params_(params.sfc_params), voxel_map_ptr_(voxel_map_ptr), logger_(logger),
+  timeout_ms_(params.tunning_params.timeout_sfc_ms)
 {
   RCLCPP_INFO(logger_, "Initialized SFCPolyH (polyhedron-based algorithm)");
 }
@@ -41,15 +42,15 @@ void SFCPolyH::computePathBoundaries(const std::vector<Eigen::Vector3d>& path,
   highCorner += margin_vec;
 }
 
-bool SFCPolyH::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
-                      const std::vector<Eigen::Vector3d>& path)
+utilities::SolveStatus SFCPolyH::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
+                                        const std::vector<Eigen::Vector3d>& path)
 {
   // Clear output container
   sfcPolys.clear();
 
   if (path.empty()) {
     RCLCPP_WARN(logger_, "SFCPolyH generation failed - empty path provided");
-    return false;
+    return utilities::SolveStatus::FAILURE;
   }
 
   // Compute bounding box around the path with buffer
@@ -63,16 +64,19 @@ bool SFCPolyH::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
   std::vector<Eigen::Vector3d> points;
   voxel_map_ptr_->getSurfInBox(points, lowCorner, highCorner, sfc_params_.surface_point_margin);
 
+  const auto deadline = std::chrono::steady_clock::now() +
+                        std::chrono::milliseconds(static_cast<int64_t>(timeout_ms_));
+  bool timed_out = false;
   std::vector<Eigen::MatrixX4d> hPolys;
   std::vector<Eigen::Vector3d> interior_points;
-  sfc_gen::convexCover(path,
-                       points,
-                       lowCorner,
-                       highCorner,
-                       sfc_params_.progress_value,
-                       sfc_params_.range_value,
-                       hPolys,
-                       interior_points);
+  sfc_gen::convexCover(path, points, lowCorner, highCorner,
+                       sfc_params_.progress_value, sfc_params_.range_value,
+                       hPolys, interior_points, 1.0e-6, &timed_out, deadline);
+
+  if (timed_out) {
+    RCLCPP_WARN(logger_, "SFCPolyH timed out during convexCover");
+    return utilities::SolveStatus::TIMEOUT;
+  }
 
   if (sfc_params_.enable_shortcut) {
     sfc_gen::shortCut(hPolys, interior_points);
@@ -80,13 +84,13 @@ bool SFCPolyH::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
 
   if (hPolys.empty() || interior_points.empty()) {
     RCLCPP_WARN(logger_, "SFCPolyH generation failed - no polyhedra generated");
-    return false;
+    return utilities::SolveStatus::FAILURE;
   }
 
   if (hPolys.size() != interior_points.size()) {
     RCLCPP_WARN(logger_, "SFCPolyH generation failed - polyhedra count (%zu) doesn't match interior points count (%zu)",
                 hPolys.size(), interior_points.size());
-    return false;
+    return utilities::SolveStatus::FAILURE;
   }
 
   if (sfc_params_.max_polyhedra_count > 0 && hPolys.size() > static_cast<size_t>(sfc_params_.max_polyhedra_count)) {
@@ -114,7 +118,7 @@ bool SFCPolyH::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
 
   if (sfcPolys.empty()) {
     RCLCPP_WARN(logger_, "No valid polyhedra after SFCPolyH filtering");
-    return false;
+    return utilities::SolveStatus::FAILURE;
   }
-  return true;
+  return utilities::SolveStatus::SUCCESS;
 }

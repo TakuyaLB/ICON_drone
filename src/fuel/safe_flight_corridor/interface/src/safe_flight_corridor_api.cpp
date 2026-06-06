@@ -11,15 +11,15 @@ SafeFlightCorridor::SafeFlightCorridor(const utilities::AllParams& params, const
 }
 SafeFlightCorridor::~SafeFlightCorridor() = default;
 
-bool SafeFlightCorridor::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
-                                const std::vector<Eigen::Vector3d>& path,
-                                const std::vector<Eigen::Vector3d>& dyna_obstacles)
+utilities::SolveStatus SafeFlightCorridor::getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
+                                                  const std::vector<Eigen::Vector3d>& path,
+                                                  const std::vector<Eigen::Vector3d>& dyna_obstacles)
 {
   sfcPolys.clear();
 
   if (path.empty()) {
     RCLCPP_WARN(logger_, "SFC generation failed - empty path provided");
-    return false;
+    return utilities::SolveStatus::FAILURE;
   }
 
   // Dispatch to the selected algorithm
