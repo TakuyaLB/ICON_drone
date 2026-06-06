@@ -97,7 +97,8 @@ sfc_box_resolution: 0.15              # [CF] 0.2 → 0.15
 sfc_box_cloud_margin: 0.15            # [CF] 0.25 → 0.15
 sfc_box_cube_margin: 0.05             # [CF] 0.1 → 0.05
 sfc_box_max_inflate_iter: 100
-sfc_box_step_length: 2
+sfc_box_step_length: 10
+sfc_box_inflation_ordering: 1  # 0=single YXZ (fastest), 1=three cyclic, 2=all six
 sfc_box_max_vel: 2.5                  # [CF] 5.0 → 2.5
 sfc_box_max_acc: 1.5                  # [CF] 3.0 → 1.5
 sfc_use_local_map: true

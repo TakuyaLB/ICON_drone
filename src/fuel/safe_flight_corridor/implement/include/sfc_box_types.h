@@ -88,13 +88,19 @@ namespace sfc_box
     double resolution;                  // Grid resolution [m]
     double cloud_margin;                // Obstacle inflation margin [m]
     double cube_margin;                 // Cube safety margin [m]
-    int max_inflate_iter;               // Maximum inflation iterations
+    int max_inflate_iter;               // Maximum inflation outer rounds (safety cap)
     int step_length;                    // Inflation step length
     bool is_proj_cube;                  // Whether to project cubes to 2D
     double max_vel;                     // Maximum velocity [m/s]
     double max_acc;                     // Maximum acceleration [m/s^2]
     double obstacle_distance_threshold; // Minimum distance to static obstacles [m]
     double dyna_obs_clearance_radius;   // Minimum distance to dynamic obstacle centres [m]
+    enum class InflationOrderingMode {
+      SINGLE = 0,       // Single YXZ ordering — original SFCBox (fastest)
+      THREE_CYCLIC = 1, // Three cyclic orderings: XYZ, YZX, ZXY
+      ALL_SIX = 2       // All 6 axis permutations (slowest, most thorough)
+    };
+    InflationOrderingMode inflation_ordering_mode; // How many axis orderings to try per waypoint
   };
 
 } // namespace sfc_box

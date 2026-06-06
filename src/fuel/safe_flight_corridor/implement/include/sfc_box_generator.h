@@ -86,11 +86,12 @@ namespace sfc_box
      * @param lstcube Previous cube for containment check
      * @return Pair of (inflated cube, inflation success flag)
      */
-    std::pair<Cube, InflateResult> inflateCube(const Cube& cube, const Cube& lstcube, bool lstcube_valid);
+    std::pair<Cube, InflateResult> inflateCube(const Cube& cube, const Cube& lstcube, bool lstcube_valid,
+                                               const std::chrono::steady_clock::time_point& deadline);
 
     /**
-     * @brief Inflate one axis-pair (±) of faces on the given vertex index matrix.
-     *        Each helper modifies v in-place; called inside inflateCubeWithOrder.
+     * @brief Inflate one axis-pair (±) of faces on the given vertex index matrix by up to
+     *        step_length voxels per outer round.  Each helper modifies v in-place.
      */
     void inflateAxisPairX(Eigen::MatrixXi& v) const;
     void inflateAxisPairY(Eigen::MatrixXi& v) const;
@@ -99,9 +100,11 @@ namespace sfc_box
     /**
      * @brief Run the full inflation loop for a given axis-pair ordering (0=X,1=Y,2=Z)
      *        and return the resulting cube.  Does NOT check containment vs lstcube.
+     *        Breaks early if deadline is reached.
      */
     Cube inflateCubeWithOrder(const Eigen::MatrixXi& seed_idx,
-                              const std::array<int, 3>& axis_order) const;
+                              const std::array<int, 3>& axis_order,
+                              const std::chrono::steady_clock::time_point& deadline) const;
 
     /**
      * @brief Minimum signed distance from pt to the closest face of cube.
