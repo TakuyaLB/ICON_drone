@@ -42,38 +42,84 @@
     
 
 
-<!-- Walking human actor -->
-<actor name="walking_person_2">
-  <!-- Start pose -->
+<!-- Walker 1: rectangle in living room south area (16 s period).
+     All waypoints ≥1 m from every wall and obstacle. -->
+<actor name="walking_person_1">
   <pose>0 0 0 0 0 0</pose>
-
-  <!-- Visual skin -->
   <skin>
-    <filename>
-      https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae
-    </filename>
+    <filename>https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae</filename>
     <scale>1.0</scale>
   </skin>
-
-  <!-- Animation -->
   <animation name="walk">
-    <filename>
-      https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae
-    </filename>
+    <filename>https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae</filename>
     <scale>1.0</scale>
     <interpolate_x>true</interpolate_x>
   </animation>
-
-  <!-- Motion -->
   <script>
     <loop>true</loop>
     <auto_start>true</auto_start>
     <trajectory id="1" type="walk" tension="1">
-      <waypoint><time>0.0</time><pose>-2 -2 1 0 0 0</pose></waypoint>
-      <waypoint><time>10.0</time><pose>-2 -2 1 0 0 0</pose></waypoint>
-      <waypoint><time>20.0</time><pose>-2 -2 1 0 0 0</pose></waypoint>
+      <waypoint><time> 0</time><pose>-1.5 -4.8 1 0 0  0.000</pose></waypoint>
+      <waypoint><time> 4</time><pose> 3.0 -4.8 1 0 0  0.000</pose></waypoint>
+      <waypoint><time> 8</time><pose> 3.0 -0.5 1 0 0  1.5708</pose></waypoint>
+      <waypoint><time>12</time><pose>-1.5 -0.5 1 0 0  3.1416</pose></waypoint>
+      <waypoint><time>16</time><pose>-1.5 -4.8 1 0 0 -1.5708</pose></waypoint>
     </trajectory>
-  </script> 
+  </script>
+</actor>
+
+<!-- Walker 2: east-west hallway patrol (20 s period).
+     y=2.5 is between the hallway divider wall (y≈1.6) and bedroom walls (y=4).
+     x clamped to ±6.0 to keep ≥1.4 m from east/west walls. -->
+<actor name="walking_person_2">
+  <pose>0 0 0 0 0 0</pose>
+  <skin>
+    <filename>https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae</filename>
+    <scale>1.0</scale>
+  </skin>
+  <animation name="walk">
+    <filename>https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae</filename>
+    <scale>1.0</scale>
+    <interpolate_x>true</interpolate_x>
+  </animation>
+  <script>
+    <loop>true</loop>
+    <delay_start>4.0</delay_start>
+    <auto_start>true</auto_start>
+    <trajectory id="0" type="walk" tension="1">
+      <waypoint><time> 0</time><pose>-6.0 2.5 1 0 0  0.000</pose></waypoint>
+      <waypoint><time>10</time><pose> 6.0 2.5 1 0 0  3.1416</pose></waypoint>
+      <waypoint><time>20</time><pose>-6.0 2.5 1 0 0  0.000</pose></waypoint>
+    </trajectory>
+  </script>
+</actor>
+
+<!-- Walker 3: rectangle in east corridor (10 s period).
+     x_max=6.4 keeps ≥1 m from east wall; y stays above bathtub (y>-2.1)
+     and south of hallway wall (y<1.4). -->
+<actor name="walking_person_3">
+  <pose>0 0 0 0 0 0</pose>
+  <skin>
+    <filename>https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae</filename>
+    <scale>1.0</scale>
+  </skin>
+  <animation name="walk">
+    <filename>https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae</filename>
+    <scale>1.0</scale>
+    <interpolate_x>true</interpolate_x>
+  </animation>
+  <script>
+    <loop>true</loop>
+    <delay_start>8.0</delay_start>
+    <auto_start>true</auto_start>
+    <trajectory id="0" type="walk" tension="1">
+      <waypoint><time> 0</time><pose>4.0 -1.5 1 0 0  0.000</pose></waypoint>
+      <waypoint><time> 2.5</time><pose>6.4 -1.5 1 0 0  1.5708</pose></waypoint>
+      <waypoint><time> 5</time><pose>6.4  1.0 1 0 0  3.1416</pose></waypoint>
+      <waypoint><time> 7.5</time><pose>4.0  1.0 1 0 0 -1.5708</pose></waypoint>
+      <waypoint><time>10</time><pose>4.0 -1.5 1 0 0  0.000</pose></waypoint>
+    </trajectory>
+  </script>
 </actor>
 
 
