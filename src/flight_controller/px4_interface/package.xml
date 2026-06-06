@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>px4_interface</name>
+  <version>0.1.0</version>
+  <description>PX4 flight controller interface: command output (ICON → PX4) and odometry input (PX4 → ROS)</description>
+  <maintainer email="szhang.bc@gmail.com">Serena Zhang</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>std_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>px4_msgs</depend>
+  <depend>quadrotor_msgs</depend>
+  <depend>px4_ros_com</depend>
+  <depend>utilities</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

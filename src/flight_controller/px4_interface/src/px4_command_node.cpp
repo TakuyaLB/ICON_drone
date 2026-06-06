@@ -1,18 +1,17 @@
-#include "drone_circle_node.h"
-#include "utilities/yaml_loader.h"
+#include "px4_interface/px4_command_node.h"
 
-DroneCircleNode::DroneCircleNode(const utilities::AllParams& params)
-: Node("drone_circle_node"),
+PX4CommandNode::PX4CommandNode()
+: Node("px4_command_node", rclcpp::NodeOptions().allow_undeclared_parameters(true)),
   timer_counter_(0), // don't modify this
   arm_delay_(100),
   publish_frequency_(200),
   log_frequency_(1000),
-  agent_mass_(params.sys_params.agent_mass),
-  max_thrust_(params.sys_params.max_thrust),
-  g_(params.sys_params.g),
-  use_FUEL_flag_(params.tunning_params.use_FUEL_flag), // change this to switch between fuel next_viewpoint control and MPC control
-  acknowledged_mode_switch_(false),                    // don't modify this
-  acknowledged_arm_(false)                             // don't modify this
+  agent_mass_(declare_parameter("agent_mass", 2.66)),
+  max_thrust_(declare_parameter("max_thrust", 34.192)),
+  g_(declare_parameter("g", 9.81)),
+  use_FUEL_flag_(declare_parameter("use_FUEL_flag", false)), // change this to switch between fuel next_viewpoint control and MPC control
+  acknowledged_mode_switch_(false),                          // don't modify this
+  acknowledged_arm_(false)                                   // don't modify this
 {
   using std::placeholders::_1;
 
@@ -33,26 +32,27 @@ DroneCircleNode::DroneCircleNode(const utilities::AllParams& params)
     create_publisher<px4_msgs::msg::VehicleRatesSetpoint>(
       "/fmu/in/vehicle_rates_setpoint", rclcpp::QoS(10));
 
-  // NOTE: we have to add DroneCircleNode:: before the function name because ISO
+  // NOTE: we have to add PX4CommandNode:: before the function name because ISO
   // C++ bans people from taking addresses of unqualified functions for some reason
   if (use_FUEL_flag_)
     // next_pos_and_yaw_sub_ = // directly from FUEL
     //   create_subscription<quadrotor_msgs::msg::NextPosAndYaw>(
     //     "/planning/next_pos_and_yaw", rclcpp::QoS(10),
-    //     std::bind(&DroneCircleNode::nextPosAndYawCallback, this, _1));
+    //     std::bind(&PX4CommandNode::nextPosAndYawCallback, this, _1));
     bspline_next_pos_and_yaw_sub_ = // directly from FUEL
       create_subscription<quadrotor_msgs::msg::PositionCommand>(
         "/position_cmd", rclcpp::QoS(10),
-        std::bind(&DroneCircleNode::bsplineNextPosAndYawCallback, this, _1));
+        std::bind(&PX4CommandNode::bsplineNextPosAndYawCallback, this, _1));
   else
     thrust_omega_sub_ = // from our own controller
       create_subscription<quadrotor_msgs::msg::ThrustAndOmega>(
         "/ctrl_cmd/thrust_omega", rclcpp::QoS(10),
-        std::bind(&DroneCircleNode::thrustOmegaCallback, this, _1));
+        std::bind(&PX4CommandNode::thrustOmegaCallback, this, _1));
+
   acknowledge_sub_ = // acknowledgement from PX4
     create_subscription<px4_msgs::msg::VehicleCommandAck>(
       "/fmu/out/vehicle_command_ack", rclcpp::QoS(10).best_effort(), // dds_topics.yaml saved the day
-      std::bind(&DroneCircleNode::acknowledgeCallback, this, _1));
+      std::bind(&PX4CommandNode::acknowledgeCallback, this, _1));
 
   // this doesn't work if we use a normal function for unknown reasons
   auto timer_callback = [this]() -> void {
@@ -70,13 +70,12 @@ DroneCircleNode::DroneCircleNode(const utilities::AllParams& params)
   };
 
   timer_ = create_wall_timer(publish_frequency_, timer_callback);
-
-  RCLCPP_INFO(get_logger(), "Drone circle node instantiated");
+  RCLCPP_INFO(get_logger(), "PX4 command node started");
 }
 
 // this needs to be published every 0.5s to assure PX4 that we're still alive;
 // also tells PX4 what kind of signal we're sending
-void DroneCircleNode::publish_offboard_control_mode()
+void PX4CommandNode::publish_offboard_control_mode()
 {
   // PX4 will scan this list from top to bottom and use the first true value
   px4_msgs::msg::OffboardControlMode msg;
@@ -93,8 +92,9 @@ void DroneCircleNode::publish_offboard_control_mode()
 
 // sends a MAVLink command according to the COMMAND_INT or COMMAND_LONG definitions
 // this is used to switch to offboard mode and arm the drone
-// in the offboard_control.html example, the value 1 is given to target_system, target_component, source_system and source_component, but I'm can't find any documentation on this
-void DroneCircleNode::publish_vehicle_command(unsigned int command, float param1, float param2)
+// in the offboard_control.html example, the value 1 is given to target_system, target_component,
+// source_system and source_component, but I can't find any documentation on this
+void PX4CommandNode::publish_vehicle_command(unsigned int command, float param1, float param2)
 {
   px4_msgs::msg::VehicleCommand msg;
   msg.param1 = param1;
@@ -109,7 +109,7 @@ void DroneCircleNode::publish_vehicle_command(unsigned int command, float param1
   vehicle_command_publisher_->publish(msg);
 }
 
-void DroneCircleNode::nextPosAndYawCallback(const quadrotor_msgs::msg::NextPosAndYaw::SharedPtr msg)
+void PX4CommandNode::nextPosAndYawCallback(const quadrotor_msgs::msg::NextPosAndYaw::SharedPtr msg)
 {
   Eigen::Vector3d px4_pos = px4_ros_com::frame_transforms::enu_to_ned_local_frame(
     Eigen::Vector3d(msg->position.x, msg->position.y, msg->position.z));
@@ -117,18 +117,16 @@ void DroneCircleNode::nextPosAndYawCallback(const quadrotor_msgs::msg::NextPosAn
   traj_setpoint_msg_.position[1] = px4_pos(1);
   traj_setpoint_msg_.position[2] = px4_pos(2);
   traj_setpoint_msg_.yaw = M_PI / 2 - msg->yaw; // deriving this formula requires
-                                                // good mental visualization skills
-  RCLCPP_INFO_THROTTLE_THIS(
-    log_frequency_,
+                                                 // good mental visualization skills
+  RCLCPP_INFO_THROTTLE_THIS(log_frequency_,
     "Ref: (%.2f, %.2f, %.2f, %.2f)",
     traj_setpoint_msg_.position[0], traj_setpoint_msg_.position[1],
     traj_setpoint_msg_.position[2], traj_setpoint_msg_.yaw);
-
   traj_setpoint_msg_.timestamp = get_clock()->now().nanoseconds() / 1000;
   trajectory_setpoint_publisher_->publish(traj_setpoint_msg_);
 }
 
-void DroneCircleNode::bsplineNextPosAndYawCallback(const quadrotor_msgs::msg::PositionCommand::SharedPtr msg)
+void PX4CommandNode::bsplineNextPosAndYawCallback(const quadrotor_msgs::msg::PositionCommand::SharedPtr msg)
 {
   Eigen::Vector3d px4_pos = px4_ros_com::frame_transforms::enu_to_ned_local_frame(
     Eigen::Vector3d(msg->position.x, msg->position.y, msg->position.z));
@@ -136,18 +134,15 @@ void DroneCircleNode::bsplineNextPosAndYawCallback(const quadrotor_msgs::msg::Po
   traj_setpoint_msg_.position[1] = px4_pos(1);
   traj_setpoint_msg_.position[2] = px4_pos(2);
   traj_setpoint_msg_.yaw = M_PI / 2 - msg->yaw;
-
-  RCLCPP_INFO_THROTTLE_THIS(
-    log_frequency_,
+  RCLCPP_INFO_THROTTLE_THIS(log_frequency_,
     "Ref: (%.2f, %.2f, %.2f, %.2f)",
     traj_setpoint_msg_.position[0], traj_setpoint_msg_.position[1],
     traj_setpoint_msg_.position[2], traj_setpoint_msg_.yaw);
-
   traj_setpoint_msg_.timestamp = get_clock()->now().nanoseconds() / 1000;
   trajectory_setpoint_publisher_->publish(traj_setpoint_msg_);
 }
 
-void DroneCircleNode::thrustOmegaCallback(const quadrotor_msgs::msg::ThrustAndOmega::SharedPtr msg)
+void PX4CommandNode::thrustOmegaCallback(const quadrotor_msgs::msg::ThrustAndOmega::SharedPtr msg)
 {
   // // NOTE: the three angular rates can be viewed as a vector in 3D space,
   // // so they can be transformed just like any other ordinary 3D vector
@@ -166,12 +161,11 @@ void DroneCircleNode::thrustOmegaCallback(const quadrotor_msgs::msg::ThrustAndOm
   thrust_omega_msg_.thrust_body[0] = 0.0; // thrust is zero in the x-axis
   thrust_omega_msg_.thrust_body[1] = 0.0; // thrust is zero in the y-axis
   thrust_omega_msg_.thrust_body[2] = -normalize_thrust(msg->thrust);
-
   thrust_omega_msg_.timestamp = get_clock()->now().nanoseconds() / 1000;
   thrust_omega_publisher_->publish(thrust_omega_msg_);
 }
 
-void DroneCircleNode::acknowledgeCallback(const px4_msgs::msg::VehicleCommandAck::SharedPtr msg)
+void PX4CommandNode::acknowledgeCallback(const px4_msgs::msg::VehicleCommandAck::SharedPtr msg)
 {
   if (msg->result == px4_msgs::msg::VehicleCommandAck::VEHICLE_CMD_RESULT_ACCEPTED)
     switch (msg->command) { // currently there're only two types of commands
@@ -187,27 +181,19 @@ void DroneCircleNode::acknowledgeCallback(const px4_msgs::msg::VehicleCommandAck
 
 // normalize the thrust to the range [-1, 1]
 // NOTE: positive is down, negative is up (I think)
-double DroneCircleNode::normalize_thrust(double thrust)
+double PX4CommandNode::normalize_thrust(double thrust)
 {
   // TODO figure out the correct mass
   const double mass = agent_mass_;
-  double T_des_normalized = (thrust + mass * g_) / max_thrust_; // convert from acceleration to force, the equalibrium T_normalized is -0.74.
-  return T_des_normalized;                                      // normalize directly
+  double T_des_normalized = (thrust + mass * g_) / max_thrust_; // convert from acceleration to force, the equilibrium T_normalized is ~0.74
+  return T_des_normalized;                                       // normalize directly
 }
 
 int main(int argc, char** argv)
 {
-  setvbuf(stdout, NULL, _IONBF, BUFSIZ); // I think this disables buffering for stdout
+  setvbuf(stdout, NULL, _IONBF, BUFSIZ);
   rclcpp::init(argc, argv);
-
-  // load parameters from YAML file
-  std::string base = __FILE__;
-  auto pos = base.find_last_of("/\\");
-  base = (pos == std::string::npos) ? "." : base.substr(0, pos);
-  std::string yaml_path = base + "/../../fuel/utilities/include/utilities/init.yaml";
-  utilities::AllParams params = utilities::loadParamsFromYaml(yaml_path);
-
-  rclcpp::spin(std::make_shared<DroneCircleNode>(params));
+  rclcpp::spin(std::make_shared<PX4CommandNode>());
   rclcpp::shutdown();
   return 0;
 }

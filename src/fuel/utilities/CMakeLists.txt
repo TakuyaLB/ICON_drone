@@ -7,18 +7,16 @@ add_compile_options(-O2 -g -Wall -Wextra -Wpedantic)
 
 find_package(ament_cmake REQUIRED)
 find_package(Eigen3 REQUIRED)
-find_package(yaml-cpp REQUIRED)
 find_package(rclcpp REQUIRED)
 
 message(WARNING ${Eigen3_DIR})
 
 add_library(${PROJECT_NAME} SHARED
-  src/yaml_loader.cpp
+  src/params_loader.cpp
   src/voxel_map.cpp
 )
 
 target_link_libraries(${PROJECT_NAME}
-  yaml-cpp
   rclcpp::rclcpp
   Eigen3::Eigen
 )

@@ -12,9 +12,16 @@ namespace ctrl_manager
       "/odom", rclcpp::QoS(10),
       std::bind(&TopicManager::px4OdomCallback, this, std::placeholders::_1));
 
+    std::string gazebo_odom_topic;
+    node_->get_parameter_or("gazebo_odom_topic", gazebo_odom_topic,
+                            std::string("/model/x500_depth_0/odometry"));
     gazebo_odom_sub_ = node_->create_subscription<nav_msgs::msg::Odometry>(
-      "/model/x500_depth_0/odometry", rclcpp::QoS(10),
+      gazebo_odom_topic, rclcpp::QoS(10),
       std::bind(&TopicManager::gazeboOdomCallback, this, std::placeholders::_1));
+
+    node_->get_parameter_or("controller_use_gazebo_odom", controller_use_gazebo_odom_, true);
+    RCLCPP_INFO(node_->get_logger(), "[TopicManager] odom source: %s",
+                controller_use_gazebo_odom_ ? "Gazebo ground-truth" : "PX4 EKF2");
 
     thrust_omega_pub_ = node_->create_publisher<quadrotor_msgs::msg::ThrustAndOmega>(
       "/ctrl_cmd/thrust_omega", rclcpp::QoS(10).reliable());
@@ -65,14 +72,16 @@ namespace ctrl_manager
     gazebo_odom_.odom_pos(1) = msg->pose.pose.position.y;
     gazebo_odom_.odom_pos(2) = msg->pose.pose.position.z;
 
-    gazebo_odom_.odom_vel(0) = msg->twist.twist.linear.x;
-    gazebo_odom_.odom_vel(1) = msg->twist.twist.linear.y;
-    gazebo_odom_.odom_vel(2) = msg->twist.twist.linear.z;
-
     gazebo_odom_.odom_orient.w() = msg->pose.pose.orientation.w;
     gazebo_odom_.odom_orient.x() = msg->pose.pose.orientation.x;
     gazebo_odom_.odom_orient.y() = msg->pose.pose.orientation.y;
     gazebo_odom_.odom_orient.z() = msg->pose.pose.orientation.z;
+
+    // Gazebo twist.linear is body-frame FLU; rotate to world frame for the MPC
+    Eigen::Vector3d body_vel(msg->twist.twist.linear.x,
+                             msg->twist.twist.linear.y,
+                             msg->twist.twist.linear.z);
+    gazebo_odom_.odom_vel = gazebo_odom_.odom_orient.toRotationMatrix() * body_vel;
 
     gazebo_odom_.odom_angular_rate(0) = msg->twist.twist.angular.x;
     gazebo_odom_.odom_angular_rate(1) = msg->twist.twist.angular.y;
@@ -110,7 +119,7 @@ namespace ctrl_manager
                          px4_odom(0), px4_odom(1), px4_odom(2),
                          px4_odom(3), px4_odom(4), px4_odom(5),
                          px4_odom(6), px4_odom(7), px4_odom(8), px4_odom(9), px4_odom(10), px4_odom(11));
-    return px4_odom.head<9>();
+    return controller_use_gazebo_odom_ ? gazebo_odom.head<9>() : px4_odom.head<9>();
   }
 
   void TopicManager::publishThrustAndOmega(const Eigen::Vector4d& ctrl_cmd) const

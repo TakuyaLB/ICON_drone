@@ -1,8 +1,10 @@
 #pragma once
 
 #include "sfc_box_types.h"
+#include "utilities/common_types.h"
 #include "utilities/voxel_map.h"
 #include <Eigen/Dense>
+#include <chrono>
 #include <memory>
 #include <rclcpp/rclcpp.hpp>
 #include <vector>
@@ -39,7 +41,7 @@ namespace sfc_box
      * @param dyna_obstacles Dynamic obstacle positions to treat as occupied
      * @return true if successful, false otherwise
      */
-    bool generateSFC(const std::vector<Eigen::Vector3d>& path, std::vector<Cube>& cubes, const std::vector<Eigen::Vector3d>& dyna_obstacles = {});
+    utilities::SolveStatus generateSFC(const std::vector<Eigen::Vector3d>& path, std::vector<Cube>& cubes, const std::vector<Eigen::Vector3d>& dyna_obstacles = {}, double timeout_ms = 0.0);
 
     /**
      * @brief Generate safe flight corridor cubes along a path with time allocation

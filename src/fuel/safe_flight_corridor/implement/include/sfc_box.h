@@ -33,9 +33,9 @@ public:
    * @param path Input waypoint path
    * @return true if successful, false otherwise
    */
-  bool getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
-              const std::vector<Eigen::Vector3d>& path,
-              const std::vector<Eigen::Vector3d>& dyna_obstacles = {});
+  utilities::SolveStatus getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
+                               const std::vector<Eigen::Vector3d>& path,
+                               const std::vector<Eigen::Vector3d>& dyna_obstacles = {});
 
   /**
    * @brief Set custom SFCBox SFC parameters
@@ -47,6 +47,7 @@ private:
   utilities::AllParams params_;
   std::shared_ptr<VoxelMap> map_;
   rclcpp::Logger logger_;
+  double timeout_ms_;
 
   sfc_box::SFCBoxParams sfc_box_params_;
   std::unique_ptr<sfc_box::SFCBoxGenerator> sfc_box_generator_;

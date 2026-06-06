@@ -1,172 +1,271 @@
-This repository contains a simple example of a PX4 software-in-the-loop (SITL) communicating with ROS 2 to make the drone fly around in a circle automatically.
+# ICON
+ICON is an autonomous drone navigation system built on ROS 2 Humble. 
 
-> **Note:** remember to check all of the TODOs written in the source code. The “Todo Tree” extension is useful for listing out all of the TODOs in a tree structure.
-
-
-# Prerequisites
-
-1. Install `px4_sitl` and the Micro XRCE-DDS Agent following the steps outlined in “[ROS 2 User Guide](https://docs.px4.io/main/en/ros2/user_guide.html).”
-2. Install QGroundControl, as outlined in “[QGroundControl Daily Build](https://docs.px4.io/main/en/dev_setup/qgc_daily_build.html).”
+Currently supported drone platforms:
+- **X500 with depth camera + LiDAR** (`x500_depth`) — primary test platform
+- **Crazyflie 2.1 with flow deck + multi-ranger** (`crazyflie`) — in development
 
 
-# Steps to run this package
+## Prerequisites
 
-## Basic running
+1. Install **ROS 2 Humble**.
 
-1. Clone the repo in your ROS 2 workspace using
+2. Install **PX4 SITL** and the **Micro XRCE-DDS Agent** following the steps in the [ROS 2 User Guide](https://docs.px4.io/main/en/ros2/user_guide.html).
 
-    ```sh
-    git clone --recursive https://github.com/harryzhangzhx/drone_gazebo_Simulation_with_Vins_FUEL.git
-    ```
+3. Install **QGroundControl** following the [QGroundControl Daily Build](https://docs.px4.io/main/en/dev_setup/qgc_daily_build.html) instructions. Download the AppImage and place it next to the `PX4-Autopilot/` folder — the launch system will find and open it automatically.
 
-2. `cd` into the cloned folder.
-
-3. Run
-    ```sh
-    rosdep install -i --from-path src --rosdistro humble -y
-    ```
-    to install dependencies.
-
-4. Run `colcon build`.
-
-5. Run `source install/setup.bash`. You can add this to your `.bashrc` file so that it will be ran every time you open a new terminal:
-
-    ```sh
-    echo "source <cloned-folder>/install/setup.bash" >> ~/.bashrc
-    ```
-
-6. Enter into the containing directory of `exploration_combined_2.launch.py` and execute `ros2 launch exploration_combined_2.launch.py`.
-
-    > **Attention:** Before running, make sure the all paths in the files of `launch_drone_circle.sh` and `exploration_combined_2.launch.py` are correct. Search "Check the path" comment to find the location of the paths. Update the paths if the dependencies are installed in different locations. Also, if `libcasadi` cannot be found, create a symbolic link or copy of the library in `/usr/lib` (it is normally installed under `/usr/local`).
-
-7. Watch as the drone flies.
-    
-   > **Attention:** If the drone doesn't fly, it might be because the PX4 is not armed (triggered), use the command `commander mode offboard` and `commander arm` in the terminal running PX4 to trigger the PX4. To let PX4 executes the high level position command from FUEL directly, change the "use_FUEL_" to "true", otherwise, PX4 executes the low level thrust+angular velocity commands from our controller. 
-
-## Spawning the world file
-
-1. Move the `singleHouseWorld.sdf` file to world folder in the `PX4-Autopilot` folder, i.e., `PX4-Autopilot/Tools/simulation/gz/worlds`.
-
-2. Open the `singleHouseWorld.sdf` file with a text editor, and edit the URI pathways to where the `singleHouse.dae` file is located on your system, where the comments say to change the file path.
-
-3. If needed, change the scale of the model by editing the three numbers in the scale tag of the house model in the `singleHouseWorld.sdf` file.
-
-4. Edit the `launch_drone_circle.sh` file and uncomment the `singleHouseWorld make gz` command, and comment out the previous `make gz` command.
-
-5. Run the `launch_drone_circle.sh` file as before.
-
-## Receiving messages from Gazebo and PX4
-
-1. Install all the things mentioned above.
-
-2. Install Gazebo-ROS 2 bridge:
-
+4. Install the **Gazebo ↔ ROS 2 bridge**:
     ```sh
     sudo apt install ros-humble-ros-gzharmonic
     ```
 
-3. Run `launch_drone_circle.sh` as usual.
+---
 
-## Running VINS
+## Build
+
+1. Clone this repo into your ROS 2 workspace:
+    ```sh
+    git clone --recursive https://github.com/harryzhangzhx/drone_gazebo_Simulation_with_Vins_FUEL.git
+    cd drone_gazebo_Simulation_with_Vins_FUEL
+    ```
+
+2. Install ROS dependencies:
+    ```sh
+    rosdep install -i --from-path src --rosdistro humble -y
+    ```
+
+3. Build:
+    ```sh
+    colcon build
+    ```
+
+4. Source the workspace. Add this to your `.bashrc` so every new terminal picks it up automatically:
+    ```sh
+    echo "source /path/to/ICON/install/setup.bash" >> ~/.bashrc
+    ```
+
+5. If `libcasadi` cannot be found at runtime, create a symbolic link into `/usr/lib` (it is normally installed under `/usr/local`):
+    ```sh
+    sudo ln -s /usr/local/lib/libcasadi.so /usr/lib/libcasadi.so
+    ```
+
+
+---
+
+## Running
+
+All launch entry points go through a single file. `drone_model` selects the per-drone config YAML; `mode` selects the infrastructure layer (simulation vs hardware).
 
 ```sh
-ros2 run vins vins_node <ROS-workspace>/src/VINS-Fusion-ROS2/config/gazebo_x500/realsense_stereo_imu_config.yaml
+# X500 with depth camera + LiDAR in Gazebo (default)
+ros2 launch icon_launch bringup.launch.py
+
+# Crazyflie in Gazebo
+ros2 launch icon_launch bringup.launch.py drone_model:=crazyflie
+
+# X500 on real hardware
+ros2 launch icon_launch bringup.launch.py mode:=hardware_px4
+
+# Rebuild and launch in one shot (convenient during development)
+clear && colcon build && ros2 launch icon_launch bringup.launch.py
 ```
 
-For easier debugging, the odometry for FUEL is passed directly from PX4. VINS can be ignored for now.
+### What happens at launch (simulation)
 
-## Running FUEL
+The launch system does the following automatically, in order:
+
+1. Kills any stale Gazebo process.
+2. Opens a terminal running **PX4 SITL** (`make px4_sitl gz_<airframe>`).
+3. Opens a terminal running **MicroXRCEAgent** (DDS bridge on UDP port 8888).
+4. Opens **QGroundControl** if the AppImage is found next to `PX4-Autopilot/`.
+5. After 21 s: starts **`ros_gz_bridge`** to relay Gazebo topics into ROS 2.
+6. Starts **`px4_command_node`** — receives MPC thrust/omega commands and sends them to PX4 as attitude setpoints; also handles auto-arm and offboard mode switching.
+7. Starts **`px4_odom_node`** — converts PX4 EKF2 vehicle odometry (`/fmu/out/vehicle_odometry`) to a standard ROS 2 `/odom` topic.
+8. After 50 s: starts all **ICON/FUEL algorithm nodes** (controller_manager, exploration_node, traj_server, waypoint_generator, RViz).
+
+### Triggering exploration
+
+Once the drone is armed and hovering, click **2D Nav Goal** in RViz to send a target and start the FUEL exploration algorithm.
+
+### If the drone does not arm
+
+`px4_command_node` attempts auto-arm automatically. If it fails (e.g., PX4 has not finished initializing), arm manually in the PX4 SITL terminal:
 
 ```sh
-ros2 launch exploration_manager exploration_combined_2.launch.py
+commander mode offboard
+commander arm
 ```
 
-Currently I have debugged it so that the nodes are subscribed to the correct topics, and all nodes can initialize.
+### Switching between FUEL high-level control and MPC low-level control
+
+By default ICON uses its own MPC controller for thrust and angular rate commands. To let PX4 execute high-level position commands from FUEL directly (bypassing the MPC), set in the drone YAML:
+
+```yaml
+use_FUEL_flag: true
+```
 
 
-# List of ROS 2 topics that can be used
+---
 
-- `/depth_camera`: depth camera from drone.
+## Configuration
 
-- `/depth_camera/points`: depth camera converted to `pointcloud2` format.
+Per-drone parameters live in `src/icon_launch/config/<drone_model>.yaml`.
+FUEL algorithm constants shared across all drones live in `src/icon_launch/config/fuel_defaults.yaml`.
 
-- `/odom`: converted from PX4 odometry (/fmu/out/vehicle_odometry) by `odom_converter_node`.
+| File | Purpose |
+|---|---|
+| `config/x500_depth.yaml` | X500 physical params, map bounds, topics, sensor mode |
+| `config/crazyflie.yaml` | Crazyflie physical params, map bounds, topics, sensor mode |
+| `config/fuel_defaults.yaml` | FUEL algorithm constants (same for all drones — do not put drone-specific values here) |
+| `config/ros2_fuel.rviz` | RViz layout |
 
-- `/pose_rotated`: rotated odometry in the format of Posestamp, for `sensor_pose_topic` in FUEL.
+### Sensor mode
 
-- `/world/baylands/model/x500_depth_0/link/base_link/sensor/imu_sensor/imu`: IMU data.
+Each drone YAML controls which sensors feed the occupancy map:
 
-- `/world/baylands/model/x500_depth_0/link/camera_link/sensor/IMX214/image`: RGB image. If it is needed to change the scene, subscribers to these two topics need to be changed accordingly.
+```yaml
+map_ros/sensor_mode: both   # depth | lidar | both
+```
 
-- `/odom`: converted odometry topic.
+- `depth` — depth camera image only (subscribes to `depth_topic`)
+- `lidar` — point cloud only (subscribes to `cloud_topic`)
+- `both` — both sensors write to the same probabilistic voxel grid additively
 
-- `/pose_rotated`: `sensor_pose_topic`. This topic is important as FUEL won't run without this from past experience. This is rotated by $[0.5, -0.5, 0.5, -0.5]$ (as a quaternion) from the odometry topic.
-
-- `/depth_camera`: depth topic.
-
-- `/depth_camera/points`: cloud topic (just set one of these, either one is good and set the other to some random topic name).
-
-
-# Updates July 20th
-
-- The PX4 odometry converter now publishes to a ROS 2 topic in ROS coordinates.
-
-- A clock topic is outputted from Gazebo.
-
-    > **Note:** make sure that all ROS time follows this timestamp.
-
-- The FUEL pipeline is mostly debugged. To trigger the FUEL algorithm, use the same method as the original repo by clicking a navigation goal on RViz.
+The X500 defaults to `both` (depth camera + LiDAR). The Crazyflie uses `lidar` (multi-ranger only, no depth camera).
 
 
-# Debug
+### Odometry split (simulation)
 
-- Note ROS domain
+Two odometry sources coexist in simulation and serve different roles:
 
-- To get ground truth odom from Gazebo, add the below to the sdf file of the drone model
+| Topic | Source | Used by |
+|---|---|---|
+| `/model/<gz_model>/odometry` | Gazebo ground truth — yaw = 0 at spawn | FUEL map building, trajectory server |
+| `/odom` | PX4 EKF2 via `px4_odom_node` | MPC controller loop |
 
-```sh
+PX4 EKF2 initializes heading from the simulated magnetic field, which is non-zero at the baylands world coordinates. Using EKF2 odometry for FUEL causes the initial map to be built at a rotated angle. The drone YAMLs set `odometry_topic` and `sensor_pose_topic` to the Gazebo ground-truth topic to avoid this. When the drone starts navigating, EKF2 odometry eventually converges and the map self-corrects, but starting from ground truth avoids the problem entirely.
+
+For hardware, use a properly-fused odometry source (e.g., VIO or flow-fused EKF2) for both roles.
+
+### Agent mass
+
+The X500 has two configurations depending on payload:
+
+```yaml
+# agent_mass: 2.57921   # with depth camera only
+agent_mass: 2.66        # with LiDAR
+```
+
+Uncomment the appropriate line and rebuild.
+
+
+---
+
+## Gazebo World and Drone Model Setup
+
+### Changing the Gazebo world
+
+The world is set in the drone YAML:
+
+```yaml
+gz_world: baylands
+```
+
+To use a custom world (e.g., `singleHouseWorld`):
+
+1. Copy the `.sdf` world file into `PX4-Autopilot/Tools/simulation/gz/worlds/`.
+2. Edit the URI paths inside the `.sdf` to point to your mesh files (`singleHouse.dae`) on disk (look for comments marking where to change the path).
+3. If needed, adjust the model scale via the `<scale>` tag inside the world file.
+4. Set `gz_world: singleHouseWorld` (without `.sdf`) in the drone YAML.
+
+### Changing the drone model
+
+The Gazebo drone model is set in the drone YAML:
+
+```yaml
+gz_airframe: x500_depth   # used as: make px4_sitl gz_<gz_airframe>
+gz_model: x500_depth_0    # Gazebo model instance name
+```
+
+The model SDF file for the X500 with LiDAR is in `env/model_with_lidar.sdf`. Place it at:
+```
+PX4-Autopilot/Tools/simulation/gz/models/x500_depth/model.sdf
+```
+
+The baylands environment file is `env/baylands.sdf`. Place it at:
+```
+PX4-Autopilot/Tools/simulation/gz/worlds/baylands.sdf
+```
+
+### Adding ground-truth odometry to a new Gazebo drone model
+
+Add the following plugin to the drone's `.sdf` file to publish Gazebo ground-truth odometry (required for FUEL map building in simulation):
+
+```xml
 <plugin
-      filename="gz-sim-odometry-publisher-system"
-      name="gz::sim::systems::OdometryPublisher">
-    <dimensions>3</dimensions>
-    <odom_frame>odom</odom_frame>
-    <robot_base_frame>base_link</robot_base_frame>
-    <odom_publish_frequency>50</odom_publish_frequency>
-  </plugin>
-  ```
-
-# Update March 29th 2026
-
-- Added 3D lidar to the drone, please see `env/model_with_lidar.sdf`, put this in the px4 model folder to use, the lidar topic is named `/lidar_points/points`. Make sure only only one of `cloud_topic` and `depth_topic` gets valid topic input when launch or it will cause problem. For example, if using lidar point cloud, make sure `depth_topic` in launch file is some null depth topic like `/depth_camera11`.
-
-- Added a local map inside `/src/fuel/plan_env/src/sdf_map.cpp` and `sdf_map.h`.
-```sh
-#Variables added:
-md_->occupancy_buffer_local_ = std::vector<double>(buffer_size, 0.0); 
-md_->occupancy_buffer_local_inflate_ = std::vector<char>(buffer_size, 0); 
-md_->distance_buffer_local_ = std::vector<double>(buffer_size, mp_->default_dist_); 
-md_->distance_buffer_local_neg_ = std::vector<double>(buffer_size, mp_->default_dist_); 
-
-#Functions added:
-int getLocalOccupancy(const Eigen::Vector3d& pos);
-int getLocalOccupancy(const Eigen::Vector3i& id);
-int getLocalInflateOccupancy(const Eigen::Vector3d& pos);
-int getLocalInflateOccupancy(const Eigen::Vector3i& id);
-double getLocalDistance(const Eigen::Vector3d& pos);
-double getLocalDistance(const Eigen::Vector3i& id);
+    filename="gz-sim-odometry-publisher-system"
+    name="gz::sim::systems::OdometryPublisher">
+  <dimensions>3</dimensions>
+  <odom_frame>odom</odom_frame>
+  <robot_base_frame>base_link</robot_base_frame>
+  <odom_publish_frequency>50</odom_publish_frequency>
+</plugin>
 ```
-- The static map is now dynamic awared. 
+
+Then add the resulting topic to `gz_bridge_topics` in the drone YAML:
+```yaml
+gz_bridge_topics:
+  - "/model/<model_name>/odometry@nav_msgs/msg/Odometry@gz.msgs.Odometry"
+```
 
 
-# Environment Setup
-The docs in the env folder needs to be placed in appropriate folder
-- 1. "model.sdf" is the model with depth camera; it needs to be placed in "PX4-Autopilot/Tools/simulation/gz/models/x500_depth"
-- 2. "model_with_lidar.sdf": drone model with Lidar
-- 3. "baylands.sdf" is the environment file; it needs to be placed in "PX4-Autopilot/Tools/simulation/gz/worlds" 
+---
+
+## Key ROS 2 Topics
+
+| Topic | Type | Description |
+|---|---|---|
+| `/odom` | `nav_msgs/Odometry` | converted from PX4 odometry (`/fmu/out/vehicle_odometry`) by `px4_odom_node` |
+| `/odom_rotated` | `nav_msgs/Odometry` | `/odom` with quaternion `[0.5, -0.5, 0.5, -0.5]` applied to orientation |
+| `/pose_rotated` | `geometry_msgs/PoseStamped` | PoseStamped subset of `/odom_rotated` — same rotated pose, no twist, for `sensor_pose_topic` in FUEL. |
+| `/model/x500_depth_0/odometry` | `nav_msgs/Odometry` | Gazebo ground-truth odometry — input to FUEL map and trajectory server |
+| `/depth_camera` | `sensor_msgs/Image` | depth camera from drone |
+| `/depth_camera/points` | `sensor_msgs/PointCloud2` | depth camera converted to PointCloud2 format |
+| `/lidar_points/points` | `sensor_msgs/PointCloud2` | X500 LiDAR point cloud |
+| `/multiranger/points` | `sensor_msgs/PointCloud2` | Crazyflie multi-ranger point cloud |
+| `/world/baylands/model/x500_depth_0/link/camera_link/sensor/IMX214/image` | `sensor_msgs/Image` | RGB image |
+| `/world/baylands/model/x500_depth_0/link/base_link/sensor/imu_sensor/imu` | `sensor_msgs/Imu` | IMU data |
+| `/ctrl_cmd/thrust_omega` | `quadrotor_msgs/ThrustAndOmega` | MPC control output sent to `px4_command_node` |
+| `/planning/next_pos_and_yaw` | `quadrotor_msgs/NextPosAndYaw` | FUEL next viewpoint target |
+| `/move_base_simple/goal` | `geometry_msgs/PoseStamped` | Manual navigation goal set via RViz 2D Nav Goal |
+| `/clock` | `rosgraph_msgs/Clock` | Simulation clock from Gazebo — used by `px4_odom_node` to stamp `/odom` headers with sim time |
 
 
-# Switch from Drone with depth camera to Lidar
-- 1. in "fast_exploration_manager.cpp", choose the map data to be global or local for function "mapDataCallback". 
-- 2. replace the contents of "model.sdf" with that of "model_with_lidar.sdf".
-- 3. in launch file, switch the topic names from depth camera to Lidar for "depth_topic" and "cloud_topic"
-- 4. in "init.yaml" file, switch the agent mass to that with Lidar
+---
+
+## Adding a New Drone
+
+1. Create `src/icon_launch/config/<new_drone>.yaml` — copy `x500_depth.yaml` as a template.
+2. Set `gz_world`, `gz_airframe`, `gz_model`, and `gz_bridge_topics` to match the Gazebo model.
+3. Update all physical parameters: `agent_mass`, `agent_size`, `max_thrust`, `ctrl_input_min/max`, and the velocity/angle entries in `state_max`.
+4. Set `sdf_map/map_size_x/y/z` and `sdf_map/box_min_z` to match the expected flight volume. The spatial entries in `state_max` are derived from these automatically.
+5. Set `map_ros/sensor_mode` to match the drone's sensors.
+6. In simulation, set `odometry_topic` and `sensor_pose_topic` to the Gazebo ground-truth topic (not `/odom`) to avoid map rotation from EKF2 heading initialization.
+7. Add the OdometryPublisher plugin to the Gazebo model SDF (see above).
+8. **Register the airframe in PX4.** Create an airframe config file:
+    ```
+    PX4-Autopilot/ROMFS/px4fmu_common/init.d-posix/airframes/<id>_gz_<airframe>
+    ```
+    Then add the filename to:
+    ```
+    PX4-Autopilot/ROMFS/px4fmu_common/init.d-posix/airframes/CMakeLists.txt
+    ```
+    Pick the next available ID (currently up to `4022_gz_crazyflie`). See existing airframe files for the required format (motor layout, EKF2 sensor params, etc.).
+9. `colcon build` and launch with `drone_model:=<new_drone>`.
+
+
+## Debug
+
+- **ROS domain ID:** If multiple ROS 2 systems are on the same network, make sure `ROS_DOMAIN_ID` is set consistently across all terminals. Nodes on different domain IDs will not see each other's topics.
+
+- **Confirming topics are bridged:** After launch, use `ros2 topic list` and `ros2 topic hz <topic>` to confirm the `ros_gz_bridge` is running and data is flowing from Gazebo.

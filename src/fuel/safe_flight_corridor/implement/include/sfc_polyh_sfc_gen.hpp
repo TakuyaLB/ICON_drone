@@ -34,6 +34,7 @@
 #include <ompl/util/Console.h>
 
 #include <Eigen/Eigen>
+#include <chrono>
 #include <deque>
 #include <memory>
 
@@ -116,7 +117,9 @@ namespace sfc_gen
                           const double& range,
                           std::vector<Eigen::MatrixX4d>& hpolys,
                           std::vector<Eigen::Vector3d>& interior_points,
-                          const double eps = 1.0e-6)
+                          const double eps = 1.0e-6,
+                          bool* timed_out = nullptr,
+                          std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::time_point::max())
   {
     hpolys.clear();
     interior_points.clear();
@@ -136,6 +139,10 @@ namespace sfc_gen
     std::vector<Eigen::Vector3d> bs;
     valid_pc.reserve(points.size());
     for (int i = 1; i < n;) {
+      if (timed_out != nullptr && std::chrono::steady_clock::now() >= deadline) {
+        *timed_out = true;
+        return;
+      }
       a = b;
       if ((a - path[i]).norm() > progress) {
         // Dist to next waypoint is too long, then create intermediate point

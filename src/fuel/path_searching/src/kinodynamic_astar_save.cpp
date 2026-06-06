@@ -329,8 +329,8 @@ namespace fast_planner
 
     nh->get_parameter("search/max_tau", max_tau_);
     nh->get_parameter("search/init_max_tau", init_max_tau_);
-    nh->get_parameter("search/max_vel", max_vel_);
-    nh->get_parameter("search/max_acc", max_acc_);
+    nh->get_parameter("max_vel", max_vel_);
+    nh->get_parameter("max_acc", max_acc_);
     nh->get_parameter("search/w_time", w_time_);
     nh->get_parameter("search/horizon", horizon_);
     nh->get_parameter("search/resolution_astar", resolution_);

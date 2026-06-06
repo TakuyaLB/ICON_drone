@@ -108,21 +108,33 @@ namespace fast_planner
     local_dist_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>("/sdf_map/local_dist", 10);
     vis_local_timer_ = node_->create_wall_timer(std::chrono::milliseconds(100), std::bind(&MapROS::publishLocalMapCubeOcc, this));
 
-    depth_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::msg::Image>>(node_, "/map_ros/depth");
-    cloud_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::msg::PointCloud2>>(node_, "/map_ros/cloud", rmw_qos_profile_sensor_data);
+    // map_ros/sensor_mode: "depth" | "lidar" | "both"
+    std::string sensor_mode;
+    node_->get_parameter_or("map_ros/sensor_mode", sensor_mode, std::string("both"));
+    const bool use_depth = (sensor_mode == "depth" || sensor_mode == "both");
+    const bool use_lidar = (sensor_mode == "lidar" || sensor_mode == "both");
+    RCLCPP_INFO(node_->get_logger(), "map_ros sensor mode: %s (depth=%d lidar=%d)",
+                sensor_mode.c_str(), use_depth, use_lidar);
+
     pose_sub_ = std::make_shared<message_filters::Subscriber<nav_msgs::msg::Odometry>>(node_, "/map_ros/pose");
 
-    sync_image_pose_ = std::make_shared<message_filters::Synchronizer<ApproxSyncPolicyImagePose>>(
-      ApproxSyncPolicyImagePose(100), *depth_sub_, *pose_sub_);
-    sync_image_pose_->registerCallback(std::bind(&MapROS::depthPoseCallback, this, std::placeholders::_1, std::placeholders::_2));
+    if (use_depth) {
+      depth_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::msg::Image>>(node_, "/map_ros/depth");
+      sync_image_pose_ = std::make_shared<message_filters::Synchronizer<ApproxSyncPolicyImagePose>>(
+        ApproxSyncPolicyImagePose(100), *depth_sub_, *pose_sub_);
+      sync_image_pose_->registerCallback(std::bind(&MapROS::depthPoseCallback, this, std::placeholders::_1, std::placeholders::_2));
+      sync_image_pose_->setMaxIntervalDuration(rclcpp::Duration::from_seconds(0.2));
+    }
 
-    sync_cloud_pose_ = std::make_shared<message_filters::Synchronizer<ApproxSyncPolicyCloudPose>>(
-      ApproxSyncPolicyCloudPose(100), *cloud_sub_, *pose_sub_);
-    sync_cloud_pose_->registerCallback(std::bind(&MapROS::cloudPoseCallback, this, std::placeholders::_1, std::placeholders::_2));
+    if (use_lidar) {
+      cloud_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::msg::PointCloud2>>(node_, "/map_ros/cloud", rmw_qos_profile_sensor_data);
+      sync_cloud_pose_ = std::make_shared<message_filters::Synchronizer<ApproxSyncPolicyCloudPose>>(
+        ApproxSyncPolicyCloudPose(100), *cloud_sub_, *pose_sub_);
+      sync_cloud_pose_->registerCallback(std::bind(&MapROS::cloudPoseCallback, this, std::placeholders::_1, std::placeholders::_2));
+      sync_cloud_pose_->setMaxIntervalDuration(rclcpp::Duration::from_seconds(0.2));
+    }
+
     map_start_time_ = node_->now();
-
-    sync_image_pose_->setMaxIntervalDuration(rclcpp::Duration::from_seconds(0.2));
-    sync_cloud_pose_->setMaxIntervalDuration(rclcpp::Duration::from_seconds(0.2));
   }
 
   void MapROS::visCallback()

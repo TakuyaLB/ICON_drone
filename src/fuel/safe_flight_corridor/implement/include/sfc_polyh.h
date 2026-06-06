@@ -26,13 +26,14 @@ public:
    * @param path Input waypoint path
    * @return true if successful, false otherwise
    */
-  bool getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
-              const std::vector<Eigen::Vector3d>& path);
+  utilities::SolveStatus getSFC(std::vector<utilities::SFCPolyhedron>& sfcPolys,
+                               const std::vector<Eigen::Vector3d>& path);
 
 private:
   utilities::SFCParams sfc_params_;
   std::shared_ptr<VoxelMap> voxel_map_ptr_;
   rclcpp::Logger logger_;
+  double timeout_ms_;
 
   /**
    * @brief Compute path boundaries with buffer

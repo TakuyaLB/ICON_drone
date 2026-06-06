@@ -12,7 +12,7 @@ MPC_safety_margin: 0.05 # after the init stage
 timeout_map_init: 1.0 # for initialization of map (s); the map update timeout is inverse of map_update_freq
 timeout_global_planner_ms: 15.0  # max allowed wall-clock time for global planner per control loop (ms)
 timeout_local_planner_ms: 5.0   # max allowed wall-clock time for local planner per control loop (ms)
-timeout_sfc_ms: 2.0             # max allowed wall-clock time for SFC generation per replan (ms)
+timeout_sfc_ms: 10.0             # max allowed wall-clock time for SFC generation per replan (ms)
 timeout_governor_ms: 2.0        # max allowed wall-clock time for governor per control loop (ms)
 timeout_controller_ms: 50.0      # max allowed wall-clock time for MPC controller per control loop (ms)
 max_poll_failures: 5 # max consecutive poll failures before returning false (stale map warning)
@@ -29,8 +29,6 @@ max_thrust: 34.192 # max thrust in Newtons taken from https://discuss.px4.io/t/3
 state_dim: 9
 ctrl_input_dim: 4
 equilib_dim: 4
-# say equilib_yaw_intervals is n; let alph = 2 * pi / n; this means that we will
-# linearize the system around the yaw angles 0, alph, 2 * alph, 3 * alph,..., (n - 1) * alph
 equilib_yaw_intervals: 36
 sampling_time: 0.05
 discretization_integration_num_intervals: 200 # the larger, the more accurate
@@ -38,13 +36,9 @@ discretization_integration_num_intervals: 200 # the larger, the more accurate
 # constraints
 ctrl_input_min: [-25.30, -3.14, -3.14, -1.0] # [thrust, omega_x,..., omega_z] in Newtons and radians/s
 ctrl_input_max: [8.892, 3.14,  3.14,  1.0]
-state_max:
-[
-  # !!! NOTE: The map boundaries need to match those in the launch file used by other modules
-  7.5, 6.0, 3.0,          # x, y, z in meters
-  5.0, 5.0, 5.0,          # x_dot, y_dot, z_dot in m/s
-  0.5, 0.5, 20.0          # roll, pitch, yaw in rad
-]
+# state_max: [x, y, z (m), x_dot, y_dot, z_dot (m/s), roll, pitch, yaw (rad)]
+# x/y/z are overridden in C++ from sdf_map/map_size_x/y and sdf_map/box_max_z — only vel/angle limits matter here
+state_max: [7.5, 6.0, 3.0, 5.0, 5.0, 5.0, 0.5, 0.5, 20.0]
 # state_min is just -state_max
 
 # MPC parameters
@@ -61,8 +55,8 @@ scale_factor_angular_rate: 10.0
 scale_factor_obstacle:     5.0
 interpolation_factor:      0.5
 max_iter_PathFG:           50
-lower_dsm_bound_PathFG:    0
-upper_dsm_bound_PathFG:    1
+lower_dsm_bound_PathFG:    0.0
+upper_dsm_bound_PathFG:    1.0
 
 # path planner parameters
 pot_field_step_size: 0.1
@@ -91,26 +85,98 @@ rrt_safety_margin: 0.05        # safety margin (m)
 rrt_simplify_path: true       # run OMPL path simplification (shortcut + smooth)
 
 # safe flight corridor parameters
-# Algorithm selection: 0 = SFCPolyH (polyhedron-based), 1 = SFCBox (box-based from SFCBox)
-sfc_algorithm: 1                      # Which SFC algorithm to use (0=SFCPolyH, 1=SFCBox)
+sfc_algorithm: 1
+sfc_path_boundary_buffer: 4.0
+sfc_surface_point_margin: 0.15
+sfc_max_polyhedra_count: 50
+sfc_min_polyhedron_volume: 0.01
+sfc_progress_value: 5.0
+sfc_range_value: 3.0
+sfc_enable_shortcut: true
+sfc_box_resolution: 0.2
+sfc_box_cloud_margin: 0.25
+sfc_box_cube_margin: 0.1
+sfc_box_max_inflate_iter: 100
+sfc_box_step_length: 2
+sfc_box_max_vel: 5.0
+sfc_box_max_acc: 3.0
+sfc_use_local_map: true
 
-# Common SFC parameters
-sfc_path_boundary_buffer: 4.0        # Buffer around path for surface point extraction [m]
-sfc_surface_point_margin: 0.15       # Margin for surface point sampling [m]
-sfc_max_polyhedra_count: 50          # Maximum number of polyhedra to generate (0 = unlimited)
-sfc_min_polyhedron_volume: 0.01      # Minimum volume threshold for valid polyhedra [m^3]
+# --- launch / connectivity parameters (read by Python launch via yaml.safe_load) ---
+gz_world: baylands
+gz_airframe: x500_depth
+gz_model: x500_depth_0
+gz_bridge_topics:
+  - "/world/baylands/model/x500_depth_0/link/camera_link/sensor/IMX214/image@sensor_msgs/msg/Image@ignition.msgs.Image"
+  - "/camera_info@sensor_msgs/msg/CameraInfo@ignition.msgs.CameraInfo"
+  - "/model/x500_depth_0/odometry@nav_msgs/msg/Odometry@gz.msgs.Odometry"
+  - "/depth_camera/points@sensor_msgs/msg/PointCloud2@gz.msgs.PointCloudPacked"
+  - "/depth_camera@sensor_msgs/msg/Image@gz.msgs.Image"
+  - "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"
+  - "/lidar_points/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked"
+  - "/world/baylands/model/x500_depth_0/link/base_link/sensor/imu_sensor/imu@sensor_msgs/msg/Imu[gz.msgs.IMU"
 
-# SFCPolyH specific parameters (original polyhedron-based algorithm)
-sfc_progress_value: 5.0              # Progress parameter for convex cover algorithm
-sfc_range_value: 3.0                 # Range parameter for convex cover algorithm  
-sfc_enable_shortcut: true            # Whether to apply shortcut optimization
+odometry_topic: /model/x500_depth_0/odometry
+sensor_pose_topic: /model/x500_depth_0/odometry
+depth_topic: /depth_camera
+cloud_topic: /lidar_points/points
+gazebo_odom_topic: /model/x500_depth_0/odometry
+controller_use_gazebo_odom: false   # true = Gazebo ground-truth odom; false = PX4 EKF2 odom
 
-# SFCBox specific parameters (SFCBox box-based algorithm)
-sfc_box_resolution: 0.2              # Grid resolution for box inflation [m]
-sfc_box_cloud_margin: 0.25           # Obstacle inflation margin [m]
-sfc_box_cube_margin: 0.1             # Cube safety margin [m]
-sfc_box_max_inflate_iter: 100        # Maximum inflation iterations
-sfc_box_step_length: 2               # Inflation step length (voxels)
-sfc_box_max_vel: 5.0                 # Maximum velocity for time allocation [m/s]
-sfc_box_max_acc: 3.0                 # Maximum acceleration for time allocation [m/s^2]
-sfc_use_local_map: true              # When true, initialize SFC with local voxel map; otherwise use global map
+map_ros/sensor_mode: both   # depth | lidar | both
+map_ros/cx: 321.04638671875
+map_ros/cy: 243.44969177246094
+map_ros/fx: 387.229248046875
+map_ros/fy: 387.229248046875
+
+sdf_map/map_size_x: 15.0
+sdf_map/map_size_y: 12.0
+sdf_map/map_size_z: 3.5
+sdf_map/box_min_z: -0.5
+
+max_vel: 0.4
+max_acc: 0.4
+traj_server/init_x: 0.0
+traj_server/init_y: 0.0
+traj_server/init_z: 0.0
+
+# --- per-drone FUEL exploration params (x500 defaults; crazyflie.yaml overrides these) ---
+sdf_map/resolution: 0.15
+sdf_map/local_map_size_x: 3.0
+sdf_map/local_map_size_y: 3.0
+sdf_map/local_map_size_z: 3.0
+sdf_map/obstacles_inflation: 0.3
+sdf_map/local_bound_inflate: 0.2
+sdf_map/ground_height: -1.0
+sdf_map/p_hit: 0.65
+sdf_map/p_miss: 0.35
+sdf_map/p_min: 0.12
+sdf_map/p_max: 0.90
+sdf_map/p_occ: 0.80
+sdf_map/min_ray_length: 0.5
+sdf_map/max_ray_length: 4.5
+map_ros/depth_filter_maxdist: 5.0
+map_ros/depth_filter_mindist: 0.2
+map_ros/visualization_truncate_height: 10.09
+map_ros/visualization_truncate_low: -2.0
+exploration/refined_radius: 5.0
+frontier/cluster_min: 100
+frontier/min_candidate_dist: 0.75
+frontier/min_candidate_clearance: 0.21
+frontier/candidate_rmin: 1.5
+frontier/candidate_rmax: 2.5
+frontier/min_visib_num: 15
+perception_utils/top_angle: 0.56125
+perception_utils/left_angle: 0.69222
+perception_utils/right_angle: 0.68901
+perception_utils/max_dist: 4.5
+manager/max_jerk: 4.0
+manager/local_segment_length: 6.0
+manager/clearance_threshold: 0.2
+manager/control_points_distance: 0.35
+search/vel_margin: 0.25
+search/horizon: 5.0
+search/resolution_astar: 0.025
+search/margin: 0.2
+astar/resolution_astar: 0.2
+optimization/dist0: 0.7

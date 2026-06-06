@@ -214,7 +214,11 @@ namespace ctrl_manager
           prior_global_target_ = next_pos_and_yaw_;
           last_global_plan_time_ = gp_start;
         } else {
-          RCLCPP_WARN_NODE("[Global planner] Failed, hover");
+          if (global_planner_timer_ >= timeout_global_planner_ms_)
+            RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 200,
+                                 "[Global planner] timed out (%.1fms / %.0fms budget)", global_planner_timer_, timeout_global_planner_ms_);
+          else
+            RCLCPP_WARN_NODE("[Global planner] failed (no path found)");
           if (first_time_global_planner_fail_flag_) {
             prior_global_path_.clear();
             prior_global_path_.push_back(current_state_.head<3>());
@@ -252,17 +256,25 @@ namespace ctrl_manager
 
             // ---- SFC ---- (only on new path)
             const auto sfc_start = std::chrono::steady_clock::now();
-            if (sfc_ptr_->getSFC(sfc_polys_, local_path_, dyna_obstacles_)) {
-              dsm_ptr_->setSFCData(sfc_polys_);
-            } else {
-              RCLCPP_WARN_NODE("SFC failed"); // TODO: need to handle failure of SFC
-              sfc_polys_.clear();
-              dsm_ptr_->setSFCData(sfc_polys_);
+            {
+              utilities::SolveStatus sfc_status = sfc_ptr_->getSFC(sfc_polys_, local_path_, dyna_obstacles_);
+              if (sfc_status == utilities::SolveStatus::SUCCESS) {
+                dsm_ptr_->setSFCData(sfc_polys_);
+              } else {
+                if (sfc_status == utilities::SolveStatus::FAILURE)
+                  RCLCPP_WARN_NODE("SFC failed");
+                sfc_polys_.clear();
+                dsm_ptr_->setSFCData(sfc_polys_);
+              }
             }
             sfc_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - sfc_start).count() * 1000.0;
           }
         } else {
-          RCLCPP_WARN_NODE("No valid local goal on global path");
+          if (local_planner_timer_ >= timeout_local_planner_ms_)
+            RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 200,
+                                 "[Local planner] timed out (%.1fms / %.0fms budget)", local_planner_timer_, timeout_local_planner_ms_);
+          else
+            RCLCPP_WARN_NODE("[Local planner] failed (no valid local goal)");
           local_path_flag_ = false;
           need_replan_local_ = true;
           sfc_polys_.clear();
@@ -282,13 +294,22 @@ namespace ctrl_manager
       // ---- Governor ----
       path9d_ = pathTo9D(local_path_, current_state_(8), next_pos_and_yaw_(3));
       const auto governor_start = std::chrono::steady_clock::now();
-      std::tie(s_, ref_state_) = governor_ptr_->getGovernorRef(path9d_, current_state_, prior_s_, dyna_obstacles_);
+      utilities::SolveStatus governor_status;
+      std::tie(governor_status, s_, ref_state_) = governor_ptr_->getGovernorRef(path9d_, current_state_, prior_s_, dyna_obstacles_);
       prior_s_ = s_;
       governor_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - governor_start).count() * 1000.0;
+      if (governor_status == utilities::SolveStatus::TIMEOUT)
+        RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 200, "[Governor] bisection timed out, using last valid reference");
 
       // ---- Controller ----
       const auto controller_start = std::chrono::steady_clock::now();
-      std::tie(ctrl_cmd_, predicted_poses_, MPC_flag_) = controller_ptr_->getMPCCommand(current_state_, ref_state_, MPC_safety_margin_, repulsion_weight_);
+      {
+        utilities::SolveStatus mpc_status;
+        std::tie(ctrl_cmd_, predicted_poses_, mpc_status) = controller_ptr_->getMPCCommand(current_state_, ref_state_, MPC_safety_margin_, repulsion_weight_);
+        if (mpc_status == utilities::SolveStatus::TIMEOUT)
+          RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 200, "[MPC] solver timed out");
+        MPC_flag_ = (mpc_status == utilities::SolveStatus::SUCCESS);
+      }
       controller_timer_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - controller_start).count() * 1000.0;
       if (!MPC_flag_) {
         hover(first_time_controller_fail_flag_);
@@ -559,34 +580,6 @@ namespace ctrl_manager
 
   void ControllerManager::checkLoopTiming(const std::chrono::time_point<std::chrono::steady_clock>& loop_start, double control_freq)
   {
-    // if (global_planner_timer_ > timeout_global_planner_ms_ || local_planner_timer_ > timeout_local_planner_ms_ ||
-    //     sfc_timer_ > timeout_sfc_ms_ ||
-    //     governor_timer_ > timeout_governor_ms_ ||
-    //     controller_timer_ > timeout_controller_ms_)
-    //   RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 200,
-    //                        "[OVERRUN]: global_planner %.3fms (lim %.0f), local_planner %.3fms (lim %.0f), "
-    //                        "sfc %.3fms (lim %.0f), governor %.3fms (lim %.0f), controller %.3fms (lim %.0f)",
-    //                        global_planner_timer_, timeout_global_planner_ms_,
-    //                        local_planner_timer_, timeout_local_planner_ms_,
-    //                        sfc_timer_, timeout_sfc_ms_,
-    //                        governor_timer_, timeout_governor_ms_,
-    //                        controller_timer_, timeout_controller_ms_);
-
-    if (global_planner_timer_ > timeout_global_planner_ms_)
-      RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 100, "[OVERRUN]: global_planner %.3fms (lim %.0f)", global_planner_timer_, timeout_global_planner_ms_);
-
-    if (local_planner_timer_ > timeout_local_planner_ms_)
-      RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 200, "[OVERRUN]: local_planner %.3fms (lim %.0f)", local_planner_timer_, timeout_local_planner_ms_);
-
-    if (sfc_timer_ > timeout_sfc_ms_)
-      RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 200, "[OVERRUN]: sfc %.3fms (lim %.0f)", sfc_timer_, timeout_sfc_ms_);
-
-    if (governor_timer_ > timeout_governor_ms_)
-      RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 200, "[OVERRUN]: governor %.3fms (lim %.0f)", governor_timer_, timeout_governor_ms_);
-
-    if (controller_timer_ > timeout_controller_ms_)
-      RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 200, "[OVERRUN]: controller %.3fms (lim %.0f)", controller_timer_, timeout_controller_ms_);
-
     const double period_s = 1.0 / control_freq;
     const auto loop_end = std::chrono::steady_clock::now();
     const double loop_time_s = std::chrono::duration<double>(loop_end - loop_start).count();

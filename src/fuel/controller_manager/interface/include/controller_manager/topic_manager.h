@@ -61,6 +61,7 @@ namespace ctrl_manager
     std::vector<rclcpp::Publisher<visualization_msgs::msg::Marker>::SharedPtr> traj_pub_;
     // rclcpp::Publisher<quadrotor_msgs::msg::NextPosAndYaw>::SharedPtr waypoint_pub_;
 
+    bool controller_use_gazebo_odom_{false};
     std::atomic<bool> new_target_flag_{false};
     mutable std::mutex task_mutex_;
     Eigen::Vector4d next_pos_and_yaw_;

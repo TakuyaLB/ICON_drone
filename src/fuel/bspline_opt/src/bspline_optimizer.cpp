@@ -39,8 +39,8 @@ namespace fast_planner
     nh->get_parameter_or("optimization/ld_time", ld_time_, -1.0);
 
     nh->get_parameter_or("optimization/dist0", dist0_, -1.0);
-    nh->get_parameter_or("optimization/max_vel", max_vel_, -1.0);
-    nh->get_parameter_or("optimization/max_acc", max_acc_, -1.0);
+    nh->get_parameter_or("max_vel", max_vel_, -1.0);
+    nh->get_parameter_or("max_acc", max_acc_, -1.0);
     nh->get_parameter_or("optimization/dlmin", dlmin_, -1.0);
     nh->get_parameter_or("optimization/wnl", wnl_, -1.0);
 

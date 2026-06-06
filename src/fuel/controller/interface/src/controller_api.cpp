@@ -12,7 +12,7 @@ Controller::Controller(const utilities::AllParams& params,
   MPCCasadi_ptr_ = std::make_shared<MPCCasadi>(params, voxel_map_ptr, dsm_ptr, logger);
 }
 
-std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, bool>
+std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, utilities::SolveStatus>
 Controller::getMPCCommand(const Eigen::VectorXd& current_state,
                           const Eigen::VectorXd& ref_state, double safety_margin,
                           double repulsion_weight)
