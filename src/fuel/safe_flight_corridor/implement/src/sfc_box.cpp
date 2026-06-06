@@ -18,6 +18,8 @@ void SFCBox::initializeSFCBoxParams()
   sfc_box_params_.cube_margin = params_.sfc_params.box_cube_margin;
   sfc_box_params_.max_inflate_iter = params_.sfc_params.box_max_inflate_iter;
   sfc_box_params_.step_length = params_.sfc_params.box_step_length;
+  sfc_box_params_.inflation_ordering_mode =
+    static_cast<sfc_box::SFCBoxParams::InflationOrderingMode>(params_.sfc_params.box_inflation_ordering_mode);
   sfc_box_params_.is_proj_cube = false; // Always use 3D cubes
   sfc_box_params_.max_vel = params_.sfc_params.box_max_vel;
   sfc_box_params_.max_acc = params_.sfc_params.box_max_acc;
@@ -32,6 +34,12 @@ void SFCBox::initializeSFCBoxParams()
   RCLCPP_INFO(logger_, "  Cloud margin: %.3f m", sfc_box_params_.cloud_margin);
   RCLCPP_INFO(logger_, "  Cube margin: %.3f m", sfc_box_params_.cube_margin);
   RCLCPP_INFO(logger_, "  Max inflate iterations: %d", sfc_box_params_.max_inflate_iter);
+  RCLCPP_INFO(logger_, "  Inflation ordering: %s",
+              sfc_box_params_.inflation_ordering_mode == sfc_box::SFCBoxParams::InflationOrderingMode::SINGLE
+                ? "single YXZ"
+                : sfc_box_params_.inflation_ordering_mode == sfc_box::SFCBoxParams::InflationOrderingMode::THREE_CYCLIC
+                    ? "three cyclic (XYZ, YZX, ZXY)"
+                    : "all six permutations");
   RCLCPP_INFO(logger_, "  Max velocity: %.2f m/s", sfc_box_params_.max_vel);
   RCLCPP_INFO(logger_, "  Max acceleration: %.2f m/s^2", sfc_box_params_.max_acc);
   RCLCPP_INFO(logger_, "  Obstacle distance threshold: %.3f m (rrt_safety_margin + agent_size)",

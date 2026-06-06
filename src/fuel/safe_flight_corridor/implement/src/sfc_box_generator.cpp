@@ -44,18 +44,24 @@ namespace sfc_box
     bool lstcube_valid = false;
 
     for (size_t i = 0; i < path.size(); ++i) {
-      if (std::chrono::steady_clock::now() >= deadline) {
+      const auto now = std::chrono::steady_clock::now();
+      if (now >= deadline) {
         RCLCPP_WARN(logger_, "SFCBoxGenerator timed out at waypoint %zu/%zu", i, path.size());
         return utilities::SolveStatus::TIMEOUT;
       }
+
+      // Give each remaining waypoint an equal slice of the remaining budget.
+      const auto remaining_waypoints = static_cast<int64_t>(path.size() - i);
+      const auto remaining_ms = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now).count();
+      const auto waypoint_deadline = now + std::chrono::milliseconds(remaining_ms / remaining_waypoints);
 
       Eigen::Vector3d pt = clampToMap(path[i]);
 
       // Generate initial cube around the point
       Cube cube = generateCube(pt);
 
-      // Inflate the cube
-      auto result = inflateCube(cube, lstcube, lstcube_valid);
+      // Inflate the cube within this waypoint's time slice.
+      auto result = inflateCube(cube, lstcube, lstcube_valid, waypoint_deadline);
 
       if (result.second == InflateResult::OCCUPIED) {
         RCLCPP_WARN(logger_, "SFCBoxGenerator: waypoint %zu [%.3f, %.3f, %.3f] is occupied — skipping",
@@ -94,6 +100,8 @@ namespace sfc_box
     Cube lstcube;
     bool lstcube_valid = false;
 
+    const auto no_deadline = std::chrono::steady_clock::time_point::max();
+
     for (size_t i = 0; i < path.size(); ++i) {
       Eigen::Vector3d pt = clampToMap(path[i]);
 
@@ -101,7 +109,7 @@ namespace sfc_box
       Cube cube = generateCube(pt);
 
       // Inflate the cube
-      auto result = inflateCube(cube, lstcube, lstcube_valid);
+      auto result = inflateCube(cube, lstcube, lstcube_valid, no_deadline);
 
       if (result.second == InflateResult::OCCUPIED) {
         RCLCPP_WARN(logger_, "SFCBoxGenerator: waypoint %zu is occupied — skipping", i);
@@ -171,7 +179,9 @@ namespace sfc_box
     return cube;
   }
 
-  std::pair<Cube, SFCBoxGenerator::InflateResult> SFCBoxGenerator::inflateCube(const Cube& cube, const Cube& lstcube, bool lstcube_valid)
+  std::pair<Cube, SFCBoxGenerator::InflateResult> SFCBoxGenerator::inflateCube(
+    const Cube& cube, const Cube& lstcube, bool lstcube_valid,
+    const std::chrono::steady_clock::time_point& deadline)
   {
     /*
      * Direct implementation from SFCBox inflateCube function
@@ -204,21 +214,19 @@ namespace sfc_box
             P5------------P6              / x
     */
 
-    // Try all 6 axis-pair orderings (0=X, 1=Y, 2=Z).
-    // Original SFCBox order was Y,X,Z (index 3 below).
-    static const std::array<std::array<int, 3>, 6> orderings = {{
-      {0, 1, 2}, // XYZ
-      {0, 2, 1}, // XZY
-      {1, 0, 2}, // YXZ  ← original
-      {1, 2, 0}, // YZX
-      {2, 0, 1}, // ZXY
-      {2, 1, 0}, // ZYX
-    }};
+    using Ord = std::array<int, 3>;
+    static const std::vector<Ord> single_ordering = {{{1, 0, 2}}};                        // YXZ original
+    static const std::vector<Ord> three_cyclic = {{{0, 1, 2}}, {{1, 2, 0}}, {{2, 0, 1}}}; // XYZ, YZX, ZXY
+    static const std::vector<Ord> all_six = {{{0, 1, 2}}, {{0, 2, 1}}, {{1, 0, 2}}, {{1, 2, 0}}, {{2, 0, 1}}, {{2, 1, 0}}};
+
+    const std::vector<Ord>& orderings =
+      (params_.inflation_ordering_mode == SFCBoxParams::InflationOrderingMode::SINGLE) ? single_ordering : (params_.inflation_ordering_mode == SFCBoxParams::InflationOrderingMode::THREE_CYCLIC) ? three_cyclic
+                                                                                                                                                                                                  : all_six;
 
     double best_margin = -std::numeric_limits<double>::max();
 
     for (const auto& order : orderings) {
-      Cube candidate = inflateCubeWithOrder(vertex_idx, order);
+      Cube candidate = inflateCubeWithOrder(vertex_idx, order, deadline);
       double margin = pointMarginInCube(candidate, cube.center);
       if (margin > best_margin) {
         best_margin = margin;
@@ -235,12 +243,15 @@ namespace sfc_box
   }
 
   Cube SFCBoxGenerator::inflateCubeWithOrder(const Eigen::MatrixXi& seed_idx,
-                                             const std::array<int, 3>& axis_order) const
+                                             const std::array<int, 3>& axis_order,
+                                             const std::chrono::steady_clock::time_point& deadline) const
   {
     Eigen::MatrixXi vertex_idx = seed_idx;
     Eigen::MatrixXi vertex_idx_lst = vertex_idx;
 
     for (int iter = 0; iter < params_.max_inflate_iter; ++iter) {
+      if (std::chrono::steady_clock::now() >= deadline) break;
+
       for (int axis : axis_order) {
         if (axis == 0)
           inflateAxisPairX(vertex_idx);
@@ -286,7 +297,7 @@ namespace sfc_box
 
   // ---------------------------------------------------------------------------
   // Per-axis-pair inflation helpers
-  // Each helper inflates the ± faces of one axis by up to step_length voxels, stopping at the first occupied voxel.  vertex_idx is modified in-place.
+  // Each helper inflates the ± faces of one axis by up to step_length voxels per outer round, stopping at the first occupied voxel.  vertex_idx is modified in-place.
   // ---------------------------------------------------------------------------
 
   void SFCBoxGenerator::inflateAxisPairY(Eigen::MatrixXi& vertex_idx) const

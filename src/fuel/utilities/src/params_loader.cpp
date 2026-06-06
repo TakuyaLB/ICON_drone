@@ -307,6 +307,7 @@ namespace utilities
     params.sfc_params.box_cube_margin = node->get_parameter("sfc_box_cube_margin").as_double();
     params.sfc_params.box_max_inflate_iter = static_cast<int>(node->get_parameter("sfc_box_max_inflate_iter").as_int());
     params.sfc_params.box_step_length = static_cast<int>(node->get_parameter("sfc_box_step_length").as_int());
+    params.sfc_params.box_inflation_ordering_mode = static_cast<int>(node->get_parameter("sfc_box_inflation_ordering").as_int());
     params.sfc_params.box_max_vel = node->get_parameter("sfc_box_max_vel").as_double();
     params.sfc_params.box_max_acc = node->get_parameter("sfc_box_max_acc").as_double();
     params.sfc_params.use_local_map = node->get_parameter("sfc_use_local_map").as_bool();

@@ -5,7 +5,9 @@
 
 namespace utilities
 {
-  enum class SolveStatus { FAILURE = 0, SUCCESS = 1, TIMEOUT = 2 };
+  enum class SolveStatus { FAILURE = 0,
+                           SUCCESS = 1,
+                           TIMEOUT = 2 };
 
   struct SysParams {
     double g;          // gravitational acceleration
@@ -159,14 +161,15 @@ namespace utilities
     bool enable_shortcut;  // Whether to apply shortcut optimization
 
     // SFCBox specific parameters (SFCBox algorithm)
-    double box_resolution;    // Grid resolution for box inflation [m]
-    double box_cloud_margin;  // Obstacle inflation margin [m]
-    double box_cube_margin;   // Cube safety margin [m]
-    int box_max_inflate_iter; // Maximum inflation iterations
-    int box_step_length;      // Inflation step length
-    double box_max_vel;       // Maximum velocity for time allocation [m/s]
-    double box_max_acc;       // Maximum acceleration for time allocation [m/s^2]
-    bool use_local_map;       // When true, SFC is initialized with local voxel map; otherwise global map
+    double box_resolution;           // Grid resolution for box inflation [m]
+    double box_cloud_margin;         // Obstacle inflation margin [m]
+    double box_cube_margin;          // Cube safety margin [m]
+    int box_max_inflate_iter;        // Maximum inflation outer rounds (safety cap)
+    int box_step_length;             // Inflation step length
+    int box_inflation_ordering_mode; // 0=single YXZ, 1=three cyclic, 2=all six
+    double box_max_vel;              // Maximum velocity for time allocation [m/s]
+    double box_max_acc;              // Maximum acceleration for time allocation [m/s^2]
+    bool use_local_map;              // When true, SFC is initialized with local voxel map; otherwise global map
   };
 
   struct AllParams {
