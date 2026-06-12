@@ -26,5 +26,6 @@ namespace utilities
   void loadGovernorParams(AllParams& params, rclcpp::Node* node);
   void loadPathPlannerParams(AllParams& params, rclcpp::Node* node);
   void loadSFCParams(AllParams& params, rclcpp::Node* node);
+  void loadGeoCtrlParams(AllParams& params, rclcpp::Node* node);
 
 } // namespace utilities

@@ -2,6 +2,7 @@ add_library(controller_algorithms SHARED
   src/lqr.cpp
   src/mpc.cpp
   src/mpc_casadi.cpp
+  src/geo_ctrl.cpp
 )
 
 target_include_directories(controller_algorithms

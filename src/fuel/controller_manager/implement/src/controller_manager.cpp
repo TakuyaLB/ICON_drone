@@ -179,8 +179,10 @@ namespace ctrl_manager
       // ---- Safety Check for current position ----
       const Eigen::Vector3d current_pos = current_state_.head<3>();
       double dist_to_obs_ = voxel_map_ptr_->getDistance(current_pos);
-      // current_pos_valid_flag_ = dist_to_obs_ > MPC_safety_margin_after_init_ + agent_size_ - 1e-2 ? true : false;
-      current_pos_valid_flag_ = voxel_map_ptr_->getInflateOccupancy(current_pos) == 0 ? true : false; // TODO!!!: For safety, use distance map instead.
+      current_pos_valid_flag_ = dist_to_obs_ > MPC_safety_margin_after_init_ + agent_size_ - 1e-2 ? true : false;
+      // current_pos_valid_flag_ = voxel_map_ptr_->getInflateOccupancy(current_pos) == 0 ? true : false; // TODO!!!: For safety, use distance map instead.
+      if (current_pos_valid_flag_ && local_voxel_map_ptr_->getDistance(current_pos) <= MPC_safety_margin_after_init_ + agent_size_ - 1e-2)
+        current_pos_valid_flag_ = false;
       if (!current_pos_valid_flag_) {
         hover(first_time_current_pos_invalid_flag_);
         rate.sleep();
@@ -512,7 +514,7 @@ namespace ctrl_manager
     }
 
     // std::tie(ctrl_cmd_, predicted_poses_, MPC_flag_) = controller_ptr_->getMPCCommand(current_state_, ref_state_, 0.0, 0.0);  // MPC is more stable but sensitive to unknown region/inflated map
-    ctrl_cmd_ = controller_ptr_->getLQRCommand(current_state_, ref_state_);
+    ctrl_cmd_ = controller_ptr_->getGeoCommand(current_state_, ref_state_);
     // checkOccupancy(current_state_, "Current State");
     // RCLCPP_WARN_NODE("[FSM] Initializing! current_state_: %.1f, %.1f, %.1f, %.1f; ref_state_: %.1f, %.1f, %.1f, %.1f; ctrl_cmd_: %.1f, %.1f, %.1f", current_state_(0), current_state_(1), current_state_(2), current_state_(3), ref_state_(0), ref_state_(1), ref_state_(2), ref_state_(3), ctrl_cmd_(0), ctrl_cmd_(1), ctrl_cmd_(2));
     topic_manager_ptr_->publishThrustAndOmega(ctrl_cmd_);
@@ -542,11 +544,11 @@ namespace ctrl_manager
     }
 
     // TODO!!!: For safety, comment below to hover at current state.
-    if (!MPC_flag_) {
+    if (!MPC_flag_ || !current_pos_valid_flag_) {
       ref_state_hover_ = ref_state_;
     }
 
-    ctrl_cmd_ = controller_ptr_->getLQRCommand(current_state_, ref_state_hover_);
+    ctrl_cmd_ = controller_ptr_->getGeoCommand(current_state_, ref_state_hover_);
     topic_manager_ptr_->publishThrustAndOmega(ctrl_cmd_);
     plotTraj();
   }
