@@ -172,6 +172,12 @@ namespace utilities
     bool use_local_map;              // When true, SFC is initialized with local voxel map; otherwise global map
   };
 
+  struct GeoCtrlParams {
+    Eigen::Vector3d kx{4.0, 4.0, 5.0}; // position gains [N/m]
+    Eigen::Vector3d kv{3.0, 3.0, 4.0}; // velocity gains [N·s/m]
+    Eigen::Vector3d kR{2.0, 2.0, 1.0}; // attitude gains [rad/s per rad error]
+  };
+
   struct AllParams {
     SysParams sys_params;
     Constraints constraints;
@@ -180,6 +186,7 @@ namespace utilities
     PathPlannerParams path_planner_params;
     SFCParams sfc_params;
     TunningParams tunning_params;
+    GeoCtrlParams geo_ctrl_params;
   };
 
 } // namespace utilities

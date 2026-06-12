@@ -19,6 +19,7 @@ namespace utilities
     loadGovernorParams(params, node);
     loadPathPlannerParams(params, node);
     loadSFCParams(params, node);
+    loadGeoCtrlParams(params, node);
     return params;
   }
 
@@ -311,6 +312,22 @@ namespace utilities
     params.sfc_params.box_max_vel = node->get_parameter("sfc_box_max_vel").as_double();
     params.sfc_params.box_max_acc = node->get_parameter("sfc_box_max_acc").as_double();
     params.sfc_params.use_local_map = node->get_parameter("sfc_use_local_map").as_bool();
+  }
+
+  void loadGeoCtrlParams(AllParams& params, rclcpp::Node* node)
+  {
+    // has_parameter() is safe for undeclared params — falls back to struct defaults
+    // when the YAML key is absent, so old config files keep working.
+    auto load_vec3 = [&](const std::string& name, const Eigen::Vector3d& def) -> Eigen::Vector3d {
+      if (!node->has_parameter(name)) return def;
+      auto v = node->get_parameter(name).as_double_array();
+      if (static_cast<int>(v.size()) == 3)
+        return Eigen::Map<const Eigen::Vector3d>(v.data(), 3);
+      return def;
+    };
+    params.geo_ctrl_params.kx = load_vec3("geo_hover_kx", params.geo_ctrl_params.kx);
+    params.geo_ctrl_params.kv = load_vec3("geo_hover_kv", params.geo_ctrl_params.kv);
+    params.geo_ctrl_params.kR = load_vec3("geo_hover_kR", params.geo_ctrl_params.kR);
   }
 
 } // namespace utilities

@@ -277,7 +277,7 @@ casadi::SX MPCCasadi::getRepulsionCost(casadi::Function SDF)
     casadi::SX dist = SDF(pos)[0];
     casadi::SX diff = repulsion_threshold_ - dist;
     repulsion_cost += casadi::SX::if_else(diff > 0,
-                                          repulsion_weight_ * casadi::SX::exp(-repulsion_alpha_ * diff),
+                                          repulsion_weight_ * casadi::SX::exp(repulsion_alpha_ * diff),
                                           0.0);
   }
   return repulsion_cost;

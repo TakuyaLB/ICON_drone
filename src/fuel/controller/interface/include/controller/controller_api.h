@@ -9,6 +9,7 @@
 class MPC;
 class MPCCasadi;
 class LQR;
+class GeoCtrl;
 
 class Controller
 {
@@ -21,8 +22,11 @@ public:
   getMPCCommand(const Eigen::VectorXd& current_state, const Eigen::VectorXd& ref_state, double safety_margin,
                 double repulsion_weight);
   Eigen::VectorXd getLQRCommand(const Eigen::VectorXd& current_state, const Eigen::VectorXd& ref_state);
+  // Geometric SE(3) controller — robust to large tilts
+  Eigen::VectorXd getGeoCommand(const Eigen::VectorXd& current_state, const Eigen::VectorXd& ref_state);
 
 private:
   std::shared_ptr<MPCCasadi> MPCCasadi_ptr_;
   std::shared_ptr<LQR> LQR_ptr_;
+  std::shared_ptr<GeoCtrl> GeoCtrl_ptr_;
 };
