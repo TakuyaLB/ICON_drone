@@ -52,16 +52,22 @@ param set-default SIM_GZ_EC_MAX2 2618
 param set-default SIM_GZ_EC_MAX3 2618
 param set-default SIM_GZ_EC_MAX4 2618
 
-# Crazyflie hover throttle (~27g total / ~64g peak thrust)
-param set-default MPC_THR_HOVER 0.50
+# Hover at ~74% throttle: motorConstant=2.1e-8 → 14.7g/motor, T/W=1.77.
+# (thrust is quadratic in throttle, so hover = sqrt(1/TWR) ≈ 0.74, not 0.5)
+param set-default MPC_THR_HOVER 0.74
 
 # No GPS on Crazyflie
 param set-default SYS_HAS_GPS 0
 param set-default SIM_GPS_USED 0
 param set-default EKF2_GPS_CTRL 0
+# Height reference: 0=Baro. Default is 1=GPS, which with GPS off leaves EKF2
+# without any height source -> "ekf2 missing data" preflight fail.
+param set-default EKF2_HGT_REF 0
 
 # Enable optical flow and downward range sensor in EKF2
 param set-default EKF2_OF_CTRL 1
 param set-default EKF2_RNG_CTRL 1
 
-param set-default NAV_DLL_ACT 2
+# Don't require a GCS datalink to arm (standalone SITL). NAV_DLL_ACT 2 would
+# force a GCS connection and trigger RTL on "datalink loss" during offboard.
+param set-default NAV_DLL_ACT 0

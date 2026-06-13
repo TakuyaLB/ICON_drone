@@ -1,0 +1,412 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Crazyflie 2.x with Flow Deck v2 for PX4 SITL (Gazebo Harmonic / gz-sim).
+
+  Motor layout (Gazebo ENU body: +x=forward, +y=left, +z=up):
+    rotor_0  ( 0.031, -0.031)  front-right  CCW  motorNumber 0
+    rotor_1  (-0.031, -0.031)  back-right   CW   motorNumber 1
+    rotor_2  (-0.031,  0.031)  back-left    CCW  motorNumber 2
+    rotor_3  ( 0.031,  0.031)  front-left   CW   motorNumber 3
+
+  Sensors:
+    - IMU, barometer, magnetometer (standard PX4)
+    - Multiranger: 4 horizontal beams (front/right/back/left) + 1 upward beam
+    - optical_flow (flow deck PMW3901, from PX4 model library)
+    - Downward ToF range sensor (flow deck VL53L1x, 4 m range)
+
+  No navsat/GPS.
+-->
+<sdf version="1.9">
+  <model name="crazyflie">
+    <pose>0 0 0.02 0 0 0</pose>
+    <self_collide>false</self_collide>
+
+    <!-- === BODY === -->
+    <link name="base_link">
+      <inertial>
+        <!-- 27 g total: 25 g frame + 2 g flow deck hardware -->
+        <mass>0.027</mass>
+        <inertia>
+          <ixx>1.657171e-05</ixx>
+          <iyy>1.665560e-05</iyy>
+          <izz>2.926165e-05</izz>
+          <ixy>8.30806e-07</ixy>
+          <ixz>7.18277e-07</ixz>
+          <iyz>1.800197e-06</iyz>
+        </inertia>
+      </inertial>
+
+      <collision name="base_link_collision">
+        <pose>0 0 0.017425 0 0 0</pose>
+        <geometry>
+          <box><size>0.10 0.10 0.03485</size></box>
+        </geometry>
+      </collision>
+
+      <visual name="base_link_visual">
+        <pose>0 0 0.017425 0 0 0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://crazyflie/meshes/collada_files/cf2_assembly.dae</uri>
+          </mesh>
+        </geometry>
+      </visual>
+
+      <!-- IMU -->
+      <sensor name="imu_sensor" type="imu">
+        <always_on>1</always_on>
+        <update_rate>250</update_rate>
+        <imu>
+          <angular_velocity>
+            <x><noise type="gaussian"><mean>0.0</mean><stddev>0.0008726646</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0.0</mean><stddev>0.0008726646</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0.0</mean><stddev>0.0008726646</stddev></noise></z>
+          </angular_velocity>
+          <linear_acceleration>
+            <x><noise type="gaussian"><mean>0.0</mean><stddev>0.00637</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0.0</mean><stddev>0.00637</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0.0</mean><stddev>0.00686</stddev></noise></z>
+          </linear_acceleration>
+        </imu>
+      </sensor>
+
+      <!-- Barometer -->
+      <sensor name="air_pressure_sensor" type="air_pressure">
+        <always_on>1</always_on>
+        <update_rate>50</update_rate>
+        <air_pressure>
+          <pressure>
+            <noise type="gaussian"><mean>0</mean><stddev>3</stddev></noise>
+          </pressure>
+        </air_pressure>
+      </sensor>
+
+      <!-- Magnetometer -->
+      <sensor name="magnetometer_sensor" type="magnetometer">
+        <always_on>1</always_on>
+        <update_rate>100</update_rate>
+        <magnetometer>
+          <x><noise type="gaussian"><stddev>0.0001</stddev></noise></x>
+          <y><noise type="gaussian"><stddev>0.0001</stddev></noise></y>
+          <z><noise type="gaussian"><stddev>0.0001</stddev></noise></z>
+        </magnetometer>
+      </sensor>
+
+      <!--
+        Multiranger horizontal: 4 samples in [-pi, pi/2] hits back/left/front/right.
+      -->
+      <sensor name="multiranger_horizontal" type="gpu_lidar">
+        <pose>0 0 0.017 0 0 0</pose>
+        <topic>multiranger</topic>
+        <always_on>1</always_on>
+        <update_rate>10</update_rate>
+        <visualize>true</visualize>
+        <ray>
+          <scan>
+            <horizontal>
+              <samples>4</samples>
+              <resolution>1</resolution>
+              <min_angle>-3.14159265</min_angle>
+              <max_angle>1.57079633</max_angle>
+            </horizontal>
+            <vertical>
+              <samples>1</samples>
+              <resolution>1</resolution>
+              <min_angle>0</min_angle>
+              <max_angle>0</max_angle>
+            </vertical>
+          </scan>
+          <range>
+            <min>0.01</min>
+            <max>3.49</max>
+            <resolution>0.01</resolution>
+          </range>
+        </ray>
+      </sensor>
+
+      <!-- Multiranger upward beam (pitch -90 deg so ray points +z) -->
+      <sensor name="multiranger_up" type="gpu_lidar">
+        <pose>0 0 0.017 0 -1.5707963 0</pose>
+        <topic>multiranger_up</topic>
+        <always_on>1</always_on>
+        <update_rate>10</update_rate>
+        <visualize>true</visualize>
+        <ray>
+          <scan>
+            <horizontal>
+              <samples>1</samples>
+              <resolution>1</resolution>
+              <min_angle>0</min_angle>
+              <max_angle>0</max_angle>
+            </horizontal>
+            <vertical>
+              <samples>1</samples>
+              <resolution>1</resolution>
+              <min_angle>0</min_angle>
+              <max_angle>0</max_angle>
+            </vertical>
+          </scan>
+          <range>
+            <min>0.01</min>
+            <max>3.49</max>
+            <resolution>0.01</resolution>
+          </range>
+        </ray>
+      </sensor>
+    </link>
+
+    <!-- === ROTORS === -->
+
+    <link name="rotor_0">
+      <pose>0.031 -0.031 0.038 0 0 0</pose>
+      <inertial>
+        <mass>0.0008</mass>
+        <inertia>
+          <ixx>8.33333e-09</ixx><iyy>1.08333e-07</iyy><izz>1.13333e-07</izz>
+        </inertia>
+      </inertial>
+      <visual name="rotor_0_visual">
+        <geometry>
+          <mesh><uri>model://crazyflie/meshes/collada_files/ccw_prop.dae</uri></mesh>
+        </geometry>
+      </visual>
+    </link>
+    <joint name="rotor_0_joint" type="revolute">
+      <parent>base_link</parent><child>rotor_0</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit><lower>-1e+16</lower><upper>1e+16</upper></limit>
+        <dynamics><spring_reference>0</spring_reference><spring_stiffness>0</spring_stiffness></dynamics>
+      </axis>
+    </joint>
+
+    <link name="rotor_1">
+      <pose>-0.031 -0.031 0.038 0 0 0</pose>
+      <inertial>
+        <mass>0.0008</mass>
+        <inertia>
+          <ixx>8.33333e-09</ixx><iyy>1.08333e-07</iyy><izz>1.13333e-07</izz>
+        </inertia>
+      </inertial>
+      <visual name="rotor_1_visual">
+        <geometry>
+          <mesh><uri>model://crazyflie/meshes/collada_files/cw_prop.dae</uri></mesh>
+        </geometry>
+      </visual>
+    </link>
+    <joint name="rotor_1_joint" type="revolute">
+      <parent>base_link</parent><child>rotor_1</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit><lower>-1e+16</lower><upper>1e+16</upper></limit>
+        <dynamics><spring_reference>0</spring_reference><spring_stiffness>0</spring_stiffness></dynamics>
+      </axis>
+    </joint>
+
+    <link name="rotor_2">
+      <pose>-0.031 0.031 0.038 0 0 0</pose>
+      <inertial>
+        <mass>0.0008</mass>
+        <inertia>
+          <ixx>8.33333e-09</ixx><iyy>1.08333e-07</iyy><izz>1.13333e-07</izz>
+        </inertia>
+      </inertial>
+      <visual name="rotor_2_visual">
+        <geometry>
+          <mesh><uri>model://crazyflie/meshes/collada_files/ccw_prop.dae</uri></mesh>
+        </geometry>
+      </visual>
+    </link>
+    <joint name="rotor_2_joint" type="revolute">
+      <parent>base_link</parent><child>rotor_2</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit><lower>-1e+16</lower><upper>1e+16</upper></limit>
+        <dynamics><spring_reference>0</spring_reference><spring_stiffness>0</spring_stiffness></dynamics>
+      </axis>
+    </joint>
+
+    <link name="rotor_3">
+      <pose>0.031 0.031 0.038 0 0 0</pose>
+      <inertial>
+        <mass>0.0008</mass>
+        <inertia>
+          <ixx>8.33333e-09</ixx><iyy>1.08333e-07</iyy><izz>1.13333e-07</izz>
+        </inertia>
+      </inertial>
+      <visual name="rotor_3_visual">
+        <geometry>
+          <mesh><uri>model://crazyflie/meshes/collada_files/cw_prop.dae</uri></mesh>
+        </geometry>
+      </visual>
+    </link>
+    <joint name="rotor_3_joint" type="revolute">
+      <parent>base_link</parent><child>rotor_3</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit><lower>-1e+16</lower><upper>1e+16</upper></limit>
+        <dynamics><spring_reference>0</spring_reference><spring_stiffness>0</spring_stiffness></dynamics>
+      </axis>
+    </joint>
+
+    <!-- === FLOW DECK: optical flow (PMW3901) ===
+         Inlined here (not via model://optical_flow) so we can use a realistic
+         2 g mass; the library model has 50 g which would prevent the 27 g
+         Crazyflie from hovering. Sensor names match GZBridge expectations. -->
+    <link name="flow_link">
+      <pose relative_to="base_link">0 0 -0.02 0 0 0</pose>
+      <inertial>
+        <mass>0.002</mass>
+        <inertia>
+          <ixx>1e-06</ixx><iyy>1e-06</iyy><izz>1e-06</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <!-- Camera required by OpticalFlowSystem plugin for image input -->
+      <sensor name="flow_camera" type="camera">
+        <pose>0 0 0 0 1.5707 0</pose>
+        <camera>
+          <horizontal_fov>0.733038</horizontal_fov>
+          <image><width>100</width><height>100</height></image>
+          <clip><near>0.1</near><far>30</far></clip>
+        </camera>
+        <always_on>1</always_on>
+        <update_rate>50</update_rate>
+        <visualize>true</visualize>
+      </sensor>
+      <!-- Optical flow output (requires libOpticalFlowSystem.so world plugin) -->
+      <sensor name="optical_flow" type="custom" gz:type="optical_flow">
+        <always_on>1</always_on>
+        <update_rate>50</update_rate>
+        <visualize>true</visualize>
+      </sensor>
+    </link>
+    <joint name="optical_flow_joint" type="fixed">
+      <parent>base_link</parent>
+      <child>flow_link</child>
+    </joint>
+
+    <!-- === FLOW DECK: downward ToF rangefinder (VL53L1x, 4 m) ===
+         Link/sensor names must match GZBridge hardcoded topic:
+         /link/lidar_sensor_link/sensor/lidar/scan -->
+    <link name="lidar_sensor_link">
+      <pose relative_to="base_link">0 0 -0.02 0 1.5707 0</pose>
+      <inertial>
+        <mass>0.001</mass>
+        <inertia>
+          <ixx>1e-06</ixx><iyy>1e-06</iyy><izz>1e-06</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <sensor name="lidar" type="gpu_lidar">
+        <pose>0 0 0 3.14159 0 0</pose>
+        <always_on>1</always_on>
+        <update_rate>50</update_rate>
+        <visualize>true</visualize>
+        <ray>
+          <scan>
+            <horizontal>
+              <samples>1</samples><resolution>1</resolution>
+              <min_angle>0</min_angle><max_angle>0</max_angle>
+            </horizontal>
+            <vertical>
+              <samples>1</samples><resolution>1</resolution>
+              <min_angle>0</min_angle><max_angle>0</max_angle>
+            </vertical>
+          </scan>
+          <range>
+            <min>0.01</min><max>4.0</max><resolution>0.001</resolution>
+          </range>
+        </ray>
+      </sensor>
+    </link>
+    <joint name="lidar_sensor_joint" type="fixed">
+      <parent>base_link</parent>
+      <child>lidar_sensor_link</child>
+    </joint>
+
+    <!-- === MOTOR PLUGINS === -->
+
+    <plugin filename="gz-sim-multicopter-motor-model-system"
+            name="gz::sim::systems::MulticopterMotorModel">
+      <jointName>rotor_0_joint</jointName>
+      <linkName>rotor_0</linkName>
+      <turningDirection>ccw</turningDirection>
+      <timeConstantUp>0.0125</timeConstantUp>
+      <timeConstantDown>0.025</timeConstantDown>
+      <maxRotVelocity>2618</maxRotVelocity>
+      <motorConstant>2.1e-08</motorConstant>
+      <momentConstant>0.005964552</momentConstant>
+      <commandSubTopic>command/motor_speed</commandSubTopic>
+      <motorNumber>0</motorNumber>
+      <rotorDragCoefficient>8.06428e-05</rotorDragCoefficient>
+      <rollingMomentCoefficient>1e-07</rollingMomentCoefficient>
+      <rotorVelocitySlowdownSim>20</rotorVelocitySlowdownSim>
+      <motorType>velocity</motorType>
+    </plugin>
+
+    <plugin filename="gz-sim-multicopter-motor-model-system"
+            name="gz::sim::systems::MulticopterMotorModel">
+      <jointName>rotor_1_joint</jointName>
+      <linkName>rotor_1</linkName>
+      <turningDirection>cw</turningDirection>
+      <timeConstantUp>0.0125</timeConstantUp>
+      <timeConstantDown>0.025</timeConstantDown>
+      <maxRotVelocity>2618</maxRotVelocity>
+      <motorConstant>2.1e-08</motorConstant>
+      <momentConstant>0.005964552</momentConstant>
+      <commandSubTopic>command/motor_speed</commandSubTopic>
+      <motorNumber>1</motorNumber>
+      <rotorDragCoefficient>8.06428e-05</rotorDragCoefficient>
+      <rollingMomentCoefficient>1e-07</rollingMomentCoefficient>
+      <rotorVelocitySlowdownSim>20</rotorVelocitySlowdownSim>
+      <motorType>velocity</motorType>
+    </plugin>
+
+    <plugin filename="gz-sim-multicopter-motor-model-system"
+            name="gz::sim::systems::MulticopterMotorModel">
+      <jointName>rotor_2_joint</jointName>
+      <linkName>rotor_2</linkName>
+      <turningDirection>ccw</turningDirection>
+      <timeConstantUp>0.0125</timeConstantUp>
+      <timeConstantDown>0.025</timeConstantDown>
+      <maxRotVelocity>2618</maxRotVelocity>
+      <motorConstant>2.1e-08</motorConstant>
+      <momentConstant>0.005964552</momentConstant>
+      <commandSubTopic>command/motor_speed</commandSubTopic>
+      <motorNumber>2</motorNumber>
+      <rotorDragCoefficient>8.06428e-05</rotorDragCoefficient>
+      <rollingMomentCoefficient>1e-07</rollingMomentCoefficient>
+      <rotorVelocitySlowdownSim>20</rotorVelocitySlowdownSim>
+      <motorType>velocity</motorType>
+    </plugin>
+
+    <plugin filename="gz-sim-multicopter-motor-model-system"
+            name="gz::sim::systems::MulticopterMotorModel">
+      <jointName>rotor_3_joint</jointName>
+      <linkName>rotor_3</linkName>
+      <turningDirection>cw</turningDirection>
+      <timeConstantUp>0.0125</timeConstantUp>
+      <timeConstantDown>0.025</timeConstantDown>
+      <maxRotVelocity>2618</maxRotVelocity>
+      <motorConstant>2.1e-08</motorConstant>
+      <momentConstant>0.005964552</momentConstant>
+      <commandSubTopic>command/motor_speed</commandSubTopic>
+      <motorNumber>3</motorNumber>
+      <rotorDragCoefficient>8.06428e-05</rotorDragCoefficient>
+      <rollingMomentCoefficient>1e-07</rollingMomentCoefficient>
+      <rotorVelocitySlowdownSim>20</rotorVelocitySlowdownSim>
+      <motorType>velocity</motorType>
+    </plugin>
+
+    <!-- Odometry for PX4 EKF2 -->
+    <plugin filename="gz-sim-odometry-publisher-system"
+            name="gz::sim::systems::OdometryPublisher">
+      <dimensions>3</dimensions>
+      <odom_frame>odom</odom_frame>
+      <robot_base_frame>base_link</robot_base_frame>
+      <odom_publish_frequency>50</odom_publish_frequency>
+    </plugin>
+
+  </model>
+</sdf>
