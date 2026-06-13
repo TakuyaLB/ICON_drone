@@ -178,24 +178,48 @@ To use a custom world (e.g., `singleHouseWorld`):
 3. If needed, adjust the model scale via the `<scale>` tag inside the world file.
 4. Set `gz_world: singleHouseWorld` (without `.sdf`) in the drone YAML.
 
-### Changing the drone model
+### Model, airframe, and world files (`env/`)
 
-The Gazebo drone model is set in the drone YAML:
+All Gazebo model and world files this project uses live under `env/`, grouped so each can be dropped into the matching PX4 location:
+
+```
+env/
+├── crazyflie_model/
+│   ├── crazyflie/                       # Gazebo model folder
+│   │   ├── model.sdf
+│   │   ├── model.config
+│   │   └── meshes/collada_files/*.dae
+│   └── 4022_gz_crazyflie                # PX4 airframe
+├── x500_model/
+│   ├── model_with_lidar_and_depth_camera/   # X500: LiDAR + depth camera
+│   │   └── model.sdf
+│   └── model_with_depth_camera/             # X500: depth camera only
+│       └── model.sdf
+└── world_model/
+    └── baylands.sdf                         # Gazebo world
+```
+
+The drone model and world are selected in the drone YAML:
 
 ```yaml
+gz_world: baylands        # world file name (without .sdf)
 gz_airframe: x500_depth   # used as: make px4_sitl gz_<gz_airframe>
 gz_model: x500_depth_0    # Gazebo model instance name
 ```
 
-The model SDF file for the X500 with LiDAR is in `env/model_with_lidar.sdf`. Place it at:
-```
-PX4-Autopilot/Tools/simulation/gz/models/x500_depth/model.sdf
-```
+#### Where each file goes
 
-The baylands environment file is `env/baylands.sdf`. Place it at:
-```
-PX4-Autopilot/Tools/simulation/gz/worlds/baylands.sdf
-```
+Let `$PX4` be your `PX4-Autopilot` path.
+
+| Source (in `env/`) | Destination |
+|---|---|
+| `world_model/baylands.sdf` | `$PX4/Tools/simulation/gz/worlds/baylands.sdf` |
+| `x500_model/model_with_lidar_and_depth_camera/model.sdf` | `$PX4/Tools/simulation/gz/models/x500_depth/model.sdf` (LiDAR + depth) |
+| `x500_model/model_with_depth_camera/model.sdf` | `$PX4/Tools/simulation/gz/models/x500_depth/model.sdf` (depth only) |
+| `crazyflie_model/crazyflie/` (whole folder) | `$PX4/Tools/simulation/gz/models/crazyflie/` |
+| `crazyflie_model/4022_gz_crazyflie` | `$PX4/ROMFS/px4fmu_common/init.d-posix/airframes/4022_gz_crazyflie` |
+
+The two X500 SDFs are alternative payload configs — copy whichever matches the `agent_mass` you set in the `x500_depth.yaml` file.
 
 ### Adding ground-truth odometry to a new Gazebo drone model
 
