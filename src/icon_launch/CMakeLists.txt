@@ -3,8 +3,16 @@ project(icon_launch)
 
 find_package(ament_cmake REQUIRED)
 
-install(DIRECTORY launch config
+install(DIRECTORY 
+  launch 
+  config
   DESTINATION share/${PROJECT_NAME}
+)
+
+# Python adapter nodes — installed to lib/ so `ros2 run` / launch can exec them.
+install(PROGRAMS
+  scripts/multiranger_scan_to_cloud.py
+  DESTINATION lib/${PROJECT_NAME}
 )
 
 ament_package()

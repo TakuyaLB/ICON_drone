@@ -20,6 +20,7 @@ namespace utilities
     loadPathPlannerParams(params, node);
     loadSFCParams(params, node);
     loadGeoCtrlParams(params, node);
+    loadMapVisParams(params, node);
     return params;
   }
 
@@ -32,7 +33,7 @@ namespace utilities
     params.tunning_params.global_plan_freq = node->get_parameter("global_plan_freq").as_double();
     params.tunning_params.use_local_map = node->get_parameter("use_local_map").as_bool();
     params.tunning_params.target_reached_tolerance = node->get_parameter("target_reached_tolerance").as_double();
-    params.tunning_params.use_FUEL_flag = node->get_parameter("use_FUEL_flag").as_bool();
+    params.tunning_params.use_high_level_control = node->get_parameter("use_high_level_control").as_bool();
     params.tunning_params.MPC_safety_margin = node->get_parameter("MPC_safety_margin").as_double();
     params.tunning_params.timeout_map_init = node->get_parameter("timeout_map_init").as_double();
     params.tunning_params.timeout_global_planner_ms = node->get_parameter("timeout_global_planner_ms").as_double();
@@ -44,12 +45,23 @@ namespace utilities
     params.tunning_params.dynamic_obs_inflation = getVectorParam(node, "dynamic_obs_inflation");
     params.tunning_params.global_planner_choice = node->get_parameter("global_planner_choice").as_string();
     params.tunning_params.local_planner_choice = node->get_parameter("local_planner_choice").as_string();
+    params.tunning_params.init_hover_pos_and_yaw = getVectorParam(node, "init_hover_pos_and_yaw").head<4>();
   }
 
   void loadSysParams(AllParams& params, rclcpp::Node* node)
   {
     params.sys_params.g = node->get_parameter("g").as_double();
-    params.sys_params.agent_mass = node->get_parameter("agent_mass").as_double();
+    // agent_mass = bare frame + each mounted deck when a build-up is provided (e.g. Crazyflie: bare_mass + flow_deck + multiranger_deck); otherwise use agent_mass directly (e.g. x500).
+    if (node->has_parameter("bare_mass")) {
+      double mass = node->get_parameter("bare_mass").as_double();
+      if (node->get_parameter("flow_deck").as_bool())
+        mass += node->get_parameter("flow_deck_mass").as_double();
+      if (node->get_parameter("multiranger_deck").as_bool())
+        mass += node->get_parameter("multiranger_deck_mass").as_double();
+      params.sys_params.agent_mass = mass;
+    } else {
+      params.sys_params.agent_mass = node->get_parameter("agent_mass").as_double();
+    }
     params.sys_params.agent_size = node->get_parameter("agent_size").as_double();
     params.sys_params.max_thrust = node->get_parameter("max_thrust").as_double();
     params.sys_params.state_dim = static_cast<int>(node->get_parameter("state_dim").as_int());
@@ -60,7 +72,7 @@ namespace utilities
     const int equilib_yaw_intervals = static_cast<int>(node->get_parameter("equilib_yaw_intervals").as_int());
     params.sys_params.equilib_yaw_interval = 2 * M_PI / equilib_yaw_intervals;
     const double sampling_time = params.sys_params.sampling_time =
-      node->get_parameter("sampling_time").as_double();
+      1.0 / node->get_parameter("ctrl_freq").as_double();
     const int num_intervals = params.sys_params.discretization_integration_num_intervals =
       static_cast<int>(node->get_parameter("discretization_integration_num_intervals").as_int());
 
@@ -328,6 +340,29 @@ namespace utilities
     params.geo_ctrl_params.kx = load_vec3("geo_hover_kx", params.geo_ctrl_params.kx);
     params.geo_ctrl_params.kv = load_vec3("geo_hover_kv", params.geo_ctrl_params.kv);
     params.geo_ctrl_params.kR = load_vec3("geo_hover_kR", params.geo_ctrl_params.kR);
+  }
+
+  void loadMapVisParams(AllParams& params, rclcpp::Node* node)
+  {
+    // get_parameter_or falls back to the struct defaults when the YAML key is absent,
+    // so configs that omit a key (or future drone types) keep working.
+    auto& p = params.map_vis_params;
+    p.fx = node->get_parameter_or("map_ros/fx", p.fx);
+    p.fy = node->get_parameter_or("map_ros/fy", p.fy);
+    p.cx = node->get_parameter_or("map_ros/cx", p.cx);
+    p.cy = node->get_parameter_or("map_ros/cy", p.cy);
+    p.depth_filter_maxdist = node->get_parameter_or("map_ros/depth_filter_maxdist", p.depth_filter_maxdist);
+    p.depth_filter_mindist = node->get_parameter_or("map_ros/depth_filter_mindist", p.depth_filter_mindist);
+    p.depth_filter_margin = node->get_parameter_or("map_ros/depth_filter_margin", p.depth_filter_margin);
+    p.k_depth_scaling_factor = node->get_parameter_or("map_ros/k_depth_scaling_factor", p.k_depth_scaling_factor);
+    p.skip_pixel = node->get_parameter_or("map_ros/skip_pixel", p.skip_pixel);
+    p.esdf_slice_height = node->get_parameter_or("map_ros/esdf_slice_height", p.esdf_slice_height);
+    p.visualization_truncate_height = node->get_parameter_or("map_ros/visualization_truncate_height", p.visualization_truncate_height);
+    p.visualization_truncate_low = node->get_parameter_or("map_ros/visualization_truncate_low", p.visualization_truncate_low);
+    p.show_occ_time = node->get_parameter_or("map_ros/show_occ_time", p.show_occ_time);
+    p.show_esdf_time = node->get_parameter_or("map_ros/show_esdf_time", p.show_esdf_time);
+    p.show_all_map = node->get_parameter_or("map_ros/show_all_map", p.show_all_map);
+    p.frame_id = node->get_parameter_or("map_ros/frame_id", p.frame_id);
   }
 
 } // namespace utilities

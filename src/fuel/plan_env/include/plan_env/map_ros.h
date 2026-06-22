@@ -41,6 +41,17 @@ namespace fast_planner
                            const nav_msgs::msg::Odometry::ConstSharedPtr& pose);
     void cloudPoseCallback(const sensor_msgs::msg::PointCloud2::ConstSharedPtr& msg,
                            const nav_msgs::msg::Odometry::ConstSharedPtr& pose);
+    // For Crazyflie: Layer 1: standard raycasting — one horizontal point per beam at drone altitude.
+    // Outputs az_out (beam azimuths in body frame) and hit_range_out for Layer 2.
+    void buildBeamRays(const pcl::PointCloud<pcl::PointXYZ>::Ptr& raw,
+                       const Eigen::Matrix3d& camera_r,
+                       pcl::PointCloud<pcl::PointXYZ>& cloud_world,
+                       std::vector<double>& az_out,
+                       std::vector<double>& hit_range_out);
+    //  For Crazyflie: Layer 2: after inputPointCloud, propagate each drone-altitude voxel's state to all z-neighbours in the same (x,y) column, making a 2D-in-3D map.
+    void propagateZColumns(const std::vector<double>& az,
+                           const std::vector<double>& hit_range,
+                           const Eigen::Matrix3d& camera_r);
     void updateESDFCallback();
     void visCallback();
     void visDistCallback();
@@ -75,7 +86,7 @@ namespace fast_planner
     SynchronizerImagePose sync_image_pose_;
     SynchronizerCloudPose sync_cloud_pose_;
 
-    rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr map_local_pub_, map_local_inflate_pub_, esdf_pub_, map_all_pub_, map_dist_pub_, map_local_dist_pub_, unknown_pub_, depth_pub_;
+    rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr map_local_pub_, map_local_inflate_pub_, esdf_pub_, map_all_pub_, map_dist_pub_, map_local_dist_pub_, unknown_pub_, depth_pub_, cloud_vis_pub_;
     rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr local_occ_pub_, local_dist_pub_;
     rclcpp::Publisher<visualization_msgs::msg::Marker>::SharedPtr update_range_pub_;
     rclcpp::TimerBase::SharedPtr esdf_timer_, vis_timer_, vis_dist_timer_, vis_unknown_timer_, vis_local_timer_;
@@ -92,6 +103,11 @@ namespace fast_planner
     double visualization_truncate_height_, visualization_truncate_low_;
     bool show_esdf_time_, show_occ_time_;
     bool show_all_map_;
+    bool clear_beam_misses_;           // clear free space along multi-ranger beams that miss
+    int beam_naz_;                     // multiranger horizontal beam count (from map_ros/beam_naz)
+    double beam_az_min_, beam_az_max_; // azimuth bounds in rad (from map_ros/beam_az_*)
+    int beam_az_fan_rays_;             // horizontal fan: number of rays per beam (1 = single ray)
+    double beam_az_half_spread_;       // horizontal fan: half-spread in radians
 
     // data
     // flags of map state

@@ -1,5 +1,7 @@
 #include "controller_manager/topic_manager.h"
 
+#include <stdexcept>
+
 namespace ctrl_manager
 {
   TopicManager::TopicManager(std::shared_ptr<rclcpp::Node> node) : node_(node)
@@ -12,16 +14,23 @@ namespace ctrl_manager
       "/odom", rclcpp::QoS(10),
       std::bind(&TopicManager::px4OdomCallback, this, std::placeholders::_1));
 
-    std::string gazebo_odom_topic;
-    node_->get_parameter_or("gazebo_odom_topic", gazebo_odom_topic,
-                            std::string("/model/x500_depth_0/odometry"));
-    gazebo_odom_sub_ = node_->create_subscription<nav_msgs::msg::Odometry>(
-      gazebo_odom_topic, rclcpp::QoS(10),
-      std::bind(&TopicManager::gazeboOdomCallback, this, std::placeholders::_1));
-
-    node_->get_parameter_or("controller_use_gazebo_odom", controller_use_gazebo_odom_, true);
+    // Fail safe: when unconfigured, use onboard EKF odom (works on hardware).
+    node_->get_parameter_or("controller_use_gazebo_odom", controller_use_gazebo_odom_, false);
     RCLCPP_INFO(node_->get_logger(), "[TopicManager] odom source: %s",
                 controller_use_gazebo_odom_ ? "Gazebo ground-truth" : "PX4 EKF2");
+
+    // Only subscribe to Gazebo odom when we actually consume it (sim).
+    if (controller_use_gazebo_odom_) {
+      std::string gazebo_odom_topic;
+      if (!node_->get_parameter("gazebo_odom_topic", gazebo_odom_topic)) {
+        RCLCPP_FATAL(node_->get_logger(),
+                     "controller_use_gazebo_odom=true but gazebo_odom_topic is not set");
+        throw std::runtime_error("missing required parameter gazebo_odom_topic");
+      }
+      gazebo_odom_sub_ = node_->create_subscription<nav_msgs::msg::Odometry>(
+        gazebo_odom_topic, rclcpp::QoS(10),
+        std::bind(&TopicManager::gazeboOdomCallback, this, std::placeholders::_1));
+    }
 
     thrust_omega_pub_ = node_->create_publisher<quadrotor_msgs::msg::ThrustAndOmega>(
       "/ctrl_cmd/thrust_omega", rclcpp::QoS(10).reliable());
@@ -109,8 +118,6 @@ namespace ctrl_manager
     std::lock_guard<std::mutex> lock(task_mutex_);
     Eigen::VectorXd px4_odom = convertToState(px4_odom_);
     Eigen::VectorXd gazebo_odom = convertToState(gazebo_odom_);
-    // RCLCPP_INFO_STREAM_NODE("gz odom " << gazebo_odom.format(Eigen::IOFormat(3, Eigen::DontAlignCols, ",", ",", "", "")));
-    // RCLCPP_INFO_STREAM_NODE("px4 odom " << px4_odom.format(Eigen::IOFormat(3, Eigen::DontAlignCols, ",", ",", "", "")));
     RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 10000, "gz odom: (%.2f, %.2f, %.2f), (%.2f, %.2f, %.2f), (%.2f, %.2f, %.2f), (%.2f, %.2f, %.2f)",
                          gazebo_odom(0), gazebo_odom(1), gazebo_odom(2),
                          gazebo_odom(3), gazebo_odom(4), gazebo_odom(5),
@@ -119,6 +126,7 @@ namespace ctrl_manager
                          px4_odom(0), px4_odom(1), px4_odom(2),
                          px4_odom(3), px4_odom(4), px4_odom(5),
                          px4_odom(6), px4_odom(7), px4_odom(8), px4_odom(9), px4_odom(10), px4_odom(11));
+    // Return only [pos, velocity, Euler angles] (indices 0..8). The body-frame angular velocity (9..11) is not in use.
     return controller_use_gazebo_odom_ ? gazebo_odom.head<9>() : px4_odom.head<9>();
   }
 
@@ -132,17 +140,23 @@ namespace ctrl_manager
     thrust_omega_pub_->publish(msg);
   }
 
+  // Pack an OdomWorld into the 12-D state vector.
+  //   [0..2]  position (world ENU)
+  //   [3..5]  linear velocity (world ENU)
+  //   [6..8]  orientation as roll, pitch, yaw (Euler angles, rad) (world ENU)
+  //   [9..11] BODY-frame angular velocity = gyro rates (p, q, r) — NOT Euler-angle rates.
+  // Only the first 9 are consumed by the controller (getOdom() returns head<9>()); 9..11 are populated for logging/future use only.
   Eigen::VectorXd TopicManager::convertToState(const ctrl_manager::OdomWorld& odom_world) const
   {
     Eigen::VectorXd odom_vec(12);
-    odom_vec.head<3>() = odom_world.odom_pos;     // position
-    odom_vec.segment<3>(3) = odom_world.odom_vel; // velocity
+    odom_vec.head<3>() = odom_world.odom_pos;     // position (world ENU)
+    odom_vec.segment<3>(3) = odom_world.odom_vel; // linear velocity (world ENU)
     Eigen::Matrix3d rot_matrix = odom_world.odom_orient.toRotationMatrix();
     Eigen::Vector3d yaw_pitch_roll = rot_matrix.canonicalEulerAngles(2, 1, 0);
     Eigen::Vector3d roll_pitch_yaw =
       Eigen::Vector3d{yaw_pitch_roll(2), yaw_pitch_roll(1), yaw_pitch_roll(0)};
-    odom_vec.segment<3>(6) = roll_pitch_yaw;
-    odom_vec.segment<3>(9) = odom_world.odom_angular_rate; // angular rates
+    odom_vec.segment<3>(6) = roll_pitch_yaw;               // Euler angles (rad)
+    odom_vec.segment<3>(9) = odom_world.odom_angular_rate; // body-frame gyro rates (p,q,r), unused
     return odom_vec;
   }
 

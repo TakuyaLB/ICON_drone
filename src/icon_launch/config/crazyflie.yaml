@@ -1,6 +1,26 @@
 
 # Crazyflie 2.1 with flow deck + multi-ranger
 # Compare with x500_depth.yaml — changed values are marked [CF]
+#
+# NOTE: every key here OVERRIDES the same key in shared_params.yaml 
+#
+# ── SINGLE-FILE LAYOUT (sim + hardware together) ───────────────────────────────
+# The file is ordered top-to-bottom in three clearly-bannered sections:
+#   1. SHARED      — physical/gains/map/sensor/algorithm params used by BOTH sim and hardware (everything from here down to the SIM-ONLY banner).
+#   2. SIM-ONLY    — gz_* Gazebo bringup keys + the sim topic SOURCES (used only in gz_sim mode; ignored on hardware).
+#   3. HARDWARE    — deployment + connectivity params used only in hardware_crazyflie mode.
+#
+# The `hw_` PREFIX is how one file carries two values for the same logical setting:
+# e.g. `odometry_topic` (the SIM source, in the SIM-ONLY section) vs `hw_odometry_topic` (the real Crazyflie topic, in the HARDWARE section). In hardware_crazyflie mode the launch reads the `hw_*` variant and falls back to the unprefixed sim one otherwise (see icon_core.launch.py). So when changing a topic/source, edit the variant for the mode you run.
+# NOTE: map/sensor/exploration params (sdf_map/*, map_ros/*, exploration/* …) are SHARED — they live in section 1, NOT under SIM, even though they sit lower in the file.
+# (Future option: split into per-mode files and drop the prefix)
+#
+# NOTE: crazyswarm2 connection/firmware params live in a SEPARATE file (crazyflie_hw_crazyswarm2.yaml) — it is consumed by the external crazyflie_server node with a different schema, so it is intentionally not merged here.
+# ───────────────────────────────────────────────────────────────────────────────
+
+# =========================================================================
+# SHARED — used in BOTH sim and hardware (controller, system, map, exploration)
+# =========================================================================
 
 # performance tuning parameters
 zero_threshold: 1e-6
@@ -10,12 +30,12 @@ local_map_update_freq: 10.0
 global_plan_freq: 1.0
 use_local_map: true
 target_reached_tolerance: 0.2          # [CF] tighter: 0.3 → 0.2 (smaller drone, smaller space)
-use_FUEL_flag: false
+use_high_level_control: false
 MPC_safety_margin: 0.05
 timeout_map_init: 1.0
 timeout_global_planner_ms: 15.0
 timeout_local_planner_ms: 5.0
-timeout_sfc_ms: 2.0
+timeout_sfc_ms: 2.0                     # [CF] 10.0 → 2.0 (smaller map)
 timeout_governor_ms: 2.0
 timeout_controller_ms: 50.0
 max_poll_failures: 5
@@ -24,16 +44,24 @@ global_planner_choice: "rrt"
 local_planner_choice: "rrt"
 
 # system parameters
-g: 9.81
-agent_mass: 0.027                       # [CF] 2.66 → 0.027 kg (27 g)
+
+# --- mass build-up (kg) ---
+# agent_mass is NOT set here: it is computed in nodes that use agent_mass as:
+#   bare_mass + (flow_deck ? flow_deck_mass : 0) + (multiranger_deck ? multiranger_deck_mass : 0)
+# Toggle a deck below and the controller mass follows. (For sim, the Gazebo SDF is fixed at both-decks; toggling off a deck is mainly for hardware fit-out.)
+bare_mass: 0.029                        # [CF] Crazyflie 2.1 bare frame — datasheet 29 g
+flow_deck: true                         # optical flow + down ToF (positioning)
+flow_deck_mass: 0.0016                  # [CF] Flow deck v2 — datasheet 1.6 g
+multiranger_deck: true                  # 4× horizontal + up ToF (obstacle avoidance)
+multiranger_deck_mass: 0.0023           # [CF] Multi-ranger deck — datasheet 2.3 g
+# → both decks: 29 + 1.6 + 2.3 = 32.9 g
+
 agent_size: 0.05                        # [CF] 0.246 → 0.05 m (motor-to-motor ~92 mm)
-max_thrust: 0.352                       # [CF] 34.192 → 0.352 N (4 × motorConstant × maxRotVelocity²)
-state_dim: 9
-ctrl_input_dim: 4
-equilib_dim: 4
-equilib_yaw_intervals: 36
-sampling_time: 0.05
-discretization_integration_num_intervals: 200
+
+# max_thrust here is only for simulation. It is the controller's LINEAR thrust-model normalization, defined so hover lands at T_normalized = m*g/max_thrust ≈ 0.74 (see 4022_gz_crazyflie).
+# It is NOT the motor's physical peak (~0.576 N, which lives in the SDF motorConstant); the motors are quadratic, so the literal peak would mis-place hover.
+# Calibrated for the 32.9 g both-decks mass: 0.0329*9.81/0.74 ≈ 0.436.
+max_thrust: 0.436
 
 # constraints
 ctrl_input_min: [-0.27, -3.14, -3.14, -1.0]   # [CF] thrust: -25.30 → -0.27
@@ -58,12 +86,21 @@ max_iter_PathFG:           50
 lower_dsm_bound_PathFG:    0.0
 upper_dsm_bound_PathFG:    1.0
 
+# geometric controller gains — used for hover / go-to-target (getGeoCommand).
+# kx/kv are FORCE gains [N/m, N·s/m]; effective acceleration = kx/mass.
+# Tuning rule: target bandwidth ωn [rad/s] and damping ratio ζ → kx = ωn²·mass, kv = 2·ζ·ωn·mass.
+# Current values target ωn≈1.2 rad/s, ζ≈1.07 (slightly overdamped) for the 32.9 g Crazyflie.
+# kR [rad/s per rad] feeds PX4's rate loop; kinematic, does not scale with mass.
+geo_hover_kx: [0.05, 0.05, 0.06]
+geo_hover_kv: [0.087, 0.087, 0.10]
+geo_hover_kR: [8.0, 8.0, 4.0]
+
 # path planner parameters
 pot_field_step_size: 0.1
 pot_field_smoothing_radius: 0.5
 pot_field_influence_margin: 0.8        # [CF] 1.5 → 0.8 (smaller space)
 pot_field_static_safety_margin: 0.1   # [CF] 0.2 → 0.1
-pot_field_circulation_gain: 0.4
+pot_field_circulation_gain: 0.4 # cannot be negative
 pot_field_max_iter: 1000
 
 astar_resolution: 0.15                 # [CF] 0.3 → 0.15 (finer grid for smaller space)
@@ -71,18 +108,18 @@ astar_lambda_heu: 1000.0
 astar_max_search_time: 0.01
 astar_allocate_num: 10000000
 dyna_obs_clearance_radius: 0.15        # [CF] 0.30 → 0.15
-astar_safety_margin: 0.05
+astar_safety_margin: 0.05 # safety margin (m)
 astar_clearance_weight: 2000.0
 astar_clearance_cap: 100000.0
 astar_clearance_decay_rate: 0.9
 
 # RRT / RRT* parameters
 rrt_range: 0.7                         # [CF] 1.0 → 0.7 m step size (smaller space)
-rrt_goal_bias: 0.05
-rrt_goal_radius: 0.1
-rrt_resolution: 0.1
-rrt_safety_margin: 0.05
-rrt_simplify_path: true
+rrt_goal_bias: 0.05           # probability of sampling the goal [0,1]
+rrt_goal_radius: 0.1          # tolerance around the goal (m)
+rrt_resolution: 0.1           # collision-checking resolution (m)
+rrt_safety_margin: 0.05        # safety margin (m)
+rrt_simplify_path: true       # run OMPL path simplification (shortcut + smooth)
 
 # safe flight corridor parameters
 sfc_algorithm: 1
@@ -103,21 +140,11 @@ sfc_box_max_vel: 2.5                  # [CF] 5.0 → 2.5
 sfc_box_max_acc: 1.5                  # [CF] 3.0 → 1.5
 sfc_use_local_map: true
 
-# --- launch / connectivity parameters (read by Python launch via yaml.safe_load) ---
-gz_world: baylands
-gz_airframe: crazyflie
-gz_model: crazyflie_0
-gz_bridge_topics:
-  - "/model/crazyflie_0/odometry@nav_msgs/msg/Odometry@gz.msgs.Odometry"
-  - "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"
-  - "/multiranger/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked"
-
-odometry_topic: /model/crazyflie_0/odometry
-sensor_pose_topic: /model/crazyflie_0/odometry
+# --- SHARED: sensor pipeline I/O (converter output + map_ros inputs; identical in sim & hardware) ---
 depth_topic: /no_depth
-cloud_topic: /multiranger/points
-gazebo_odom_topic: /model/crazyflie_0/odometry
-controller_use_gazebo_odom: false   # true = Gazebo ground-truth odom; false = PX4 EKF2 odom
+# cloud_topic: converter OUTPUT (PointCloud2) → map_ros/cloud. No longer a gz topic.
+cloud_topic: /multiranger/cloud
+multiranger_min_range_m: 0.0           # set > 0 to filter floor-bounce artifacts (only needed if phantom obstacles appear during flight)
 
 map_ros/sensor_mode: lidar             # depth | lidar | both (crazyflie has multiranger only)
 map_ros/cx: 321.04638671875
@@ -125,34 +152,54 @@ map_ros/cy: 243.44969177246094
 map_ros/fx: 387.229248046875
 map_ros/fy: 387.229248046875
 
-sdf_map/map_size_x: 10.0
-sdf_map/map_size_y: 10.0
-sdf_map/map_size_z: 2.5
-sdf_map/box_min_z: -0.1
+sdf_map/map_size_x: 4.0
+sdf_map/map_size_y: 6.0
+sdf_map/map_size_z: 2.0
+sdf_map/box_min_z: 0.0
 
 max_vel: 0.3                           # [CF] 0.4 → 0.3 m/s
 max_acc: 0.3                           # [CF] 0.4 → 0.3 m/s²
 traj_server/init_x: 0.0
 traj_server/init_y: 0.0
 traj_server/init_z: 0.0
+init_hover_pos_and_yaw: [1.0, 1.0, 1.2, 0.0]  # [x, y, z, yaw_rad] — where drone hovers on init
 
-# --- per-drone FUEL exploration params ([CF] overrides from x500 defaults) ---
+# --- per-drone exploration params ([CF] overrides from x500 defaults) ---
 sdf_map/resolution: 0.10              # [CF] 0.15 → 0.10
 sdf_map/local_map_size_x: 2.0        # [CF] 3.0 → 2.0
 sdf_map/local_map_size_y: 2.0
 sdf_map/local_map_size_z: 2.0
 sdf_map/obstacles_inflation: 0.15    # [CF] 0.3 → 0.15
 sdf_map/local_bound_inflate: 0.1     # [CF] 0.2 → 0.1
-sdf_map/ground_height: -0.5          # [CF] -1.0 → -0.5
-sdf_map/p_hit: 0.80                  # [CF] 0.65 → 0.80
-sdf_map/p_miss: 0.35
+sdf_map/ground_height: 0.0           # [CF] 
+# Footprint clearing: each update, seed UNKNOWN voxels within this radius of the drone as FREE (the drone is provably there). Bootstraps frontier exploration with the sparse multiranger. 0 = off. Keep small so it never clears real obstacles.
+sdf_map/footprint_clear_radius: 0.1
+sdf_map/p_hit: 0.95                  # [CF] 0.65→0.80→0.95: single ToF hit occupies from any prior state (logit(p_min)+logit(p_hit)>logit(p_occ))
+sdf_map/p_miss: 0.2                  # [CF] 0.35 -> 0.2 frees space faster with sparse ranger
 sdf_map/p_min: 0.12
-sdf_map/p_max: 0.90
+sdf_map/p_max: 0.97                  # [CF] 0.90→0.97: confirmed obstacle needs ≥2 miss cycles to clear, not 1
 sdf_map/p_occ: 0.70                  # [CF] 0.80 → 0.70
 sdf_map/min_ray_length: 0.10         # [CF] 0.5 → 0.10
-sdf_map/max_ray_length: 3.49         # [CF] 4.5 → 3.49
-map_ros/depth_filter_maxdist: 3.49   # [CF] 5.0 → 3.49
+# ⚠️ MULTIRANGER INVARIANT: keep sdf_map/max_ray_length == map_ros/depth_filter_maxdist (both 2.0).
+# In the clear_beam_misses_ path they are one quantity (the sensor's usable max range), read from
+# two keys. ANY mismatch silently erases obstacles:
+#   depth_filter_maxdist > max_ray_length → a hit between them is truncated to max_ray_length and
+#       marked FREE (obstacle lost).
+#   depth_filter_maxdist < max_ray_length → a real return between them is DROPPED → that beam becomes
+#       a "miss" and the ray is cleared straight THROUGH the obstacle out to max_ray_length.
+# If you change one, change the other. (x500/depth path doesn't use clear_beam_misses_, so this
+# equality is a crazyflie-only requirement.)
+sdf_map/max_ray_length: 2.0        # [CF] capped at 2.0m (VL53L1x accuracy degrades past 2m; 3.49m HW max handled by converter inf-drop). MUST equal map_ros/depth_filter_maxdist (see invariant above).
+map_ros/depth_filter_maxdist: 2.0  # [CF] MUST equal sdf_map/max_ray_length (see invariant above): any mismatch erases obstacles in the gap between the two values.
 map_ros/depth_filter_mindist: 0.05   # [CF] 0.2 → 0.05
+# [CF] Full per-beam mapping: clear free space along EVERY multiranger beam, out to its hit range or (on a miss) to max range. Without this a sparse ranger leaves open space UNKNOWN, which the pessimistic ESDF renders as occupied. Off for x500.
+map_ros/clear_beam_misses: true
+# [CF] Horizontal beam geometry — one single-point ToF sensor per direction, faithful to the real multi-ranger (no vertical fan). Must match the <horizontal> <scan> config in crazyflie/model.sdf if the beam count/angle range changes.
+map_ros/beam_naz: 4              # horizontal beam count (<horizontal> <samples>)
+map_ros/beam_az_min: -3.14159265 # horizontal min_angle (rad)
+map_ros/beam_az_max:  1.57079633 # horizontal max_angle (rad, = pi/2)
+map_ros/beam_az_fan_rays: 9             # [CF] fan rays per beam (1=single, odd=symmetric around boresight)
+map_ros/beam_az_half_spread_deg: 5.0   # [CF] conservative sub-FOV: ±5° of the 13.5° half-angle; edges stay UNKNOWN
 map_ros/visualization_truncate_height: 2.5   # [CF] 10.09 → 2.5
 map_ros/visualization_truncate_low: -0.5     # [CF] -2.0 → -0.5
 exploration/refined_radius: 3.0      # [CF] 5.0 → 3.0
@@ -176,3 +223,54 @@ search/resolution_astar: 0.02       # [CF] 0.025 → 0.02
 search/margin: 0.1                  # [CF] 0.2 → 0.1
 astar/resolution_astar: 0.15        # [CF] 0.2 → 0.15
 optimization/dist0: 0.4             # [CF] 0.7 → 0.4
+
+# =========================================================================
+# SIM-ONLY — Gazebo launch/connectivity (used only in gz_sim mode)
+# =========================================================================
+# gz_* keys configure the Gazebo bringup. The *_topic / controller_use_gazebo_odom keys below
+# are the SIM sources; in hardware_crazyflie mode they are overridden by the hw_* keys in the
+# HARDWARE section (launch reads hw_* with fallback to these — see icon_core.launch.py).
+gz_world: baylands
+gz_airframe: crazyflie
+gz_model: crazyflie_0
+gz_bridge_topics:
+  - "/model/crazyflie_0/odometry@nav_msgs/msg/Odometry@gz.msgs.Odometry"
+  - "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"
+  # Multi-ranger as LaserScan — the SAME contract the real cflib driver emits on /scan. The gz gpu_lidar (<topic>multiranger</topic> in crazyflie/model.sdf)
+  # publishes gz.msgs.LaserScan on its base topic; bridge THAT, not /points, so sim and hardware are byte-identical upstream of multiranger_scan_to_cloud.
+  - "/multiranger@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan"
+
+odometry_topic: /model/crazyflie_0/odometry
+sensor_pose_topic: /model/crazyflie_0/odometry
+# scan_topic: raw LaserScan into the converter. Sim = bridged gz topic above;
+# real hardware overrides this to the cflib driver's /scan (or <prefix>/scan).
+# Its presence is what makes icon_core launch multiranger_scan_to_cloud.
+scan_topic: /multiranger
+gazebo_odom_topic: /model/crazyflie_0/odometry
+controller_use_gazebo_odom: true # Simulation only: true = Gazebo ground-truth odom; false = PX4 EKF2 odom. Ignored on hardware.
+
+
+# =========================================================================
+# HARDWARE-ONLY — deployment + connectivity (used only in hardware_crazyflie mode)
+# =========================================================================
+# Robot name must match the key in crazyflie_hw_crazyswarm2.yaml 'robots:' section.
+cf_name: crazyflie_real
+# NOTE: the radio URI is NOT set here — it lives in crazyflie_hw_crazyswarm2.yaml (robots.<cf_name>.uri), which is what crazyflie_server actually reads.
+#
+# cflib_command_node startup behaviour (both control modes):
+#   The drone HOLDS on the ground (motors off, streaming nothing) until you call the
+#   icon_takeoff service. There is no firmware high-level takeoff and no airborne /
+#   handover detection — once the go is given, the firmware is armed and the drone flies
+#   straight off our own control command:
+#     ros2 service call /crazyflie_real/icon_takeoff std_srvs/srv/Trigger
+#   high-level mode (use_high_level_control:=true) → streams FullState to firmware Mellinger.
+#   controller_manager mode (false)                → streams cmd_vel_legacy to firmware PID.
+# thrust_unlock_s: controller_manager mode only — seconds of zero-thrust idle setpoints
+# streamed on takeoff to release the firmware legacy-commander thrust lock.
+thrust_unlock_s: 0.5
+# Hardware odometry topics: crazyflie_server cflib backend publishes to /crazyflie_real/odom.
+# cflib_odom_node relays this to /odom.
+# Map building reads directly from crazyflie_real/odom (override odometry_topic below).
+hw_odometry_topic: /crazyflie_real/odom
+hw_scan_topic: /crazyflie_real/scan
+

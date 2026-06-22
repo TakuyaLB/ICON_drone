@@ -1,6 +1,6 @@
-# Fixed FUEL algorithm constants — same for all drone types.
+# Fixed algorithm constants — same for all drone types.
 # These are properties of the algorithm, not the drone.
-# Per-drone overrides go in the drone YAML (e.g. x500_depth.yaml, crazyflie.yaml).
+# A drone can override any of these parameters by re-declaring it in its own YAML.
 
 map_ros/depth_filter_margin:        2
 map_ros/k_depth_scaling_factor:     1000.0
@@ -23,7 +23,7 @@ fsm/thresh_replan2:                 0.5
 fsm/thresh_replan3:                 1.5
 fsm/replan_time:                    0.2
 
-# Internal FUEL A* path searcher (different from ICON's own A* path planner params)
+# Exploration's A* path planner (different from controller_manager's A* path planner params)
 astar/lambda_heu:                   10000.0
 astar/allocate_num:                 1000000
 astar/max_search_time:              0.001
@@ -97,3 +97,12 @@ bspline/limit_ratio:                1.1
 
 traj_server/time_forward:           1.5
 traj_server/pub_traj_id:            4
+
+
+# ------ system / model-structure constants (drone-invariant) ------
+g: 9.81 # gravitational acceleration
+state_dim: 9
+ctrl_input_dim: 4
+equilib_dim: 4
+equilib_yaw_intervals: 36
+discretization_integration_num_intervals: 200 # the larger, the more accurate

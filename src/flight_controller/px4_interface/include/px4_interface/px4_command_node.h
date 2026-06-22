@@ -55,7 +55,7 @@ private:
   double agent_mass_;
   double max_thrust_;
   double g_;
-  bool use_FUEL_flag_;
+  bool use_high_level_control_;
   bool exploration_triggered_ = false;
 
   px4_msgs::msg::TrajectorySetpoint traj_setpoint_msg_;

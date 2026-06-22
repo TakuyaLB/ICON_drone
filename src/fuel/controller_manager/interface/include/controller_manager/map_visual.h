@@ -27,7 +27,8 @@ class VoxelMap;
 class MapVisual
 {
 public:
-  MapVisual(std::shared_ptr<rclcpp::Node>& node, std::shared_ptr<VoxelMap>& global_map, std::shared_ptr<VoxelMap>& local_map);
+  MapVisual(std::shared_ptr<rclcpp::Node>& node, std::shared_ptr<VoxelMap>& global_map, std::shared_ptr<VoxelMap>& local_map,
+            const utilities::MapVisParams& vis_params);
   ~MapVisual();
   void init();
 
@@ -57,6 +58,7 @@ private:
 
   std::shared_ptr<VoxelMap> map_;
   std::shared_ptr<VoxelMap> local_map_;
+  utilities::MapVisParams vis_params_;
   // may use ExactTime?
   typedef message_filters::sync_policies::ApproximateTime<sensor_msgs::msg::Image, nav_msgs::msg::Odometry>
     SyncPolicyImagePose;

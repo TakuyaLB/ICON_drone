@@ -27,5 +27,6 @@ namespace utilities
   void loadPathPlannerParams(AllParams& params, rclcpp::Node* node);
   void loadSFCParams(AllParams& params, rclcpp::Node* node);
   void loadGeoCtrlParams(AllParams& params, rclcpp::Node* node);
+  void loadMapVisParams(AllParams& params, rclcpp::Node* node);
 
 } // namespace utilities

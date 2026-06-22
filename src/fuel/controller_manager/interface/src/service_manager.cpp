@@ -69,6 +69,9 @@ namespace ctrl_manager
 
       map_param.local_map_size_ = Eigen::Vector3d(response->local_map_size.x, response->local_map_size.y, response->local_map_size.z);
 
+      map_param.obstacles_inflation_ = response->obstacles_inflation;
+      map_param.local_bound_inflate_ = response->local_bound_inflate;
+
       // store the map_param in the voxel_map_ptr
       voxel_map_ptr->map_params_ = map_param;
 
@@ -80,6 +83,8 @@ namespace ctrl_manager
         lp.clamp_min_log_ = map_param.clamp_min_log_;
         lp.min_occupancy_log_ = map_param.min_occupancy_log_;
         lp.local_map_size_ = map_param.local_map_size_;
+        lp.obstacles_inflation_ = map_param.obstacles_inflation_;
+        lp.local_bound_inflate_ = map_param.local_bound_inflate_;
       }
 
       RCLCPP_INFO(node_->get_logger(), "Map param updated successfully with map_size: [%.2f, %.2f, %.2f]",

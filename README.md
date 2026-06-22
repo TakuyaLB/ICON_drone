@@ -19,6 +19,8 @@ Currently supported drone platforms:
     sudo apt install ros-humble-ros-gzharmonic
     ```
 
+5. *(Crazyflie hardware only)* Install **crazyswarm2** (provides the `crazyflie` package / `crazyflie_server`) following the [Crazyswarm2 installation guide](https://imrclab.github.io/crazyswarm2/installation.html). The simulation and PX4 modes do not need it.
+
 ---
 
 ## Build
@@ -34,10 +36,11 @@ Currently supported drone platforms:
     rosdep install -i --from-path src --rosdistro humble -y
     ```
 
-3. Build:
+3. Build. The `--symlink-install` flag is recommended: it symlinks (rather than copies) non-compiled files — `config/*.yaml`, launch files, Python nodes — into `install/`, so edits to those take effect on the next launch **without rebuilding** (C++ changes still need a rebuild). Tuning the per-drone / shared YAMLs is much faster this way.
     ```sh
-    colcon build
+    colcon build --symlink-install
     ```
+    If you previously built without it, do a clean switch once: `rm -rf build install log && colcon build --symlink-install`.
 
 4. Source the workspace. Add this to your `.bashrc` so every new terminal picks it up automatically:
     ```sh
@@ -66,9 +69,15 @@ ros2 launch icon_launch bringup.launch.py drone_model:=crazyflie
 # X500 on real hardware
 ros2 launch icon_launch bringup.launch.py mode:=hardware_px4
 
+# Crazyflie on real hardware (cflib backend)
+ros2 launch icon_launch bringup.launch.py drone_model:=crazyflie mode:=hardware_crazyflie
+
 # Rebuild and launch in one shot (convenient during development)
-clear && colcon build && ros2 launch icon_launch bringup.launch.py
+# With --symlink-install, YAML/launch edits don't need the rebuild — just relaunch.
+clear && colcon build --symlink-install && ros2 launch icon_launch bringup.launch.py
 ```
+
+`mode` values: `gz_sim` (default) | `hardware_px4` | `hardware_crazyflie`. The clock source is selected automatically from the mode — Gazebo's `/clock` in `gz_sim`, the wall clock on both hardware modes.
 
 ### What happens at launch (simulation)
 
@@ -81,11 +90,34 @@ The launch system does the following automatically, in order:
 5. After 21 s: starts **`ros_gz_bridge`** to relay Gazebo topics into ROS 2.
 6. Starts **`px4_command_node`** — receives MPC thrust/omega commands and sends them to PX4 as attitude setpoints; also handles auto-arm and offboard mode switching.
 7. Starts **`px4_odom_node`** — converts PX4 EKF2 vehicle odometry (`/fmu/out/vehicle_odometry`) to a standard ROS 2 `/odom` topic.
-8. After 50 s: starts all **ICON/FUEL algorithm nodes** (controller_manager, exploration_node, traj_server, waypoint_generator, RViz).
+8. After 50 s: starts all **ICON algorithm nodes** (controller_manager, exploration_node, traj_server, waypoint_generator, RViz).
+
+### What happens at launch (Crazyflie hardware)
+
+`mode:=hardware_crazyflie` runs **no Gazebo, no PX4, no MicroXRCEAgent**. Instead it starts:
+
+1. **`crazyflie_server`** — the crazyswarm2 cflib backend (external package). It connects to the radio and publishes `/<cf_name>/odom` (ENU) and `/<cf_name>/scan` (multi-ranger). The launch sets its **firmware** onboard controller per control mode: in **controller_manager mode** the firmware PID controller (`controller:1`) acts as the onboard inner loop tracking the body-rate setpoints (thrust, omega_x, omega_y, omega_z) from `controller_manager` using the `cmd_vel_legacy` interface; in **high-level mode** (`use_high_level_control: true`) the firmware Mellinger controller (`controller:2`) tracks a trajectory setpoint via the `FullState` interface — traj_server node sends position, velocity, acceleration, yaw and yaw-rate, leaving attitude flat (roll/pitch and their rates = 0), and Mellinger closes the loop. 
+2. **`cflib_command_node`** — converts control output into crazyswarm2 setpoints. Behaviour depends on the control mode (see *Arming and takeoff* below).
+3. **`cflib_odom_node`** — republishes `/<cf_name>/odom` → `/odom` for controller_manager, rotating the body-frame linear velocity into the world frame (position/orientation pass through unchanged).
+4. params: `crazyflie_hw_crazyswarm2.yaml` sets the crazyswarm2 connection params (URI, radio channel, firmware params); `crazyflie.yaml` sets the drone's physical, per-drone, and hardware params (shared algorithm constants live in `shared_params.yaml`).
+
+#### Arming and takeoff
+
+**Both control modes use one explicit takeoff gate.** `cflib_command_node` holds on the ground and **streams nothing** (motors off) until you give the go. After launch, wait until the control command is being published (for controller_manager mode, `/ctrl_cmd/thrust_omega` once the map is ready, ~50 s), then trigger takeoff:
+
+```sh
+ros2 service call /crazyflie_real/icon_takeoff std_srvs/srv/Trigger
+```
+
+This arms the firmware and starts streaming our control command — the drone flies straight off it:
+- **controller_manager mode (`use_high_level_control: false`)** → streams `cmd_vel_legacy` (thrust + body rates) to the firmware PID, climbing to `init_hover_pos_and_yaw`.
+- **high-level mode (`use_high_level_control: true`)** → streams `FullState` (position, velocity, yaw, yaw-rate) from `traj_server` to the firmware Mellinger controller.
+
+(Replace `crazyflie_real` with your `cf_name` if you changed it.)
 
 ### Triggering exploration
 
-Once the drone is armed and hovering, click **2D Nav Goal** in RViz to send a target and start the FUEL exploration algorithm.
+Once the drone is armed and hovering, click **2D Nav Goal** in RViz to send a target and start the exploration.
 
 ### If the drone does not arm
 
@@ -96,12 +128,12 @@ commander mode offboard
 commander arm
 ```
 
-### Switching between FUEL high-level control and MPC low-level control
+### Switching between high-level (trajectory) control and controller_manager low-level control
 
-By default ICON uses its own MPC controller for thrust and angular rate commands. To let PX4 execute high-level position commands from FUEL directly (bypassing the MPC), set in the drone YAML:
+By default ICON uses its own controller_manager for thrust and angular rate commands. To let PX4/Mellinger execute high-level position commands from the exploration/trajectory stack directly (bypassing controller_manager), set in the drone YAML:
 
 ```yaml
-use_FUEL_flag: true
+use_high_level_control: true
 ```
 
 
@@ -110,14 +142,14 @@ use_FUEL_flag: true
 ## Configuration
 
 Per-drone parameters live in `src/icon_launch/config/<drone_model>.yaml`.
-FUEL algorithm constants shared across all drones live in `src/icon_launch/config/fuel_defaults.yaml`.
+Constants shared across all drones live in `src/icon_launch/config/shared_params.yaml`.
 
 | File | Purpose |
 |---|---|
 | `config/x500_depth.yaml` | X500 physical params, map bounds, topics, sensor mode |
 | `config/crazyflie.yaml` | Crazyflie physical params, map bounds, topics, sensor mode |
-| `config/fuel_defaults.yaml` | FUEL algorithm constants (same for all drones — do not put drone-specific values here) |
-| `config/ros2_fuel.rviz` | RViz layout |
+| `config/shared_params.yaml` | Constants shared by all drones (same for all drones — do not put drone-specific values here) |
+| `config/icon.rviz` | RViz layout |
 
 ### Sensor mode
 
@@ -140,10 +172,10 @@ Two odometry sources coexist in simulation and serve different roles:
 
 | Topic | Source | Used by |
 |---|---|---|
-| `/model/<gz_model>/odometry` | Gazebo ground truth — yaw = 0 at spawn | FUEL map building, trajectory server |
+| `/model/<gz_model>/odometry` | Gazebo ground truth — yaw = 0 at spawn | map building, trajectory server |
 | `/odom` | PX4 EKF2 via `px4_odom_node` | MPC controller loop |
 
-PX4 EKF2 initializes heading from the simulated magnetic field, which is non-zero at the baylands world coordinates. Using EKF2 odometry for FUEL causes the initial map to be built at a rotated angle. The drone YAMLs set `odometry_topic` and `sensor_pose_topic` to the Gazebo ground-truth topic to avoid this. When the drone starts navigating, EKF2 odometry eventually converges and the map self-corrects, but starting from ground truth avoids the problem entirely.
+PX4 EKF2 initializes heading from the simulated magnetic field, which is non-zero at the baylands world coordinates. Using EKF2 odometry for map building causes the initial map to be built at a rotated angle. The drone YAMLs set `odometry_topic` and `sensor_pose_topic` to the Gazebo ground-truth topic to avoid this. When the drone starts navigating, EKF2 odometry eventually converges and the map self-corrects, but starting from ground truth avoids the problem entirely.
 
 For hardware, use a properly-fused odometry source (e.g., VIO or flow-fused EKF2) for both roles.
 
@@ -223,7 +255,7 @@ The two X500 SDFs are alternative payload configs — copy whichever matches the
 
 ### Adding ground-truth odometry to a new Gazebo drone model
 
-Add the following plugin to the drone's `.sdf` file to publish Gazebo ground-truth odometry (required for FUEL map building in simulation):
+Add the following plugin to the drone's `.sdf` file to publish Gazebo ground-truth odometry (required for map building in simulation):
 
 ```xml
 <plugin
@@ -251,8 +283,8 @@ gz_bridge_topics:
 |---|---|---|
 | `/odom` | `nav_msgs/Odometry` | converted from PX4 odometry (`/fmu/out/vehicle_odometry`) by `px4_odom_node` |
 | `/odom_rotated` | `nav_msgs/Odometry` | `/odom` with quaternion `[0.5, -0.5, 0.5, -0.5]` applied to orientation |
-| `/pose_rotated` | `geometry_msgs/PoseStamped` | PoseStamped subset of `/odom_rotated` — same rotated pose, no twist, for `sensor_pose_topic` in FUEL. |
-| `/model/x500_depth_0/odometry` | `nav_msgs/Odometry` | Gazebo ground-truth odometry — input to FUEL map and trajectory server |
+| `/pose_rotated` | `geometry_msgs/PoseStamped` | PoseStamped subset of `/odom_rotated` — same rotated pose, no twist, for `sensor_pose_topic`. |
+| `/model/x500_depth_0/odometry` | `nav_msgs/Odometry` | Gazebo ground-truth odometry — input to the map and trajectory server |
 | `/depth_camera` | `sensor_msgs/Image` | depth camera from drone |
 | `/depth_camera/points` | `sensor_msgs/PointCloud2` | depth camera converted to PointCloud2 format |
 | `/lidar_points/points` | `sensor_msgs/PointCloud2` | X500 LiDAR point cloud |
@@ -260,7 +292,7 @@ gz_bridge_topics:
 | `/world/baylands/model/x500_depth_0/link/camera_link/sensor/IMX214/image` | `sensor_msgs/Image` | RGB image |
 | `/world/baylands/model/x500_depth_0/link/base_link/sensor/imu_sensor/imu` | `sensor_msgs/Imu` | IMU data |
 | `/ctrl_cmd/thrust_omega` | `quadrotor_msgs/ThrustAndOmega` | MPC control output sent to `px4_command_node` |
-| `/planning/next_pos_and_yaw` | `quadrotor_msgs/NextPosAndYaw` | FUEL next viewpoint target |
+| `/planning/next_pos_and_yaw` | `quadrotor_msgs/NextPosAndYaw` | exploration next-viewpoint target |
 | `/move_base_simple/goal` | `geometry_msgs/PoseStamped` | Manual navigation goal set via RViz 2D Nav Goal |
 | `/clock` | `rosgraph_msgs/Clock` | Simulation clock from Gazebo — used by `px4_odom_node` to stamp `/odom` headers with sim time |
 
@@ -285,7 +317,7 @@ gz_bridge_topics:
     PX4-Autopilot/ROMFS/px4fmu_common/init.d-posix/airframes/CMakeLists.txt
     ```
     Pick the next available ID (currently up to `4022_gz_crazyflie`). See existing airframe files for the required format (motor layout, EKF2 sensor params, etc.).
-9. `colcon build` and launch with `drone_model:=<new_drone>`.
+9. `colcon build --symlink-install` and launch with `drone_model:=<new_drone>`.
 
 
 ## Debug
@@ -293,3 +325,11 @@ gz_bridge_topics:
 - **ROS domain ID:** If multiple ROS 2 systems are on the same network, make sure `ROS_DOMAIN_ID` is set consistently across all terminals. Nodes on different domain IDs will not see each other's topics.
 
 - **Confirming topics are bridged:** After launch, use `ros2 topic list` and `ros2 topic hz <topic>` to confirm the `ros_gz_bridge` is running and data is flowing from Gazebo.
+
+- **If Gazebo window doesn't show up:** It could be because the prior Gazebo/PX4 sessions are not properly shut down. Run the below commands in a terminal to shut down prior sessions: 
+`pkill -9 -f "gz sim" ; pkill -9 -f "gz_bridge" ; pkill -9 -x gz ; pkill -9 -f "px4_sitl" ; pkill -9 -x px4 ; pkill -9 -f "make px4_sitl" ; pkill -9 -f parameter_bridge ; pkill -9 -f exploration_node ; pkill -9 -f controller_manager ; pkill -9 -f traj_server ; pkill -9 -f waypoint_generator ; pkill -9 -f px4_command_node ; pkill -9 -f px4_odom_node ; pkill -9 -f multiranger_scan ; pkill -9 -x rviz2 ; sleep 1 && echo "All clear"`
+
+- **Manual arm needed (Crazyflie):** `px4_command_node` auto-arm currently does not work for the Crazyflie (no GPS; the optical-flow estimator can't validate a local position while stationary on the ground, so PX4 rejects the external arm command). The x500 auto-arms fine. For now, after launch, arm manually in the PX4 SITL terminal: 
+  ```sh
+  commander arm
+  ```
