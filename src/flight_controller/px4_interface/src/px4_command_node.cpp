@@ -9,11 +9,22 @@ PX4CommandNode::PX4CommandNode()
   agent_mass_(declare_parameter("agent_mass", 2.66)),
   max_thrust_(declare_parameter("max_thrust", 34.192)),
   g_(declare_parameter("g", 9.81)),
-  use_FUEL_flag_(declare_parameter("use_FUEL_flag", false)), // change this to switch between fuel next_viewpoint control and MPC control
-  acknowledged_mode_switch_(false),                          // don't modify this
-  acknowledged_arm_(false)                                   // don't modify this
+  use_high_level_control_(declare_parameter("use_high_level_control", false)), // true = high-level trajectory control (PX4 tracks position cmds); false = controller_manager (MPC/Geometric/LQR)
+  acknowledged_mode_switch_(false),                                            // don't modify this
+  acknowledged_arm_(false)                                                     // don't modify this
 {
   using std::placeholders::_1;
+
+  // agent_mass = bare frame + each mounted deck when a build-up is provided (e.g. Crazyflie); otherwise keep the agent_mass declared above (e.g. x500).
+  const double bare_mass = declare_parameter("bare_mass", -1.0);
+  if (bare_mass >= 0.0) {
+    double mass = bare_mass;
+    if (declare_parameter("flow_deck", false))
+      mass += declare_parameter("flow_deck_mass", 0.0);
+    if (declare_parameter("multiranger_deck", false))
+      mass += declare_parameter("multiranger_deck_mass", 0.0);
+    agent_mass_ = mass;
+  }
 
   // NOTE: all avaliable topics from/to the Micro XRCE DDS client can be found at
   // https://github.com/PX4/PX4-Autopilot/blob/main/src/modules/uxrce_dds_client/dds_topics.yaml
@@ -34,7 +45,7 @@ PX4CommandNode::PX4CommandNode()
 
   // NOTE: we have to add PX4CommandNode:: before the function name because ISO
   // C++ bans people from taking addresses of unqualified functions for some reason
-  if (use_FUEL_flag_)
+  if (use_high_level_control_)
     // next_pos_and_yaw_sub_ = // directly from FUEL
     //   create_subscription<quadrotor_msgs::msg::NextPosAndYaw>(
     //     "/planning/next_pos_and_yaw", rclcpp::QoS(10),
@@ -79,7 +90,7 @@ void PX4CommandNode::publish_offboard_control_mode()
 {
   // PX4 will scan this list from top to bottom and use the first true value
   px4_msgs::msg::OffboardControlMode msg;
-  msg.position = use_FUEL_flag_; // position commands
+  msg.position = use_high_level_control_; // position commands
   msg.velocity = false;
   msg.acceleration = false;
   msg.attitude = false;
@@ -116,12 +127,11 @@ void PX4CommandNode::nextPosAndYawCallback(const quadrotor_msgs::msg::NextPosAnd
   traj_setpoint_msg_.position[0] = px4_pos(0);
   traj_setpoint_msg_.position[1] = px4_pos(1);
   traj_setpoint_msg_.position[2] = px4_pos(2);
-  traj_setpoint_msg_.yaw = M_PI / 2 - msg->yaw; // deriving this formula requires
-                                                 // good mental visualization skills
+  traj_setpoint_msg_.yaw = M_PI / 2 - msg->yaw; // deriving this formula requires good mental visualization skills
   RCLCPP_INFO_THROTTLE_THIS(log_frequency_,
-    "Ref: (%.2f, %.2f, %.2f, %.2f)",
-    traj_setpoint_msg_.position[0], traj_setpoint_msg_.position[1],
-    traj_setpoint_msg_.position[2], traj_setpoint_msg_.yaw);
+                            "Ref: (%.2f, %.2f, %.2f, %.2f)",
+                            traj_setpoint_msg_.position[0], traj_setpoint_msg_.position[1],
+                            traj_setpoint_msg_.position[2], traj_setpoint_msg_.yaw);
   traj_setpoint_msg_.timestamp = get_clock()->now().nanoseconds() / 1000;
   trajectory_setpoint_publisher_->publish(traj_setpoint_msg_);
 }
@@ -135,9 +145,9 @@ void PX4CommandNode::bsplineNextPosAndYawCallback(const quadrotor_msgs::msg::Pos
   traj_setpoint_msg_.position[2] = px4_pos(2);
   traj_setpoint_msg_.yaw = M_PI / 2 - msg->yaw;
   RCLCPP_INFO_THROTTLE_THIS(log_frequency_,
-    "Ref: (%.2f, %.2f, %.2f, %.2f)",
-    traj_setpoint_msg_.position[0], traj_setpoint_msg_.position[1],
-    traj_setpoint_msg_.position[2], traj_setpoint_msg_.yaw);
+                            "Ref: (%.2f, %.2f, %.2f, %.2f)",
+                            traj_setpoint_msg_.position[0], traj_setpoint_msg_.position[1],
+                            traj_setpoint_msg_.position[2], traj_setpoint_msg_.yaw);
   traj_setpoint_msg_.timestamp = get_clock()->now().nanoseconds() / 1000;
   trajectory_setpoint_publisher_->publish(traj_setpoint_msg_);
 }
@@ -186,7 +196,7 @@ double PX4CommandNode::normalize_thrust(double thrust)
   // TODO figure out the correct mass
   const double mass = agent_mass_;
   double T_des_normalized = (thrust + mass * g_) / max_thrust_; // convert from acceleration to force, the equilibrium T_normalized is ~0.74
-  return T_des_normalized;                                       // normalize directly
+  return T_des_normalized;                                      // normalize directly
 }
 
 int main(int argc, char** argv)

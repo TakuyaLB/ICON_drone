@@ -8,7 +8,7 @@ Panels:
         - //ctrl_cmd/travel_traj1/Topic1
         - //sdf_map/dist1/Topic1
       Splitter Ratio: 0.5
-    Tree Height: 309
+    Tree Height: 292
   - Class: rviz_common/Views
     Expanded:
       - /Current View1
@@ -463,8 +463,8 @@ Visualization Manager:
     - Alpha: 1
       Autocompute Intensity Bounds: true
       Autocompute Value Bounds:
-        Max Value: 2.5250000953674316
-        Min Value: -0.4749999940395355
+        Max Value: -9999
+        Min Value: 9999
         Value: true
       Axis: Z
       Channel Name: intensity
@@ -682,6 +682,74 @@ Visualization Manager:
         Reliability Policy: Reliable
         Value: /sfc/ref_box_mesh
       Value: true
+    - Alpha: 1
+      Autocompute Intensity Bounds: true
+      Autocompute Value Bounds:
+        Max Value: 10
+        Min Value: -10
+        Value: true
+      Axis: Z
+      Channel Name: intensity
+      Class: rviz_default_plugins/PointCloud2
+      Color: 255; 255; 255
+      Color Transformer: Intensity
+      Decay Time: 0
+      Enabled: true
+      Invert Rainbow: false
+      Max Color: 255; 255; 255
+      Max Intensity: 4096
+      Min Color: 0; 0; 0
+      Min Intensity: 0
+      Name: sdf_map/multiranger_cloud
+      Position Transformer: XYZ
+      Selectable: true
+      Size (Pixels): 3
+      Size (m): 0.05000000074505806
+      Style: Flat Squares
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /sdf_map/multiranger_cloud
+      Use Fixed Frame: true
+      Use rainbow: true
+      Value: true
+    - Alpha: 1
+      Autocompute Intensity Bounds: true
+      Autocompute Value Bounds:
+        Max Value: 10
+        Min Value: -10
+        Value: true
+      Axis: Z
+      Channel Name: intensity
+      Class: rviz_default_plugins/PointCloud2
+      Color: 255; 255; 255
+      Color Transformer: Intensity
+      Decay Time: 0
+      Enabled: true
+      Invert Rainbow: false
+      Max Color: 255; 255; 255
+      Max Intensity: 4096
+      Min Color: 0; 0; 0
+      Min Intensity: 0
+      Name: sdf_map/lidar_cloud
+      Position Transformer: XYZ
+      Selectable: true
+      Size (Pixels): 3
+      Size (m): 0.009999999776482582
+      Style: Flat Squares
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /sdf_map/lidar_cloud
+      Use Fixed Frame: true
+      Use rainbow: true
+      Value: true
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
@@ -727,7 +795,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 13.548162460327148
+      Distance: 15.551101684570312
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
@@ -742,22 +810,22 @@ Visualization Manager:
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 0.3647978901863098
+      Pitch: 0.5297977328300476
       Target Frame: world
       Value: Orbit (rviz_default_plugins)
-      Yaw: 4.715533256530762
+      Yaw: 4.70054817199707
     Saved: ~
 Window Geometry:
   CameraImage:
     collapsed: false
   Displays:
     collapsed: false
-  Height: 985
+  Height: 955
   Hide Left Dock: false
   Hide Right Dock: false
-  QMainWindow State: 000000ff00000000fd0000000100000000000001ef00000371fc0200000003fb0000001600430061006d0065007200610049006d0061006700650100000047000000330000002f00fffffffb000000100044006900730070006c0061007900730100000081000001f5000000f100fffffffb0000000a00560069006500770073010000027d0000013b000000c200ffffff0000058a0000037100000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  QMainWindow State: 000000ff00000000fd0000000100000000000001ef00000353fc0200000003fb0000001600430061006d0065007200610049006d0061006700650100000047000000310000002f00fffffffb000000100044006900730070006c006100790073010000007f000001e4000000f100fffffffb0000000a00560069006500770073010000026a00000130000000c200ffffff0000049a0000035300000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
   Views:
     collapsed: false
-  Width: 1920
+  Width: 1680
   X: 0
-  Y: 344
+  Y: 150

@@ -43,7 +43,8 @@ double replan_time_;
 vector<Eigen::Vector3d> traj_cmd_, traj_real_;
 
 // Data for benchmark comparison
-rclcpp::Time start_time, end_time, last_time;
+rclcpp::Time start_time(0, 0, RCL_ROS_TIME), end_time(0, 0, RCL_ROS_TIME),
+  last_time(0, 0, RCL_ROS_TIME);
 double energy;
 
 // Loop correction

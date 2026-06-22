@@ -1,0 +1,92 @@
+#ifndef CFLIB_INTERFACE__CFLIB_COMMAND_NODE_H
+#define CFLIB_INTERFACE__CFLIB_COMMAND_NODE_H
+
+#define RCLCPP_INFO_THROTTLE_THIS(...) \
+  RCLCPP_INFO_THROTTLE(get_logger(), *get_clock(), __VA_ARGS__)
+
+#include "crazyflie_interfaces/msg/full_state.hpp"
+#include "crazyflie_interfaces/srv/arm.hpp"
+#include "geometry_msgs/msg/twist.hpp"
+#include "quadrotor_msgs/msg/position_command.hpp"
+#include "quadrotor_msgs/msg/thrust_and_omega.hpp"
+#include "std_srvs/srv/trigger.hpp"
+
+#include <chrono>
+#include <cmath>
+#include <rclcpp/rclcpp.hpp>
+
+class CflibCommandNode : public rclcpp::Node
+{
+public:
+  CflibCommandNode();
+
+private:
+  // Startup gate (both control modes share it):
+  //   WAITING_FOR_GO — hold on the ground, stream nothing (motors off), until the
+  //                    operator calls the icon_takeoff service.
+  //   READY          — armed; stream the control command directly (FullState for
+  //                    high-level mode, cmd_vel_legacy for controller_manager mode).
+  enum class StartupState { WAITING_FOR_GO,
+                            READY };
+
+  void highLevelCmdCallback(const quadrotor_msgs::msg::PositionCommand::SharedPtr msg);
+  void controllerManagerCmdCallback(const quadrotor_msgs::msg::ThrustAndOmega::SharedPtr msg);
+  void timerCallback();
+
+  // Explicit takeoff gate: arms the firmware and releases the WAITING_FOR_GO hold so streaming (and thus takeoff) begins. Used by BOTH control modes.
+  void startCallback(const std::shared_ptr<std_srvs::srv::Trigger::Request> req,
+                     std::shared_ptr<std_srvs::srv::Trigger::Response> res);
+  void publishHighLevelCommand();
+  void publishControllerManagerCommand();
+
+  double normalizeThrustToPwm(double thrust_accel) const;
+
+private:
+  // --- Parameters ---
+  std::string cf_name_;
+  bool use_high_level_control_;
+  double g_, agent_mass_, max_thrust_;
+  int cmd_frequency_hz_;
+
+  // --- Subscriptions ---
+  rclcpp::Subscription<quadrotor_msgs::msg::PositionCommand>::SharedPtr high_level_sub_;
+  rclcpp::Subscription<quadrotor_msgs::msg::ThrustAndOmega>::SharedPtr controller_manager_sub_;
+
+  // --- Publishers ---
+  rclcpp::Publisher<crazyflie_interfaces::msg::FullState>::SharedPtr full_state_pub_;
+  rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_legacy_pub_;
+
+  // --- Service clients ---
+  rclcpp::Client<crazyflie_interfaces::srv::Arm>::SharedPtr arm_client_;
+
+  // --- Service servers ---
+  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr start_srv_; // icon_takeoff gate
+
+  // --- Timer ---
+  rclcpp::TimerBase::SharedPtr cmd_timer_;
+
+  // --- Startup state ---
+  StartupState startup_state_{StartupState::WAITING_FOR_GO};
+
+  // --- Latest high-level command (high-level mode) ---
+  crazyflie_interfaces::msg::FullState last_full_state_;
+  bool has_high_level_cmd_{false};
+
+  // --- controller_manager command state (controller_manager mode). cm_ = controller_manager;
+  //     it hosts the low-level controller (MPC / geometric / LQR), output = thrust + body rates. ---
+  double cm_thrust_{0.0};
+  double cm_omega_x_{0.0}, cm_omega_y_{0.0}, cm_omega_z_{0.0};
+  bool has_cm_cmd_{false};
+
+  // --- Thrust-lock release (controller_manager mode) ---
+  // The Crazyflie legacy commander boots with thrust locked and only unlocks on a
+  // thrust==0 setpoint (crtp_commander_rpyt.c). On entering READY we first stream
+  // a few zero-thrust idle setpoints to release the lock, then forward real commands.
+  int thrust_unlock_ticks_; // number of zero-thrust setpoints to send first
+  int thrust_unlock_counter_{0};
+
+  // --- Logging ---
+  int log_throttle_ms_{2000};
+};
+
+#endif // CFLIB_INTERFACE__CFLIB_COMMAND_NODE_H

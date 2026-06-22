@@ -1,0 +1,43 @@
+# crazyswarm2 (crazyflie_server) config for ICON real-hardware flights.
+# Used by hardware_crazyflie.launch.py — NOT referenced in simulation.
+#
+# Adjust crazyflie_real.uri to match your radio channel/address:
+#   radio://0/<channel>/2M/<address>
+# Default channel 80 and address E7E7E7E7E7 match the factory default.
+
+robots:
+  crazyflie_real:
+    enabled: true
+    uri: radio://0/80/2M/E7E7E7E702    
+    initial_position: [0.0, 0.0, 0.0]
+    type: cf21
+
+robot_types:
+  cf21:
+    motion_capture:
+      enabled: false
+      marker: default_single_marker
+      dynamics: default
+    big_quad: false
+    battery:
+      voltage_warning: 3.8
+      voltage_critical: 3.7
+
+all:
+  firmware_logging:
+    enabled: true
+    default_topics:
+      odom:
+        frequency: 50   # Hz — matches controller_manager ctrl_freq
+      scan:
+        frequency: 10   # Hz — matches local_map_update_freq
+  firmware_params:
+    stabilizer:
+      estimator: 2    # 2 = Kalman (EKF), required for flow deck odometry
+      # Firmware (onboard inner-loop) controller is set per mode by the launch file (overriding this param):
+      #   use_high_level_control=true  → controller: 2 (Mellinger, recommended for FullState setpoints)
+      #   use_high_level_control=false → controller: 1 (PID, tracks cmd_vel_legacy in controller_manager mode)
+      controller: 2   # default: Mellinger for high-level mode
+  broadcasts:
+    num_repeats: 15
+    delay_between_repeats_ms: 1

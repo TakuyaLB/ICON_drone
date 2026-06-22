@@ -81,6 +81,7 @@ namespace fast_planner
     void clearAndInflateLocalMap();
     void inflatePoint(const Eigen::Vector3i& pt, int step, std::vector<Eigen::Vector3i>& pts);
     void setCacheOccupancy(const int& adr, const int& occ);
+    void clearFootprint(const Eigen::Vector3d& center);
     Eigen::Vector3d closetPointInMap(const Eigen::Vector3d& pt, const Eigen::Vector3d& camera_pt);
     template <typename F_get_val, typename F_set_val>
     void fillESDF(F_get_val f_get_val, F_set_val f_set_val, int start, int end, int dim);
@@ -107,6 +108,7 @@ namespace fast_planner
     double resolution_, resolution_inv_;
     double obstacles_inflation_;
     double virtual_ceil_height_, ground_height_;
+    double footprint_clear_radius_; // radius [m] to seed FREE at the drone (0 = off)
     Eigen::Vector3i box_min_, box_max_;
     Eigen::Vector3d box_mind_, box_maxd_;
     double default_dist_;

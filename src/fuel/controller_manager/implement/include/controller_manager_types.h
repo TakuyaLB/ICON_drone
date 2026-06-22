@@ -25,9 +25,9 @@ namespace ctrl_manager
   };
 
   struct OdomWorld {
-    Eigen::Vector3d odom_pos = Eigen::Vector3d::Zero();
-    Eigen::Vector3d odom_vel = Eigen::Vector3d::Zero();
-    Eigen::Quaterniond odom_orient = Eigen::Quaterniond::Identity();
+    Eigen::Vector3d odom_pos = Eigen::Vector3d::Zero();              // position, world ENU
+    Eigen::Vector3d odom_vel = Eigen::Vector3d::Zero();              // linear velocity, world ENU
+    Eigen::Quaterniond odom_orient = Eigen::Quaterniond::Identity(); // orientation, ROS (FLU body in ENU world). BODY-frame angular velocity = gyro rates (p, q, r). NOT Euler-angle rates (roll/pitch/yaw derivatives). Currently unused by the controller — getOdom() returns head<9>() and drops this; see TopicManager::convertToState.
     Eigen::Vector3d odom_angular_rate = Eigen::Vector3d::Zero();
   };
 

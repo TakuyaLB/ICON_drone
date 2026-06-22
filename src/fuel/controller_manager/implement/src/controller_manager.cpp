@@ -34,7 +34,6 @@ namespace ctrl_manager
     local_planner_choice_(params.tunning_params.local_planner_choice),
     row_format_(3, Eigen::DontAlignCols, ",", ",", "", "", "(", ")")
   {
-    node_->set_parameter(rclcpp::Parameter("use_sim_time", true));
     actor_trajectory_ptr_ = std::make_shared<ActorTrajectory>();
     topic_manager_ptr_ = std::make_shared<TopicManager>(node);
 
@@ -46,7 +45,7 @@ namespace ctrl_manager
     local_voxel_map_ptr_ = std::make_shared<VoxelMap>(node->get_logger(), params.tunning_params);
     RCLCPP_INFO_NODE("local_voxel_map_ptr_ instantiated");
     service_manager_ptr_->updateMapParam(voxel_map_ptr_, local_voxel_map_ptr_);
-    map_visual_ptr_ = std::make_shared<MapVisual>(node_, voxel_map_ptr_, local_voxel_map_ptr_);
+    map_visual_ptr_ = std::make_shared<MapVisual>(node_, voxel_map_ptr_, local_voxel_map_ptr_, params.map_vis_params);
     RCLCPP_INFO_NODE("Map visualization instantiated");
     global_path_planner_ptr_ = std::make_shared<PathPlanner>(params, voxel_map_ptr_, node->get_logger());
     RCLCPP_INFO_NODE("Global path planner instantiated");
@@ -63,7 +62,7 @@ namespace ctrl_manager
     governor_ptr_ = std::make_shared<Governor>(params, local_voxel_map_ptr_, dsm_ptr_, node->get_logger());
     RCLCPP_INFO_NODE("Governor instantiated");
 
-    init_hover_pos_and_yaw_ = Eigen::Vector4d(0.75, 0.0, 1.0, 0.0);
+    init_hover_pos_and_yaw_ = params.tunning_params.init_hover_pos_and_yaw;
     global_path_.clear();
     global_path_.push_back(init_hover_pos_and_yaw_.head<3>());
     prior_global_path_ = global_path_;
@@ -515,8 +514,12 @@ namespace ctrl_manager
 
     // std::tie(ctrl_cmd_, predicted_poses_, MPC_flag_) = controller_ptr_->getMPCCommand(current_state_, ref_state_, 0.0, 0.0);  // MPC is more stable but sensitive to unknown region/inflated map
     ctrl_cmd_ = controller_ptr_->getGeoCommand(current_state_, ref_state_);
-    // checkOccupancy(current_state_, "Current State");
-    // RCLCPP_WARN_NODE("[FSM] Initializing! current_state_: %.1f, %.1f, %.1f, %.1f; ref_state_: %.1f, %.1f, %.1f, %.1f; ctrl_cmd_: %.1f, %.1f, %.1f", current_state_(0), current_state_(1), current_state_(2), current_state_(3), ref_state_(0), ref_state_(1), ref_state_(2), ref_state_(3), ctrl_cmd_(0), ctrl_cmd_(1), ctrl_cmd_(2));
+    RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 500,
+                         "[DBG INIT] odom pos=(%.3f,%.3f,%.3f) vel=(%.3f,%.3f,%.3f) | ref=(%.3f,%.3f,%.3f) | cmd T=%.3f w=(%.3f,%.3f,%.3f)",
+                         current_state_(0), current_state_(1), current_state_(2),
+                         current_state_(3), current_state_(4), current_state_(5),
+                         ref_state_(0), ref_state_(1), ref_state_(2),
+                         ctrl_cmd_(0), ctrl_cmd_(1), ctrl_cmd_(2), ctrl_cmd_(3));
     topic_manager_ptr_->publishThrustAndOmega(ctrl_cmd_);
     plotTraj();
   }

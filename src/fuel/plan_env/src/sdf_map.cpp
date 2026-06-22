@@ -41,6 +41,8 @@ namespace fast_planner
     nh->get_parameter_or("sdf_map/local_bound_inflate", mp_->local_bound_inflate_, 1.0);
     nh->get_parameter_or("sdf_map/local_map_margin", mp_->local_map_margin_, 1);
     nh->get_parameter_or("sdf_map/ground_height", mp_->ground_height_, 1.0);
+    // footprint free-seeding radius (0 = disabled). Opt-in; default off keeps the original behavior for drones that don't set it (e.g. x500).
+    nh->get_parameter_or("sdf_map/footprint_clear_radius", mp_->footprint_clear_radius_, 0.0);
     nh->get_parameter_or("sdf_map/default_dist", mp_->default_dist_, 5.0);
     nh->get_parameter_or("sdf_map/optimistic", mp_->optimistic_, true);
     nh->get_parameter_or("sdf_map/signed_dist", mp_->signed_dist_, false);
@@ -459,6 +461,41 @@ namespace fast_planner
         std::max(md_->occupancy_buffer_[adr] + log_odds_update, mp_->clamp_min_log_),
         mp_->clamp_max_log_);
     }
+
+    // seed guaranteed-free space at the drone's footprint (gated; 0 = off).
+    clearFootprint(camera_pos);
+  }
+
+  // Seed FREE space at the drone's own footprint. Only UNKNOWN voxels are touched, so real observed obstacles/free are never overwritten. Disabled when the radius <= 0, leaving the original behavior unchanged for other drones.
+  void SDFMap::clearFootprint(const Eigen::Vector3d& center)
+  {
+    const double r = mp_->footprint_clear_radius_;
+    if (r <= 0.0)
+      return;
+
+    Eigen::Vector3d rvec(r, r, r);
+    Eigen::Vector3i lo, hi;
+    posToIndex(center - rvec, lo);
+    posToIndex(center + rvec, hi);
+    boundIndex(lo);
+    boundIndex(hi);
+
+    const double r2 = r * r;
+    Eigen::Vector3d vox;
+    Eigen::Vector3i id;
+    for (id[0] = lo[0]; id[0] <= hi[0]; ++id[0])
+      for (id[1] = lo[1]; id[1] <= hi[1]; ++id[1])
+        for (id[2] = lo[2]; id[2] <= hi[2]; ++id[2]) {
+          const int adr = toAddress(id);
+          // occupancy_buffer_ log-odds states: UNKNOWN = below clamp_min_log_ (sentinel); FREE = [clamp_min_log_, min_occupancy_log_]; OCCUPIED = above min_occupancy_log_ (up to clamp_max_log_ ceiling).
+          const bool is_unknown = md_->occupancy_buffer_[adr] < mp_->clamp_min_log_ - 1e-3;
+          if (!is_unknown)
+            continue;
+          indexToPos(id, vox);
+          if ((vox - center).squaredNorm() > r2)
+            continue;
+          md_->occupancy_buffer_[adr] = mp_->clamp_min_log_; // mark known FREE
+        }
   }
 
   Eigen::Vector3d

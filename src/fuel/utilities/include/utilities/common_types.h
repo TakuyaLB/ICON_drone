@@ -109,26 +109,27 @@ namespace utilities
   };
 
   struct TunningParams {
-    double zero_threshold;                 // if |num| < zero_threshold, then num is considered to be 0
-    double ctrl_freq;                      // control frequency
-    double global_map_update_freq;         // global (full) map update frequency
-    double local_map_update_freq;          // local map update frequency
-    double global_plan_freq;               // global path planner frequency (Hz), independent of map update
-    bool use_local_map;                    // if false, skip local planning and use global path directly
-    double target_reached_tolerance;       // if within the tolerance, the target is considered reached
-    bool use_FUEL_flag;                    // the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
-    double MPC_safety_margin;              // (m)
-    double timeout_map_init;               // for initialization of map (s); the map update timeout is inverse of map_update_freq
-    double timeout_global_planner_ms;      // max wall-clock budget for global planner per control loop (ms)
-    double timeout_local_planner_ms;       // max wall-clock budget for local planner per control loop (ms)
-    double timeout_sfc_ms;                 // max wall-clock budget for SFC generation per replan (ms)
-    double timeout_governor_ms;            // max wall-clock budget for governor per control loop (ms)
-    double timeout_controller_ms;          // max wall-clock budget for MPC controller per control loop (ms)
-    int max_poll_failures;                 // max consecutive poll failures before reporting stale map
-    bool use_FUEL;                         // whether to use FUEL high level command for PX4 (next_viewpoint)
-    Eigen::VectorXd dynamic_obs_inflation; // dynamic obstacle inflation radius [m]
-    std::string global_planner_choice;     // global planner: "rrt", "rrt_star", "astar", or "potential_field"
-    std::string local_planner_choice;      // local planner: "rrt", "rrt_star", "astar", or "potential_field"
+    double zero_threshold;                  // if |num| < zero_threshold, then num is considered to be 0
+    double ctrl_freq;                       // control frequency
+    double global_map_update_freq;          // global (full) map update frequency
+    double local_map_update_freq;           // local map update frequency
+    double global_plan_freq;                // global path planner frequency (Hz), independent of map update
+    bool use_local_map;                     // if false, skip local planning and use global path directly
+    double target_reached_tolerance;        // if within the tolerance, the target is considered reached
+    bool use_high_level_control;            // true = high-level trajectory control (exploration→traj_server→Mellinger/PX4); false = exploration→controller_manager
+    double MPC_safety_margin;               // (m)
+    double timeout_map_init;                // for initialization of map (s); the map update timeout is inverse of map_update_freq
+    double timeout_global_planner_ms;       // max wall-clock budget for global planner per control loop (ms)
+    double timeout_local_planner_ms;        // max wall-clock budget for local planner per control loop (ms)
+    double timeout_sfc_ms;                  // max wall-clock budget for SFC generation per replan (ms)
+    double timeout_governor_ms;             // max wall-clock budget for governor per control loop (ms)
+    double timeout_controller_ms;           // max wall-clock budget for MPC controller per control loop (ms)
+    int max_poll_failures;                  // max consecutive poll failures before reporting stale map
+    bool use_FUEL;                          // whether to use FUEL high level command for PX4 (next_viewpoint)
+    Eigen::VectorXd dynamic_obs_inflation;  // dynamic obstacle inflation radius [m]
+    std::string global_planner_choice;      // global planner: "rrt", "rrt_star", "astar", or "potential_field"
+    std::string local_planner_choice;       // local planner: "rrt", "rrt_star", "astar", or "potential_field"
+    Eigen::Vector4d init_hover_pos_and_yaw; // [x, y, z, yaw_rad] — drone hovers here on init
   };
 
   // Safe Flight Corridor data structures
@@ -178,6 +179,26 @@ namespace utilities
     Eigen::Vector3d kR{2.0, 2.0, 1.0}; // attitude gains [rad/s per rad error]
   };
 
+  // MapVisual parameters.
+  struct MapVisParams {
+    double fx{387.229248046875};
+    double fy{387.229248046875};
+    double cx{321.04638671875};
+    double cy{243.44969177246094};
+    double depth_filter_maxdist{5.0};
+    double depth_filter_mindist{0.2};
+    int depth_filter_margin{2};
+    double k_depth_scaling_factor{1000.0};
+    int skip_pixel{2};
+    double esdf_slice_height{0.3};
+    double visualization_truncate_height{10.09};
+    double visualization_truncate_low{-2.0};
+    bool show_occ_time{false};
+    bool show_esdf_time{false};
+    bool show_all_map{true};
+    std::string frame_id{"world"};
+  };
+
   struct AllParams {
     SysParams sys_params;
     Constraints constraints;
@@ -187,6 +208,7 @@ namespace utilities
     SFCParams sfc_params;
     TunningParams tunning_params;
     GeoCtrlParams geo_ctrl_params;
+    MapVisParams map_vis_params;
   };
 
 } // namespace utilities

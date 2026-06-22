@@ -2,7 +2,7 @@
 ICON algorithm core nodes: controller_manager, exploration_manager, traj_server,
 waypoint_generator, rviz2, tf static publisher.
 
-Fixed FUEL algorithm constants live in config/fuel_defaults.yaml.
+Constants shared by all drones live in config/shared_params.yaml; per-drone values come from the drone YAML.
 Per-drone tuning values come from the drone YAML (passed via yaml_path argument).
 Both use the exact ROS2 parameter names (namespaced), so no renaming is needed here.
 """
@@ -25,18 +25,21 @@ _LAUNCH_KEYS = {
     "sensor_pose_topic",
     "depth_topic",
     "cloud_topic",
+    "scan_topic",
 }
 
 
 def launch_setup(context):
     yaml_path = LaunchConfiguration("yaml_path").perform(context)
+    mode = LaunchConfiguration("mode").perform(context)
+    is_hw_crazyflie = mode == "hardware_crazyflie"
     config_dir = os.path.dirname(yaml_path)
 
     with open(yaml_path) as f:
         cfg = yaml.safe_load(f)
 
-    with open(os.path.join(config_dir, "fuel_defaults.yaml")) as f:
-        fuel_defaults = yaml.safe_load(f)
+    with open(os.path.join(config_dir, "shared_params.yaml")) as f:
+        shared_params = yaml.safe_load(f)
 
     # workspace root is 5 levels up from the installed config dir:
     # install/icon_launch/share/icon_launch/config → workspace root
@@ -46,10 +49,33 @@ def launch_setup(context):
     tsp_dir = os.path.join(
         workspace_dir, "src", "fuel", "utils", "lkh_tsp_solver", "resource"
     )
-    rviz_config = os.path.join(config_dir, "ros2_fuel.rviz")
+    rviz_config = os.path.join(config_dir, "icon.rviz")
 
-    ros_params = dict(fuel_defaults)
+    # In hardware_crazyflie mode, use the hardware connectivity overrides from the yaml. For all other modes (gz_sim, hardware_px4), the standard keys apply.
+    odom_topic = (
+        cfg.get("hw_odometry_topic", cfg["odometry_topic"])
+        if is_hw_crazyflie
+        else cfg["odometry_topic"]
+    )
+    # Crazyflie hardware has one odom source (cflib /odom), so sensor pose reuses hw_odometry_topic (no separate hw_sensor_pose_topic). In sim the two topics are equal anyway.
+    sensor_topic = (
+        cfg.get("hw_odometry_topic", cfg["sensor_pose_topic"])
+        if is_hw_crazyflie
+        else cfg["sensor_pose_topic"]
+    )
+    scan_topic = (
+        cfg.get("hw_scan_topic", cfg.get("scan_topic"))
+        if is_hw_crazyflie
+        else cfg.get("scan_topic")
+    )
+    ros_params = dict(shared_params)
     ros_params.update({k: v for k, v in cfg.items() if k not in _LAUNCH_KEYS})
+    # clock source: sim follows Gazebo's /clock; hardware uses the wall clock.
+    use_sim_time = mode == "gz_sim"
+    ros_params["use_sim_time"] = use_sim_time
+    # Controller odom source: sim uses the YAML value (copied above); hardware has no Gazebo, so force PX4/EKF.
+    if not use_sim_time:
+        ros_params["controller_use_gazebo_odom"] = False
     ros_params["exploration/tsp_dir"] = tsp_dir
     # sdf_map box bounds: x/y are symmetric around the map centre; z is asymmetric (ground offset).
     ros_params["sdf_map/box_min_x"] = -cfg["sdf_map/map_size_x"] / 2.0
@@ -61,7 +87,7 @@ def launch_setup(context):
             cfg["sdf_map/box_min_z"] + cfg["sdf_map/map_size_z"]
         )
 
-    return [
+    nodes = [
         Node(
             package="controller_manager",
             executable="controller_manager",
@@ -79,8 +105,8 @@ def launch_setup(context):
                     name="exploration_node",
                     output="screen",
                     remappings=[
-                        ("/odom_world", cfg["odometry_topic"]),
-                        ("/map_ros/pose", cfg["sensor_pose_topic"]),
+                        ("/odom_world", odom_topic),
+                        ("/map_ros/pose", sensor_topic),
                         ("/map_ros/depth", cfg["depth_topic"]),
                         ("/map_ros/cloud", cfg["cloud_topic"]),
                     ],
@@ -92,27 +118,28 @@ def launch_setup(context):
             package="plan_manage",
             executable="traj_server",
             name="traj_server",
-            output="screen",
-            remappings=[("/odom_world", cfg["odometry_topic"])],
+            output="both",
+            remappings=[("/odom_world", odom_topic)],
             parameters=[ros_params],
         ),
         Node(
             package="waypoint_generator",
             executable="waypoint_generator",
             name="waypoint_generator",
-            output="screen",
+            output="both",
             remappings=[
-                ("odom", cfg["odometry_topic"]),
+                ("odom", odom_topic),
                 ("goal", "/move_base_simple/goal"),
                 ("traj_start_trigger", "/traj_start_trigger"),
             ],
-            parameters=[{"waypoint_type": "point"}],
+            parameters=[{"waypoint_type": "point", "use_sim_time": use_sim_time}],
         ),
         Node(
             package="rviz2",
             executable="rviz2",
             name="rvizvisualisation",
             output="log",
+            # RViz runs on the wall clock: forcing use_sim_time made it drop the map PointCloud2 displays in sim.
             arguments=["-d", rviz_config, "--ros-args", "--log-level", "info"],
         ),
         Node(
@@ -120,6 +147,7 @@ def launch_setup(context):
             executable="static_transform_publisher",
             name="tf_world_odom",
             output="screen",
+            parameters=[{"use_sim_time": use_sim_time}],
             arguments=[
                 "--x",
                 "0",
@@ -141,12 +169,41 @@ def launch_setup(context):
         ),
     ]
 
+    # Multi-ranger adapter: LaserScan -> PointCloud2 for map_ros. Same node in sim and hardware (the sim<->hardware seam), so sim exercises the real drone's code. Only added when the YAML defines scan_topic (crazyflie has one; depth drones like x500 don't).
+    if scan_topic:
+        nodes.append(
+            Node(
+                package="icon_launch",
+                executable="multiranger_scan_to_cloud.py",
+                name="multiranger_scan_to_cloud",
+                output="screen",
+                remappings=[
+                    ("scan_in", scan_topic),
+                    ("cloud_out", cfg["cloud_topic"]),
+                ],
+                parameters=[
+                    {
+                        "min_range_m": cfg.get("multiranger_min_range_m", 0.0),
+                        "use_sim_time": use_sim_time,
+                    }
+                ],
+            )
+        )
+
+    return nodes
+
 
 def generate_launch_description():
     return LaunchDescription(
         [
             DeclareLaunchArgument(
                 "yaml_path", description="Absolute path to drone config YAML"
+            ),
+            DeclareLaunchArgument(
+                "mode",
+                default_value="gz_sim",
+                description="Launch mode (gz_sim | hardware_px4 | hardware_crazyflie) — "
+                "selects hardware vs sim connectivity parameters",
             ),
             OpaqueFunction(function=launch_setup),
         ]

@@ -13,7 +13,6 @@ class PX4OdomNode : public rclcpp::Node
 public:
   PX4OdomNode() : Node("px4_odom_node")
   {
-    this->set_parameter(rclcpp::Parameter("use_sim_time", true));
 
     // Subscriber to PX4 odometry
     subscription_ = this->create_subscription<px4_msgs::msg::VehicleOdometry>(
@@ -35,10 +34,10 @@ private:
   std::array<double, 4> quat_multiply(const std::array<double, 4>& q1, const std::array<double, 4>& q2)
   {
     return {
-      q1[0]*q2[0] - q1[1]*q2[1] - q1[2]*q2[2] - q1[3]*q2[3], // w
-      q1[0]*q2[1] + q1[1]*q2[0] + q1[2]*q2[3] - q1[3]*q2[2], // x
-      q1[0]*q2[2] - q1[1]*q2[3] + q1[2]*q2[0] + q1[3]*q2[1], // y
-      q1[0]*q2[3] + q1[1]*q2[2] - q1[2]*q2[1] + q1[3]*q2[0]  // z
+      q1[0] * q2[0] - q1[1] * q2[1] - q1[2] * q2[2] - q1[3] * q2[3], // w
+      q1[0] * q2[1] + q1[1] * q2[0] + q1[2] * q2[3] - q1[3] * q2[2], // x
+      q1[0] * q2[2] - q1[1] * q2[3] + q1[2] * q2[0] + q1[3] * q2[1], // y
+      q1[0] * q2[3] + q1[1] * q2[2] - q1[2] * q2[1] + q1[3] * q2[0]  // z
     };
   }
 

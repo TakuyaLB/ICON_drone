@@ -1,3 +1,9 @@
+# x500 (depth camera + LiDAR) per-drone config.
+# NOTE: every key here OVERRIDES the same key in shared_params.yaml
+
+# =========================================================================
+# SHARED — used in BOTH sim and hardware (controller, system, map, exploration)
+# =========================================================================
 
 # performance tunning parameters
 zero_threshold: 1e-6 # if |num| < zero_threshold, num is considered to be 0
@@ -7,7 +13,7 @@ local_map_update_freq: 10.0 # local map (centered around the agent) update frequ
 global_plan_freq: 1.0 # global path planner frequency (Hz), independent of map update freq
 use_local_map: true # if false, skip local planning and use the global path directly
 target_reached_tolerance: 0.3 # if within the tolerance (unit: meter), the target is considered reached
-use_FUEL_flag: false # the flag to indicate whether to use FUEL high level command for PX4 (next_viewpoint)
+use_high_level_control: false # true = high-level trajectory control (exploration→traj_server→Mellinger/PX4); false = controller_manager
 MPC_safety_margin: 0.05 # after the init stage
 timeout_map_init: 1.0 # for initialization of map (s); the map update timeout is inverse of map_update_freq
 timeout_global_planner_ms: 15.0  # max allowed wall-clock time for global planner per control loop (ms)
@@ -21,17 +27,10 @@ global_planner_choice: "rrt" # which path planner to use for global: "rrt", "rrt
 local_planner_choice: "rrt" # which path planner to use for local: "rrt", "rrt_star", "astar", "potential_field"
 
 # system parameters
-g: 9.81 # gravitational acceleration
 # agent_mass: 2.57921 # mass with depth camera
 agent_mass: 2.66  # mass with Lidar
 agent_size: 0.246 # radius in meters
 max_thrust: 34.192 # max thrust in Newtons taken from https://discuss.px4.io/t/36265
-state_dim: 9
-ctrl_input_dim: 4
-equilib_dim: 4
-equilib_yaw_intervals: 36
-sampling_time: 0.05
-discretization_integration_num_intervals: 200 # the larger, the more accurate
 
 # constraints
 ctrl_input_min: [-25.30, -3.14, -3.14, -1.0] # [thrust, omega_x,..., omega_z] in Newtons and radians/s
@@ -84,11 +83,14 @@ rrt_resolution: 0.1           # collision-checking resolution (m)
 rrt_safety_margin: 0.05        # safety margin (m)
 rrt_simplify_path: true       # run OMPL path simplification (shortcut + smooth)
 
-# geometric controller gains
-# kx: position gains [N/m], kv: velocity gains [N·s/m], kR: attitude gains [rad/s per rad]
+# Geometric controller gains. kx: position [N/m], kv: velocity/damping [N·s/m],
+# kR: attitude [rad/s per rad] (tilt error -> turn rate).
+# Position loop kept slow: omega_n = sqrt(kx/mass) ~ 1.2 rad/s, zeta ~ 1.07 (no overshoot),
+# so it stays below the inner attitude/rate loops it drives.
+# kR: high kR sends sharp rate steps that PX4's heavy-frame rate PID overshoots -> attitude oscillation. Keep it moderate. 
 geo_hover_kx: [4.0, 4.0, 5.0]
 geo_hover_kv: [7.0, 7.0, 8.0]
-geo_hover_kR: [8.0, 8.0, 4.0]
+geo_hover_kR: [4.0, 4.0, 2.0]
 
 # safe flight corridor parameters
 sfc_algorithm: 1
@@ -109,27 +111,6 @@ sfc_box_max_vel: 5.0
 sfc_box_max_acc: 3.0
 sfc_use_local_map: true
 
-# --- launch / connectivity parameters (read by Python launch via yaml.safe_load) ---
-gz_world: baylands
-gz_airframe: x500_depth
-gz_model: x500_depth_0
-gz_bridge_topics:
-  - "/world/baylands/model/x500_depth_0/link/camera_link/sensor/IMX214/image@sensor_msgs/msg/Image@ignition.msgs.Image"
-  - "/camera_info@sensor_msgs/msg/CameraInfo@ignition.msgs.CameraInfo"
-  - "/model/x500_depth_0/odometry@nav_msgs/msg/Odometry@gz.msgs.Odometry"
-  - "/depth_camera/points@sensor_msgs/msg/PointCloud2@gz.msgs.PointCloudPacked"
-  - "/depth_camera@sensor_msgs/msg/Image@gz.msgs.Image"
-  - "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"
-  - "/lidar_points/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked"
-  - "/world/baylands/model/x500_depth_0/link/base_link/sensor/imu_sensor/imu@sensor_msgs/msg/Imu[gz.msgs.IMU"
-
-odometry_topic: /model/x500_depth_0/odometry
-sensor_pose_topic: /model/x500_depth_0/odometry
-depth_topic: /depth_camera
-cloud_topic: /lidar_points/points
-gazebo_odom_topic: /model/x500_depth_0/odometry
-controller_use_gazebo_odom: false   # true = Gazebo ground-truth odom; false = PX4 EKF2 odom
-
 map_ros/sensor_mode: both   # depth | lidar | both
 map_ros/cx: 321.04638671875
 map_ros/cy: 243.44969177246094
@@ -146,8 +127,9 @@ max_acc: 0.4
 traj_server/init_x: 0.0
 traj_server/init_y: 0.0
 traj_server/init_z: 0.0
+init_hover_pos_and_yaw: [0.75, 0.0, 1.0, 0.0]  # [x, y, z, yaw_rad] — where drone hovers on init
 
-# --- per-drone FUEL exploration params (x500 defaults; crazyflie.yaml overrides these) ---
+# --- per-drone exploration params ---
 sdf_map/resolution: 0.15
 sdf_map/local_map_size_x: 3.0
 sdf_map/local_map_size_y: 3.0
@@ -187,3 +169,37 @@ search/resolution_astar: 0.025
 search/margin: 0.2
 astar/resolution_astar: 0.2
 optimization/dist0: 0.7
+
+
+# =========================================================================
+# LAUNCH / CONNECTIVITY (gz_sim + hardware_px4)
+# =========================================================================
+# gz_* keys configure the Gazebo bringup (sim only). The *_topic / controller_use_gazebo_odom
+# keys below are read by Python launch (yaml.safe_load). NOTE: unlike crazyflie, x500 has no hw_* overrides — these same topic keys are reused by hardware_px4 (icon_core reads them directly for non-crazyflie modes). When real x500 hardware needs different topics, add hw_* variants here and the matching fallback in icon_core.launch.py.
+gz_world: baylands
+gz_airframe: x500_depth
+gz_model: x500_depth_0
+# Initial spawn pose "x,y,z,roll,pitch,yaw" (gz world ENU). Pins the drone's start position/heading instead of PX4's georeferenced default. Keep yaw=0 so the body frame aligns with the world/map x-axis at start. Match traj_server/init_* below.
+gz_model_pose: "0,0,0.2,0,0,0"
+gz_bridge_topics:
+  - "/world/baylands/model/x500_depth_0/link/camera_link/sensor/IMX214/image@sensor_msgs/msg/Image@ignition.msgs.Image"
+  - "/camera_info@sensor_msgs/msg/CameraInfo@ignition.msgs.CameraInfo"
+  - "/model/x500_depth_0/odometry@nav_msgs/msg/Odometry@gz.msgs.Odometry"
+  - "/depth_camera/points@sensor_msgs/msg/PointCloud2@gz.msgs.PointCloudPacked"
+  - "/depth_camera@sensor_msgs/msg/Image@gz.msgs.Image"
+  - "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"
+  - "/lidar_points/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked"
+  - "/world/baylands/model/x500_depth_0/link/base_link/sensor/imu_sensor/imu@sensor_msgs/msg/Imu[gz.msgs.IMU"
+
+odometry_topic: /model/x500_depth_0/odometry
+sensor_pose_topic: /model/x500_depth_0/odometry
+depth_topic: /depth_camera
+cloud_topic: /lidar_points/points
+gazebo_odom_topic: /model/x500_depth_0/odometry
+controller_use_gazebo_odom: false  # Simulation only: true = Gazebo ground-truth odom; false = PX4 EKF2 odom. Ignored on hardware.
+
+
+# =========================================================================
+# HARDWARE-ONLY (none yet)
+# =========================================================================
+# No x500 hardware-specific params exist yet. When real x500 hardware diverges from the PX4-SITL topic names, add hw_* overrides here (e.g. hw_odometry_topic) — see crazyflie.yaml for the prefix convention and icon_core.launch.py for the hw_*-with-fallback wiring.

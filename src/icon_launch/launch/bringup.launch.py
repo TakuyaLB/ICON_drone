@@ -3,9 +3,9 @@ Top-level ICON launch portal. Selects drone config and mode, then includes
 the mode-specific and algorithm-core launch files.
 
 Usage:
-  ros2 launch icon_launch bringup.launch.py                                    # X500 in Gazebo
-  ros2 launch icon_launch bringup.launch.py drone_model:=crazyflie            # Crazyflie in Gazebo
-  ros2 launch icon_launch bringup.launch.py mode:=hardware_px4                # X500 on real hardware
+  ros2 launch icon_launch bringup.launch.py                                                      # X500 in Gazebo
+  ros2 launch icon_launch bringup.launch.py drone_model:=crazyflie                               # Crazyflie in Gazebo
+  ros2 launch icon_launch bringup.launch.py drone_model:=crazyflie mode:=hardware_crazyflie      # Crazyflie on real hardware
 """
 
 from launch import LaunchDescription
@@ -41,17 +41,17 @@ def launch_setup(context, *args, **kwargs):
         )
 
     return [
-        # Mode layer: hardware/sim infrastructure + PX4 interface nodes
+        # Mode layer: hardware/sim infrastructure + flight controller interface nodes
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(mode_launch),
             launch_arguments={"yaml_path": yaml_path}.items(),
         ),
-        # Algorithm layer: ICON/FUEL exploration nodes
+        # Algorithm layer: ICON exploration/planning/control nodes
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(
                 os.path.join(launch_dir, "icon_core.launch.py")
             ),
-            launch_arguments={"yaml_path": yaml_path}.items(),
+            launch_arguments={"yaml_path": yaml_path, "mode": mode}.items(),
         ),
     ]
 
@@ -67,7 +67,7 @@ def generate_launch_description():
             DeclareLaunchArgument(
                 "mode",
                 default_value="gz_sim",
-                description="Launch mode: gz_sim | hardware_px4",
+                description="Launch mode: gz_sim | hardware_px4 | hardware_crazyflie",
             ),
             OpaqueFunction(function=launch_setup),
         ]

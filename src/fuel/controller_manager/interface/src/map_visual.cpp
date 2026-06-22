@@ -16,8 +16,9 @@ using ApproxSyncPolicyImagePose = message_filters::sync_policies::ApproximateTim
 using ApproxSyncPolicyCloudPose = message_filters::sync_policies::ApproximateTime<
   sensor_msgs::msg::PointCloud2, nav_msgs::msg::Odometry>;
 
-MapVisual::MapVisual(std::shared_ptr<rclcpp::Node>& node, std::shared_ptr<VoxelMap>& map, std::shared_ptr<VoxelMap>& local_map)
-: map_(map), local_map_(local_map), node_(node)
+MapVisual::MapVisual(std::shared_ptr<rclcpp::Node>& node, std::shared_ptr<VoxelMap>& map, std::shared_ptr<VoxelMap>& local_map,
+                     const utilities::MapVisParams& vis_params)
+: map_(map), local_map_(local_map), vis_params_(vis_params), node_(node)
 {
   init();
 }
@@ -28,24 +29,22 @@ MapVisual::~MapVisual()
 
 void MapVisual::init()
 {
-  // !!! Manually initialize parameters since this node doesn't have access to launch file parameters
-  fx_ = 387.229248046875;           // map_ros/fx from launch file
-  fy_ = 387.229248046875;           // map_ros/fy from launch file
-  cx_ = 321.04638671875;            // map_ros/cx from launch file
-  cy_ = 243.44969177246094;         // map_ros/cy from launch file
-  depth_filter_maxdist_ = 5.0;      // map_ros/depth_filter_maxdist
-  depth_filter_mindist_ = 0.2;      // map_ros/depth_filter_mindist
-  depth_filter_margin_ = 2;         // map_ros/depth_filter_margin
-  k_depth_scaling_factor_ = 1000.0; // map_ros/k_depth_scaling_factor
-  skip_pixel_ = 2;                  // map_ros/skip_pixel
-
-  esdf_slice_height_ = 0.3;               // map_ros/esdf_slice_height
-  visualization_truncate_height_ = 10.09; // map_ros/visualization_truncate_height
-  visualization_truncate_low_ = -2.0;     // map_ros/visualization_truncate_low
-  show_occ_time_ = false;                 // map_ros/show_occ_time
-  show_esdf_time_ = false;                // map_ros/show_esdf_time
-  show_all_map_ = true;                   // map_ros/show_all_map - set to true for debugging
-  frame_id_ = "world";                    // map_ros/frame_id
+  fx_ = vis_params_.fx;
+  fy_ = vis_params_.fy;
+  cx_ = vis_params_.cx;
+  cy_ = vis_params_.cy;
+  depth_filter_maxdist_ = vis_params_.depth_filter_maxdist;
+  depth_filter_mindist_ = vis_params_.depth_filter_mindist;
+  depth_filter_margin_ = vis_params_.depth_filter_margin;
+  k_depth_scaling_factor_ = vis_params_.k_depth_scaling_factor;
+  skip_pixel_ = vis_params_.skip_pixel;
+  esdf_slice_height_ = vis_params_.esdf_slice_height;
+  visualization_truncate_height_ = vis_params_.visualization_truncate_height;
+  visualization_truncate_low_ = vis_params_.visualization_truncate_low;
+  show_occ_time_ = vis_params_.show_occ_time;
+  show_esdf_time_ = vis_params_.show_esdf_time;
+  show_all_map_ = vis_params_.show_all_map;
+  frame_id_ = vis_params_.frame_id;
 
   proj_points_.resize(640 * 480 / (skip_pixel_ * skip_pixel_));
   point_cloud_.points.resize(640 * 480 / (skip_pixel_ * skip_pixel_));
@@ -369,7 +368,7 @@ void MapVisual::publishMapDist()
     for (int y = map_->map_params_.box_min_(1); y < map_->map_params_.box_max_(1); ++y)
       for (int z = map_->map_params_.box_min_(2); z < map_->map_params_.box_max_(2); ++z)
         // !!! to visualize distance_buffer_ value
-        if (map_->distance_buffer_[map_->toAddress(x, y, z)] < 0.30) {
+        if (map_->distance_buffer_[map_->toAddress(x, y, z)] < map_->map_params_.obstacles_inflation_ + 1e-6) {
           Eigen::Vector3d pos;
           map_->indexToPos(Eigen::Vector3i(x, y, z), pos);
           if (pos(2) > visualization_truncate_height_)
@@ -387,6 +386,7 @@ void MapVisual::publishMapDist()
   cloud1.header.frame_id = frame_id_;
   sensor_msgs::msg::PointCloud2 cloud_msg;
   pcl::toROSMsg(cloud1, cloud_msg);
+  cloud_msg.header.stamp = node_->now(); // stamp like the other map layers, else RViz on sim time rejects it
   map_dist_pub_->publish(cloud_msg);
 }
 
@@ -628,7 +628,7 @@ void MapVisual::publishLocalMapDist()
   for (int x = 0; x < params.map_voxel_num_(0); ++x)
     for (int y = 0; y < params.map_voxel_num_(1); ++y)
       for (int z = 0; z < params.map_voxel_num_(2); ++z)
-        if (local_map_->distance_buffer_[local_map_->toAddress(x, y, z)] < 0.30) {
+        if (local_map_->distance_buffer_[local_map_->toAddress(x, y, z)] < local_map_->map_params_.obstacles_inflation_ + 1e-6) {
           Eigen::Vector3d pos;
           local_map_->indexToPos(Eigen::Vector3i(x, y, z), pos);
           if (pos(2) > visualization_truncate_height_ || pos(2) < visualization_truncate_low_)

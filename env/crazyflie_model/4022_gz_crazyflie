@@ -53,7 +53,7 @@ param set-default SIM_GZ_EC_MAX3 2618
 param set-default SIM_GZ_EC_MAX4 2618
 
 # Hover at ~74% throttle: motorConstant=2.1e-8 → 14.7g/motor, T/W=1.77.
-# (thrust is quadratic in throttle, so hover = sqrt(1/TWR) ≈ 0.74, not 0.5)
+# (thrust is quadratic in throttle, so hover = sqrt(1/TWR) ≈ 0.74)
 param set-default MPC_THR_HOVER 0.74
 
 # No GPS on Crazyflie
