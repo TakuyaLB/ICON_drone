@@ -70,10 +70,6 @@ PUBLIC
   $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(traj_server
-  -ldw
-)
-
 install(TARGETS ${PROJECT_NAME}
   EXPORT export_${PROJECT_NAME}
   DESTINATION lib

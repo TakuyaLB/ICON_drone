@@ -1,0 +1,18 @@
+services:
+  icon:
+    build: # https://docs.docker.com/compose/gettingstarted
+    user: "root" # default user that comes with ros:humble image
+    working_dir: /icon
+    # this will be mounted from the host machine into the container
+    volumes:
+      - ./:/icon # mount the current directory into /icon
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw # sockets to connect to X server
+    container_name: "icon-container"
+    # environmental variables
+    environment:
+      - DISPLAY=${DISPLAY} # for X11 forwarding
+    # # don't use, this will make the container exit immediately:
+    # command: "echo 'IMAGE SUCCESSFULLY LOADED'"
+    # https://docs.docker.com/reference/compose-file/services
+    tty: true # same as -t for "docker run" command
+    stdin_open: true # same as -i for "docker run" command

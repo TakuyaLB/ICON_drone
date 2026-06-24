@@ -40,7 +40,6 @@ ament_target_dependencies(bspline_opt
 target_link_libraries(bspline_opt
   ${PCL_LIBRARIES}
   ${NLOPT_LIBRARIES}
-  /usr/local/lib/libnlopt.so
 )
 
 install(TARGETS bspline_opt
