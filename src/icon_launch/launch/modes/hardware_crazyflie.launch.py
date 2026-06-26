@@ -112,6 +112,10 @@ def launch_setup(context, *args, **kwargs):
         )
     }
     shared_params.setdefault("cf_name", cf_name)
+    shared_params["init_hover_pos_and_yaw"] = cfg.get(
+        "hw_init_hover_pos_and_yaw",
+        cfg.get("init_hover_pos_and_yaw", [0.0, 0.0, 0.2, 0.0]),
+    )
 
     # Hardware odometry topics: cflib_server publishes /{cf_name}/odom (ENU, no conversion needed)
     # cf_odom_node relays this to /odom for controller_manager.

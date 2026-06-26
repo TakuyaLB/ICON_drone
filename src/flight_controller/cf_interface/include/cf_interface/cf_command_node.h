@@ -80,7 +80,6 @@ private:
 
   // --- Latest high-level command (high-level mode) ---
   crazyflie_interfaces::msg::FullState last_full_state_;
-  bool has_high_level_cmd_{false};
 
   // --- controller_manager command state (controller_manager mode). cm_ = controller_manager;
   //     it hosts the low-level controller (MPC / geometric / LQR), output = thrust + body rates. ---

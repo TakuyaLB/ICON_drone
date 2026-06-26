@@ -67,6 +67,25 @@ CfCommandNode::CfCommandNode()
       "/position_cmd", rclcpp::QoS(10),
       std::bind(&CfCommandNode::highLevelCmdCallback, this, _1));
     RCLCPP_INFO(get_logger(), "high-level mode: subscribing /position_cmd → cmd_full_state (Mellinger)");
+
+    // Takeoff-to-hover: the firmware Mellinger climbs to it and holds. The first real /position_cmd (received while READY) overwrites this; see highLevelCmdCallback.
+    std::vector<double> hover =
+      declare_parameter("init_hover_pos_and_yaw", std::vector<double>{0.0, 0.0, 0.2, 0.0});
+    if (hover.size() != 4) {
+      RCLCPP_WARN(get_logger(),
+                  "init_hover_pos_and_yaw must be [x, y, z, yaw]; got %zu values — using [0, 0, 0.2, 0]",
+                  hover.size());
+      hover = {0.0, 0.0, 0.2, 0.0};
+    }
+    last_full_state_ = crazyflie_interfaces::msg::FullState();
+    last_full_state_.pose.position.x = hover[0];
+    last_full_state_.pose.position.y = hover[1];
+    last_full_state_.pose.position.z = hover[2];
+    last_full_state_.pose.orientation.w = std::cos(hover[3] / 2.0);
+    last_full_state_.pose.orientation.z = std::sin(hover[3] / 2.0);
+    RCLCPP_INFO(get_logger(),
+                "high-level takeoff target (init_hover_pos_and_yaw): [%.2f, %.2f, %.2f] yaw=%.2f",
+                hover[0], hover[1], hover[2], hover[3]);
   } else {
     // controller_manager mode: low-level thrust + body rates from controller_manager
     controller_manager_sub_ = create_subscription<quadrotor_msgs::msg::ThrustAndOmega>(
@@ -88,6 +107,9 @@ CfCommandNode::CfCommandNode()
 
 void CfCommandNode::highLevelCmdCallback(const quadrotor_msgs::msg::PositionCommand::SharedPtr msg)
 {
+  if (startup_state_ != StartupState::READY)
+    return;
+
   crazyflie_interfaces::msg::FullState fs;
   fs.header.stamp = get_clock()->now();
 
@@ -114,7 +136,6 @@ void CfCommandNode::highLevelCmdCallback(const quadrotor_msgs::msg::PositionComm
   fs.acc.z = msg->acceleration.z;
 
   last_full_state_ = fs;
-  has_high_level_cmd_ = true;
 }
 
 void CfCommandNode::controllerManagerCmdCallback(const quadrotor_msgs::msg::ThrustAndOmega::SharedPtr msg)
@@ -223,9 +244,6 @@ void CfCommandNode::timerCallback()
 
 void CfCommandNode::publishHighLevelCommand()
 {
-  if (!has_high_level_cmd_)
-    return;
-
   last_full_state_.header.stamp = get_clock()->now();
   full_state_pub_->publish(last_full_state_);
 

@@ -181,6 +181,9 @@ def launch_setup(context, *args, **kwargs):
     }
     shared_params["cf_name"] = cf_name
     shared_params["use_sim_time"] = True  # sim runs on Gazebo's /clock
+    shared_params["init_hover_pos_and_yaw"] = cfg.get(
+        "init_hover_pos_and_yaw", [1.0, 1.0, 1.2, 0.0]
+    )
 
     # ── Gazebo bringup (headless server + GUI), in the required order ──────────────
     gz_server = ExecuteProcess(

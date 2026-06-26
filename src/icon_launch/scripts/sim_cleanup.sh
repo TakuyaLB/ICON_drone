@@ -73,4 +73,15 @@ for f in /dev/shm/fastrtps_* /dev/shm/sem.fastrtps_*; do
 done
 remain=$(ls /dev/shm/fastrtps_* 2>/dev/null | wc -l)
 echo "[sim_cleanup] removed $removed orphan shm file(s); $remain remain (still live)."
+
+# Prune EMPTY per-process ROS logs — 0-byte *_<pid>_<ts>.log files left behind by transient
+# `ros2` CLI commands (service call / topic echo / …). Resolve the log dir the SAME way ROS does
+# (ROS_LOG_DIR > $ROS_HOME/log > ~/.ros/log) so this works wherever logs are configured; the
+# [ -d ] guard makes it a no-op (no error) if that dir doesn't exist on this machine.
+log_dir="${ROS_LOG_DIR:-${ROS_HOME:-$HOME/.ros}/log}"
+if [ -d "$log_dir" ]; then
+  pruned=$(find "$log_dir" -maxdepth 1 -type f -name '*.log' -size 0 -print -delete 2>/dev/null | wc -l)
+  echo "[sim_cleanup] pruned $pruned empty log file(s) from $log_dir"
+fi
+
 echo "[sim_cleanup] done."
