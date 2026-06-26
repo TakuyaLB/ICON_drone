@@ -17,12 +17,12 @@
 //
 // Position and orientation are already world-frame and pass through unchanged. The twist.angular is the BODY-frame gyro rate (p,q,r), NOT Euler-angle rates. It is currently unused by controller_manager (getOdom() returns head<9>(), dropping the angular-velocity components 9-11), so we leave it unconverted and pass it through.
 
-class CflibOdomNode : public rclcpp::Node
+class CfOdomNode : public rclcpp::Node
 {
 public:
-  CflibOdomNode() : Node("cflib_odom_node")
+  CfOdomNode() : Node("cf_odom_node")
   {
-    declare_parameter("cf_name", std::string("crazyflie_real"));
+    declare_parameter("cf_name", std::string("crazyflie_0"));
     const std::string cf_name = get_parameter("cf_name").as_string();
     const std::string cf_odom_topic = "/" + cf_name + "/odom";
 
@@ -61,7 +61,7 @@ int main(int argc, char** argv)
 {
   setvbuf(stdout, NULL, _IONBF, BUFSIZ);
   rclcpp::init(argc, argv);
-  rclcpp::spin(std::make_shared<CflibOdomNode>());
+  rclcpp::spin(std::make_shared<CfOdomNode>());
   rclcpp::shutdown();
   return 0;
 }

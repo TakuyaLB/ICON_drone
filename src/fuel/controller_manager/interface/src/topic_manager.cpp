@@ -118,11 +118,12 @@ namespace ctrl_manager
     std::lock_guard<std::mutex> lock(task_mutex_);
     Eigen::VectorXd px4_odom = convertToState(px4_odom_);
     Eigen::VectorXd gazebo_odom = convertToState(gazebo_odom_);
-    RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 10000, "gz odom: (%.2f, %.2f, %.2f), (%.2f, %.2f, %.2f), (%.2f, %.2f, %.2f), (%.2f, %.2f, %.2f)",
+    RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 10000,
+                         "gz odom: pos(%.2f,%.2f,%.2f) vel(%.2f,%.2f,%.2f) rpy(%.3f,%.3f,%.3f) angvel(%.2f,%.2f,%.2f)",
                          gazebo_odom(0), gazebo_odom(1), gazebo_odom(2),
                          gazebo_odom(3), gazebo_odom(4), gazebo_odom(5),
                          gazebo_odom(6), gazebo_odom(7), gazebo_odom(8), gazebo_odom(9), gazebo_odom(10), gazebo_odom(11));
-    RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 10000, "px4 odom: (%.2f, %.2f, %.2f), (%.2f, %.2f, %.2f), (%.2f, %.2f, %.2f), (%.2f, %.2f, %.2f)",
+    RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 10000, "px4 odom: pos(%.2f,%.2f,%.2f) vel(%.2f,%.2f,%.2f) rpy(%.3f,%.3f,%.3f) angvel(%.2f,%.2f,%.2f)",
                          px4_odom(0), px4_odom(1), px4_odom(2),
                          px4_odom(3), px4_odom(4), px4_odom(5),
                          px4_odom(6), px4_odom(7), px4_odom(8), px4_odom(9), px4_odom(10), px4_odom(11));

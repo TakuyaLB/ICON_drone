@@ -3,9 +3,10 @@ project(icon_launch)
 
 find_package(ament_cmake REQUIRED)
 
-install(DIRECTORY 
-  launch 
+install(DIRECTORY
+  launch
   config
+  models
   DESTINATION share/${PROJECT_NAME}
 )
 

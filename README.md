@@ -2,24 +2,33 @@
 ICON is an autonomous drone navigation system built on ROS 2 Humble. 
 
 Currently supported drone platforms:
-- **X500 with depth camera + LiDAR** (`x500_depth`) — primary test platform
-- **Crazyflie 2.1 with flow deck + multi-ranger** (`crazyflie`) — in development
+- **X500 with depth camera + LiDAR** (`x500_depth`) — simulation only
+- **Crazyflie 2.1 with flow deck + multi-ranger** (`crazyflie`) — simulation and hardware, in development
 
 
 ## Prerequisites
 
 1. Install **ROS 2 Humble**.
 
-2. Install **PX4 SITL** and the **Micro XRCE-DDS Agent** following the steps in the [ROS 2 User Guide](https://docs.px4.io/main/en/ros2/user_guide.html).
+2. Install **PX4 SITL** and the **Micro XRCE-DDS Agent** following the [ROS 2 User Guide](https://docs.px4.io/main/en/ros2/user_guide.html).
 
-3. Install **QGroundControl** following the [QGroundControl Daily Build](https://docs.px4.io/main/en/dev_setup/qgc_daily_build.html) instructions. Download the AppImage and place it next to the `PX4-Autopilot/` folder — the launch system will find and open it automatically.
+3. Install **QGroundControl** following the [QGroundControl Daily Build](https://docs.px4.io/main/en/dev_setup/qgc_daily_build.html) instructions. Place the AppImage next to `PX4-Autopilot/`; the launch system finds and opens it automatically.
 
 4. Install the **Gazebo ↔ ROS 2 bridge**:
     ```sh
     sudo apt install ros-humble-ros-gzharmonic
     ```
 
-5. *(Crazyflie hardware only)* Install **crazyswarm2** (provides the `crazyflie` package / `crazyflie_server`) following the [Crazyswarm2 installation guide](https://imrclab.github.io/crazyswarm2/installation.html). The simulation and PX4 modes do not need it.
+5. *(Crazyflie only — both `sim_crazyflie` and `hardware_crazyflie`)* Install **crazyswarm2**  following the [Crazyswarm2 installation guide](https://imrclab.github.io/crazyswarm2/installation.html).
+
+6. *(Crazyflie simulation `sim_crazyflie` mode only)* Install **[CrazySim](https://github.com/gtfactslab/CrazySim)** (which includes the crazyflie firmware SITL + Gazebo plugin). Clone it as a sibling of `ICON/`, then build its firmware + Gazebo plugin once:
+    ```sh
+    cd ..   # the folder that contains ICON/
+    git clone https://github.com/gtfactslab/CrazySim.git --recursive
+    cd CrazySim/crazyflie-firmware
+    cmake -S sitl_make -B sitl_make/build && cmake --build sitl_make/build -j"$(nproc)"
+    ```
+    Produces `cf2` (firmware executable) + `libgz_crazysim_plugin.so` (Gazebo plugin). Needs Gazebo Harmonic dev headers, `Jinja2`, and `python` on `PATH` (if only `python3` exists, see Debug → *CrazySim build fails with Error 127*).
 
 ---
 
@@ -27,8 +36,8 @@ Currently supported drone platforms:
 
 1. Clone this repo into your ROS 2 workspace:
     ```sh
-    git clone --recursive https://github.com/harryzhangzhx/drone_gazebo_Simulation_with_Vins_FUEL.git
-    cd drone_gazebo_Simulation_with_Vins_FUEL
+    git clone --recursive https://github.com/ShuSerena/ICON.git
+    cd ICON
     ```
 
 2. Install ROS dependencies:
@@ -36,20 +45,14 @@ Currently supported drone platforms:
     rosdep install -i --from-path src --rosdistro humble -y
     ```
 
-3. Build. The `--symlink-install` flag is recommended: it symlinks (rather than copies) non-compiled files — `config/*.yaml`, launch files, Python nodes — into `install/`, so edits to those take effect on the next launch **without rebuilding** (C++ changes still need a rebuild). Tuning the per-drone / shared YAMLs is much faster this way.
+3. Build. The `--symlink-install` flag is recommended: it symlinks (rather than copies) non-compiled files — `config/*.yaml`, launch files, Python nodes — into `install/`.
     ```sh
     colcon build --symlink-install
     ```
-    If you previously built without it, do a clean switch once: `rm -rf build install log && colcon build --symlink-install`.
 
 4. Source the workspace. Add this to your `.bashrc` so every new terminal picks it up automatically:
     ```sh
     echo "source /path/to/ICON/install/setup.bash" >> ~/.bashrc
-    ```
-
-5. If `libcasadi` cannot be found at runtime, create a symbolic link into `/usr/lib` (it is normally installed under `/usr/local`):
-    ```sh
-    sudo ln -s /usr/local/lib/libcasadi.so /usr/lib/libcasadi.so
     ```
 
 
@@ -60,81 +63,77 @@ Currently supported drone platforms:
 All launch entry points go through a single file. `drone_model` selects the per-drone config YAML; `mode` selects the infrastructure layer (simulation vs hardware).
 
 ```sh
-# X500 with depth camera + LiDAR in Gazebo (default)
+# X500 with depth camera + LiDAR in Gazebo (mode auto-resolves to sim_px4)
 ros2 launch icon_launch bringup.launch.py
 
-# Crazyflie in Gazebo
+# Crazyflie in Gazebo via CrazySim firmware SITL (mode auto-resolves to sim_crazyflie)
 ros2 launch icon_launch bringup.launch.py drone_model:=crazyflie
 
-# X500 on real hardware
-ros2 launch icon_launch bringup.launch.py mode:=hardware_px4
+# Crazyflie in Gazebo via PX4 SITL (opt-in — override the auto default)
+ros2 launch icon_launch bringup.launch.py drone_model:=crazyflie mode:=sim_px4
 
-# Crazyflie on real hardware (cflib backend)
+# Crazyflie on real hardware
 ros2 launch icon_launch bringup.launch.py drone_model:=crazyflie mode:=hardware_crazyflie
-
-# Rebuild and launch in one shot (convenient during development)
-# With --symlink-install, YAML/launch edits don't need the rebuild — just relaunch.
-clear && colcon build --symlink-install && ros2 launch icon_launch bringup.launch.py
 ```
 
-`mode` values: `gz_sim` (default) | `hardware_px4` | `hardware_crazyflie`. The clock source is selected automatically from the mode — Gazebo's `/clock` in `gz_sim`, the wall clock on both hardware modes.
+`mode` values: `sim_px4` | `sim_crazyflie` | `hardware_px4` | `hardware_crazyflie`. Leave `mode` unset to auto-pick the simulation mode for the drone — `crazyflie` → `sim_crazyflie`, every other drone → `sim_px4`; pass `mode:=` to override (hardware, or Crazyflie via PX4 SITL). The clock source is selected automatically from the mode — Gazebo's `/clock` in the `sim_*` modes, the wall clock on both hardware modes.
 
-### What happens at launch (simulation)
+### What happens at launch (PX4 simulation — `sim_px4`)
 
-The launch system does the following automatically, in order:
+The launch system brings everything up automatically, in roughly this order:
 
 1. Kills any stale Gazebo process.
-2. Opens a terminal running **PX4 SITL** (`make px4_sitl gz_<airframe>`).
-3. Opens a terminal running **MicroXRCEAgent** (DDS bridge on UDP port 8888).
-4. Opens **QGroundControl** if the AppImage is found next to `PX4-Autopilot/`.
-5. After 21 s: starts **`ros_gz_bridge`** to relay Gazebo topics into ROS 2.
-6. Starts **`px4_command_node`** — receives MPC thrust/omega commands and sends them to PX4 as attitude setpoints; also handles auto-arm and offboard mode switching.
-7. Starts **`px4_odom_node`** — converts PX4 EKF2 vehicle odometry (`/fmu/out/vehicle_odometry`) to a standard ROS 2 `/odom` topic.
-8. After 50 s: starts all **ICON algorithm nodes** (controller_manager, exploration_node, traj_server, waypoint_generator, RViz).
+2. Opens terminals for **PX4 SITL** (`make px4_sitl gz_<airframe>`), **MicroXRCEAgent** (the PX4 ↔ ROS 2 DDS bridge), and **QGroundControl** (if its AppImage is found next to `PX4-Autopilot/`).
+3. Starts the flight-controller interface — **`px4_command_node`** (controller thrust/omega → PX4 setpoints, plus auto-arm + offboard) and **`px4_odom_node`** (PX4 EKF2 odometry → `/odom`).
+4. Starts the **ICON algorithm nodes** (`controller_manager`, `traj_server`, `waypoint_generator`, RViz).
+5. Once Gazebo and PX4 have settled, brings up **`ros_gz_bridge`** and finally **`exploration_node`** — these come up last (on a short delay) so they don't race the rest of startup.
+
+### What happens at launch (Crazyflie simulation — `sim_crazyflie`)
+
+Runs the **real Crazyflie firmware in the loop** (CrazySim: a `cf2` SITL process + a Gazebo plugin) through the *same* cflib stack as real hardware. **Startup order matters** — the launch sequences it so each piece is ready before the next connects:
+
+1. Kills any stale `gz`/`cf2` from a previous run — a leftover process keeps the plugin's UDP ports bound and blocks the new firmware from connecting.
+2. Starts **Gazebo**, **spawns the Crazyflie model** (so its Gazebo plugin binds the UDP ports), then starts **`cf2`** (the firmware SITL) — `cf2` only *after* the spawn, so the ports it connects to already exist.
+3. Brings up **`ros_gz_bridge`** (`/clock`, Gazebo ground-truth odometry, `/multiranger`) and the cflib node stack: crazyswarm2's **`crazyflie_server`** (waits until `cf2` is linked, else the connect hangs) plus our **`cf_command_node`** / **`cf_odom_node`**.
+4. The shared **ICON algorithm nodes** also launch in this mode, as in the `sim_px4` list.
+
+The **cflib stack** is the same as hardware — the only differences are the transport (UDP vs radio) and the odometry source: odom and scan come from **Gazebo ground truth, not the firmware** (avoiding the estimator's yaw offset). Takeoff uses the **same explicit gate as hardware**: once everything is up, call `/crazyflie_0/icon_takeoff` (see *Arming and takeoff* below). 
+
 
 ### What happens at launch (Crazyflie hardware)
 
-`mode:=hardware_crazyflie` runs **no Gazebo, no PX4, no MicroXRCEAgent**. Instead it starts:
+`mode:=hardware_crazyflie` runs **no Gazebo, no PX4, no MicroXRCEAgent** — just three nodes (plus the shared ICON algorithm nodes, as in `sim_px4`):
 
-1. **`crazyflie_server`** — the crazyswarm2 cflib backend (external package). It connects to the radio and publishes `/<cf_name>/odom` (ENU) and `/<cf_name>/scan` (multi-ranger). The launch sets its **firmware** onboard controller per control mode: in **controller_manager mode** the firmware PID controller (`controller:1`) acts as the onboard inner loop tracking the body-rate setpoints (thrust, omega_x, omega_y, omega_z) from `controller_manager` using the `cmd_vel_legacy` interface; in **high-level mode** (`use_high_level_control: true`) the firmware Mellinger controller (`controller:2`) tracks a trajectory setpoint via the `FullState` interface — traj_server node sends position, velocity, acceleration, yaw and yaw-rate, leaving attitude flat (roll/pitch and their rates = 0), and Mellinger closes the loop. 
-2. **`cflib_command_node`** — converts control output into crazyswarm2 setpoints. Behaviour depends on the control mode (see *Arming and takeoff* below).
-3. **`cflib_odom_node`** — republishes `/<cf_name>/odom` → `/odom` for controller_manager, rotating the body-frame linear velocity into the world frame (position/orientation pass through unchanged).
-4. params: `crazyflie_hw_crazyswarm2.yaml` sets the crazyswarm2 connection params (URI, radio channel, firmware params); `crazyflie.yaml` sets the drone's physical, per-drone, and hardware params (shared algorithm constants live in `shared_params.yaml`).
+1. **`crazyflie_server`** (crazyswarm2/cflib) — bridges ROS ↔ drone via cflib over the radio: publishes `/<cf_name>/odom` (ENU) + `/<cf_name>/scan` upstream; forwards our `cmd_vel_legacy` / `cmd_full_state` setpoints downstream. Also sets the firmware controller per *Control mode* (PID vs Mellinger).
+2. **`cf_command_node`** — converts control output into crazyswarm2 setpoints (per control mode; see *Arming and takeoff*).
+3. **`cf_odom_node`** — relays `/<cf_name>/odom` → `/odom`, rotating linear velocity body→world (pose passes through).
 
-#### Arming and takeoff
+### Arming and takeoff 
 
-**Both control modes use one explicit takeoff gate.** `cflib_command_node` holds on the ground and **streams nothing** (motors off) until you give the go. After launch, wait until the control command is being published (for controller_manager mode, `/ctrl_cmd/thrust_omega` once the map is ready, ~50 s), then trigger takeoff:
+#### **crazyflie on Crazysim and crazyflie on Hardware**
+
+Both control modes share one explicit takeoff gate: `cf_command_node` stays grounded and **streams nothing** (motors off) until you give the go. Once the control command is publishing (e.g., controller_manager mode: `/ctrl_cmd/thrust_omega`, ~50 s after launch), trigger takeoff:
 
 ```sh
-ros2 service call /crazyflie_real/icon_takeoff std_srvs/srv/Trigger
+ros2 service call /crazyflie_0/icon_takeoff std_srvs/srv/Trigger   # use your cf_name if changed
 ```
+This arms the firmware and starts streaming — the drone flies straight off it.
 
-This arms the firmware and starts streaming our control command — the drone flies straight off it:
-- **controller_manager mode (`use_high_level_control: false`)** → streams `cmd_vel_legacy` (thrust + body rates) to the firmware PID, climbing to `init_hover_pos_and_yaw`.
-- **high-level mode (`use_high_level_control: true`)** → streams `FullState` (position, velocity, yaw, yaw-rate) from `traj_server` to the firmware Mellinger controller.
 
-(Replace `crazyflie_real` with your `cf_name` if you changed it.)
+#### **Crazyflie sim on PX4 — manual arm:**
+ auto-arm fails (no GPS; the flow estimator can't validate position while grounded, so PX4 rejects the arm). Arm manually in the PX4 SITL terminal:
+  ```sh
+  commander arm
+  ```
+
+#### **x500 sim on PX4:** 
+**auto-arm**, no action needed.
+
 
 ### Triggering exploration
 
-Once the drone is armed and hovering, click **2D Nav Goal** in RViz to send a target and start the exploration.
+With the drone armed and hovering, click **2D Nav Goal** in RViz to send a target and start exploration.
 
-### If the drone does not arm
-
-`px4_command_node` attempts auto-arm automatically. If it fails (e.g., PX4 has not finished initializing), arm manually in the PX4 SITL terminal:
-
-```sh
-commander mode offboard
-commander arm
-```
-
-### Switching between high-level (trajectory) control and controller_manager low-level control
-
-By default ICON uses its own controller_manager for thrust and angular rate commands. To let PX4/Mellinger execute high-level position commands from the exploration/trajectory stack directly (bypassing controller_manager), set in the drone YAML:
-
-```yaml
-use_high_level_control: true
-```
 
 
 ---
@@ -148,7 +147,8 @@ Constants shared across all drones live in `src/icon_launch/config/shared_params
 |---|---|
 | `config/x500_depth.yaml` | X500 physical params, map bounds, topics, sensor mode |
 | `config/crazyflie.yaml` | Crazyflie physical params, map bounds, topics, sensor mode |
-| `config/shared_params.yaml` | Constants shared by all drones (same for all drones — do not put drone-specific values here) |
+| `config/crazyflie_hw_crazyswarm2.yaml` | crazyswarm2 connection params (URI, radio channel, firmware params) |
+| `config/shared_params.yaml` | Constants shared by all drones — do not put drone-specific values here |
 | `config/icon.rviz` | RViz layout |
 
 ### Sensor mode
@@ -166,113 +166,78 @@ map_ros/sensor_mode: both   # depth | lidar | both
 The X500 defaults to `both` (depth camera + LiDAR). The Crazyflie uses `lidar` (multi-ranger only, no depth camera).
 
 
-### Odometry split (simulation)
+### Odometry sources
 
-Two odometry sources coexist in simulation and serve different roles:
+Two consumers need odometry — 1. **map building + trajectory server**, and 2. the **controller loop** — and which source feeds each depends on the mode (set per drone YAML via `odometry_topic`/`sensor_pose_topic` and `controller_use_gazebo_odom`):
 
-| Topic | Source | Used by |
+| Mode | Map + traj server | Controller |
 |---|---|---|
-| `/model/<gz_model>/odometry` | Gazebo ground truth — yaw = 0 at spawn | map building, trajectory server |
-| `/odom` | PX4 EKF2 via `px4_odom_node` | MPC controller loop |
+| `sim_px4` (x500) | Gazebo ground truth | PX4 EKF2 (`/odom` via `px4_odom_node`) |
+| `sim_px4` (crazyflie) | Gazebo ground truth | Gazebo ground truth |
+| `sim_crazyflie` (crazyflie) | Gazebo ground truth | Gazebo ground truth |
+| `hardware_crazyflie` | firmware estimate (`/crazyflie_0/odom`) | same, relayed to `/odom` by `cf_odom_node` |
 
-PX4 EKF2 initializes heading from the simulated magnetic field, which is non-zero at the baylands world coordinates. Using EKF2 odometry for map building causes the initial map to be built at a rotated angle. The drone YAMLs set `odometry_topic` and `sensor_pose_topic` to the Gazebo ground-truth topic to avoid this. When the drone starts navigating, EKF2 odometry eventually converges and the map self-corrects, but starting from ground truth avoids the problem entirely.
-
-For hardware, use a properly-fused odometry source (e.g., VIO or flow-fused EKF2) for both roles.
+**Why ground truth in sim:** PX4 EKF2 initializes heading from the (non-zero) simulated magnetic field, so feeding it to map building would rotate the initial map. Map building always uses Gazebo ground truth in sim; the Crazyflie's controller_manager runs on ground truth too (`controller_use_gazebo_odom: true`), while the x500 *controller_manager* runs on EKF2 (`controller_use_gazebo_odom: false`) due to slightly better performance.
 
 ### Agent mass
 
-The X500 has two configurations depending on payload:
+**X500** sets `agent_mass` directly — uncomment the value matching your model SDF:
 
 ```yaml
-# agent_mass: 2.57921   # with depth camera only
-agent_mass: 2.66        # with LiDAR
+# agent_mass: 2.57921   # depth camera only
+agent_mass: 2.66        # depth camera + LiDAR
 ```
 
-Uncomment the appropriate line and rebuild.
+**Crazyflie** computes it from the bare frame plus the decks that are enabled, so just toggle each deck to match the hardware:
 
+```yaml
+bare_mass: 0.029          # bare frame (29 g)
+flow_deck: true           # +1.6 g
+multiranger_deck: true    # +2.3 g
+# agent_mass = bare_mass + enabled decks
+```
+
+### Control mode
+
+`use_high_level_control` (per-drone YAML, default `false`) selects who closes the control loop — ICON's own `controller_manager`, or the flight controller's onboard trajectory controller:
+
+| | `false` — controller_manager (low-level) | `true` — high-level |
+|---|---|---|
+| **Loop** | `controller_manager` outputs thrust + body rates (`/ctrl_cmd/thrust_omega`) | flight controller tracks the traj_server position command directly (bypasses `controller_manager`) |
+| **X500 / PX4** | `px4_command_node` → PX4 rate setpoints | `px4_command_node` forwards `/position_cmd` → PX4 position controller |
+| **Crazyflie** | `cf_command_node` → `cmd_vel_legacy` → firmware PID (`controller:1`) | `cf_command_node` → `cmd_full_state` → firmware Mellinger (`controller:2`) |
 
 ---
 
 ## Gazebo World and Drone Model Setup
 
-### Changing the Gazebo world
+### Selecting the world and model
 
-The world is set in the drone YAML:
-
-```yaml
-gz_world: baylands
-```
-
-To use a custom world (e.g., `singleHouseWorld`):
-
-1. Copy the `.sdf` world file into `PX4-Autopilot/Tools/simulation/gz/worlds/`.
-2. Edit the URI paths inside the `.sdf` to point to your mesh files (`singleHouse.dae`) on disk (look for comments marking where to change the path).
-3. If needed, adjust the model scale via the `<scale>` tag inside the world file.
-4. Set `gz_world: singleHouseWorld` (without `.sdf`) in the drone YAML.
-
-### Model, airframe, and world files (`env/`)
-
-All Gazebo model and world files this project uses live under `env/`, grouped so each can be dropped into the matching PX4 location:
-
-```
-env/
-├── crazyflie_model/
-│   ├── crazyflie/                       # Gazebo model folder
-│   │   ├── model.sdf
-│   │   ├── model.config
-│   │   └── meshes/collada_files/*.dae
-│   └── 4022_gz_crazyflie                # PX4 airframe
-├── x500_model/
-│   ├── model_with_lidar_and_depth_camera/   # X500: LiDAR + depth camera
-│   │   └── model.sdf
-│   └── model_with_depth_camera/             # X500: depth camera only
-│       └── model.sdf
-└── world_model/
-    └── baylands.sdf                         # Gazebo world
-```
-
-The drone model and world are selected in the drone YAML:
+Set per drone YAML. PX4 modes use:
 
 ```yaml
-gz_world: baylands        # world file name (without .sdf)
+gz_world: baylands        # world file (without .sdf)
 gz_airframe: x500_depth   # used as: make px4_sitl gz_<gz_airframe>
 gz_model: x500_depth_0    # Gazebo model instance name
 ```
+To add a custom world (e.g., `singleHouseWorld`): copy its `.sdf` into `PX4-Autopilot/Tools/simulation/gz/worlds/`, fix the mesh URIs inside it to your `.dae` files on disk (comments mark where), adjust `<scale>` if needed, then set `gz_world: singleHouseWorld`.
 
-#### Where each file goes
+### Backup of external sim files (`env/`)
 
-Let `$PX4` be your `PX4-Autopilot` path.
+`env/` is a hand-maintained **backup** of the Gazebo model/world/airframe files that live *outside* this repo (in `PX4-Autopilot/` or the `CrazySim/` clone) — keep it in sync when you edit those live files. In-git assets (e.g. the `sim_crazyflie` vehicle at `src/icon_launch/models/crazyflie_crazysim/`) are **not** backed up. Sub-folders are grouped by simulator (`for_px4/` / `for_crazysim/`).
+
+With `$PX4` = your `PX4-Autopilot` path and `$CS` = your `CrazySim` path, copy each file to its destination:
 
 | Source (in `env/`) | Destination |
 |---|---|
-| `world_model/baylands.sdf` | `$PX4/Tools/simulation/gz/worlds/baylands.sdf` |
+| `world_model/for_px4/baylands.sdf` | `$PX4/Tools/simulation/gz/worlds/baylands.sdf` |
+| `world_model/for_crazysim/baylands.sdf` | `$CS/crazyflie-firmware/tools/crazyflie-simulation/simulator_files/gazebo/worlds/baylands.sdf` |
 | `x500_model/model_with_lidar_and_depth_camera/model.sdf` | `$PX4/Tools/simulation/gz/models/x500_depth/model.sdf` (LiDAR + depth) |
 | `x500_model/model_with_depth_camera/model.sdf` | `$PX4/Tools/simulation/gz/models/x500_depth/model.sdf` (depth only) |
-| `crazyflie_model/crazyflie/` (whole folder) | `$PX4/Tools/simulation/gz/models/crazyflie/` |
-| `crazyflie_model/4022_gz_crazyflie` | `$PX4/ROMFS/px4fmu_common/init.d-posix/airframes/4022_gz_crazyflie` |
+| `crazyflie_model/for_px4/crazyflie/` (whole folder) | `$PX4/Tools/simulation/gz/models/crazyflie/` |
+| `crazyflie_model/for_px4/4022_gz_crazyflie` | `$PX4/ROMFS/px4fmu_common/init.d-posix/airframes/4022_gz_crazyflie` |
 
-The two X500 SDFs are alternative payload configs — copy whichever matches the `agent_mass` you set in the `x500_depth.yaml` file.
-
-### Adding ground-truth odometry to a new Gazebo drone model
-
-Add the following plugin to the drone's `.sdf` file to publish Gazebo ground-truth odometry (required for map building in simulation):
-
-```xml
-<plugin
-    filename="gz-sim-odometry-publisher-system"
-    name="gz::sim::systems::OdometryPublisher">
-  <dimensions>3</dimensions>
-  <odom_frame>odom</odom_frame>
-  <robot_base_frame>base_link</robot_base_frame>
-  <odom_publish_frequency>50</odom_publish_frequency>
-</plugin>
-```
-
-Then add the resulting topic to `gz_bridge_topics` in the drone YAML:
-```yaml
-gz_bridge_topics:
-  - "/model/<model_name>/odometry@nav_msgs/msg/Odometry@gz.msgs.Odometry"
-```
+`bitcraze_official/` is the unmodified upstream Crazyflie model, kept for reference/diffing — not deployed. The two X500 SDFs are alternative payload configs — copy whichever matches the `agent_mass` you set in `x500_depth.yaml`.
 
 
 ---
@@ -286,15 +251,26 @@ gz_bridge_topics:
 | `/pose_rotated` | `geometry_msgs/PoseStamped` | PoseStamped subset of `/odom_rotated` — same rotated pose, no twist, for `sensor_pose_topic`. |
 | `/model/x500_depth_0/odometry` | `nav_msgs/Odometry` | Gazebo ground-truth odometry — input to the map and trajectory server |
 | `/depth_camera` | `sensor_msgs/Image` | depth camera from drone |
-| `/depth_camera/points` | `sensor_msgs/PointCloud2` | depth camera converted to PointCloud2 format |
+| `/depth_camera/points` | `sensor_msgs/PointCloud2` | depth camera as PointCloud2 |
 | `/lidar_points/points` | `sensor_msgs/PointCloud2` | X500 LiDAR point cloud |
-| `/multiranger/points` | `sensor_msgs/PointCloud2` | Crazyflie multi-ranger point cloud |
 | `/world/baylands/model/x500_depth_0/link/camera_link/sensor/IMX214/image` | `sensor_msgs/Image` | RGB image |
 | `/world/baylands/model/x500_depth_0/link/base_link/sensor/imu_sensor/imu` | `sensor_msgs/Imu` | IMU data |
-| `/ctrl_cmd/thrust_omega` | `quadrotor_msgs/ThrustAndOmega` | MPC control output sent to `px4_command_node` |
+| `/ctrl_cmd/thrust_omega` | `quadrotor_msgs/ThrustAndOmega` | controller_manager output sent to `px4_command_node` or `cf_command_node` |
 | `/planning/next_pos_and_yaw` | `quadrotor_msgs/NextPosAndYaw` | exploration next-viewpoint target |
 | `/move_base_simple/goal` | `geometry_msgs/PoseStamped` | Manual navigation goal set via RViz 2D Nav Goal |
 | `/clock` | `rosgraph_msgs/Clock` | Simulation clock from Gazebo — used by `px4_odom_node` to stamp `/odom` headers with sim time |
+
+**Crazyflie cflib path** (`sim_crazyflie` / `hardware_crazyflie`) — additional topics/services (`crazyflie_0` is the default `cf_name`):
+
+| Topic / service | Type | Description |
+|---|---|---|
+| `/crazyflie_0/cmd_vel_legacy` | `geometry_msgs/Twist` | controller_manager mode: thrust + body rates, `cf_command_node` → `crazyflie_server` (firmware PID) |
+| `/crazyflie_0/cmd_full_state` | `crazyflie_interfaces/FullState` | high-level mode: full-state setpoint, `cf_command_node` → `crazyflie_server` (Mellinger) |
+| `/crazyflie_0/odom` | `nav_msgs/Odometry` | Crazyflie odometry from `crazyflie_server` (cflib); relayed to `/odom` by `cf_odom_node` |
+| `/crazyflie_0/scan` | `sensor_msgs/LaserScan` | raw multi-ranger — **hardware** (`crazyflie_server` via cflib) |
+| `/multiranger` | `sensor_msgs/LaserScan` | raw multi-ranger — **`sim_crazyflie`** (Gazebo `gpu_lidar` via `ros_gz_bridge`) |
+| `/multiranger/cloud` | `sensor_msgs/PointCloud2` | multi-ranger as cloud — `multiranger_scan_to_cloud` converts the raw scan (either source) → map |
+| `/crazyflie_0/icon_takeoff` | `std_srvs/srv/Trigger` *(service)* | explicit takeoff gate — arms the firmware + starts streaming |
 
 
 ---
@@ -322,14 +298,25 @@ gz_bridge_topics:
 
 ## Debug
 
-- **ROS domain ID:** If multiple ROS 2 systems are on the same network, make sure `ROS_DOMAIN_ID` is set consistently across all terminals. Nodes on different domain IDs will not see each other's topics.
+- **ROS domain ID:** with multiple ROS 2 systems on one network, set `ROS_DOMAIN_ID` consistently across all terminals — nodes on different IDs can't see each other's topics.
 
-- **Confirming topics are bridged:** After launch, use `ros2 topic list` and `ros2 topic hz <topic>` to confirm the `ros_gz_bridge` is running and data is flowing from Gazebo.
+- **Confirming topics are bridged:** use `ros2 topic list` / `ros2 topic hz <topic>` to check `ros_gz_bridge` is up and Gazebo data is flowing.
 
-- **If Gazebo window doesn't show up:** It could be because the prior Gazebo/PX4 sessions are not properly shut down. Run the below commands in a terminal to shut down prior sessions: 
+- **Gazebo window doesn't appear:** usually a prior Gazebo/PX4 session wasn't shut down cleanly. Kill leftovers: 
 `pkill -9 -f "gz sim" ; pkill -9 -f "gz_bridge" ; pkill -9 -x gz ; pkill -9 -f "px4_sitl" ; pkill -9 -x px4 ; pkill -9 -f "make px4_sitl" ; pkill -9 -f parameter_bridge ; pkill -9 -f exploration_node ; pkill -9 -f controller_manager ; pkill -9 -f traj_server ; pkill -9 -f waypoint_generator ; pkill -9 -f px4_command_node ; pkill -9 -f px4_odom_node ; pkill -9 -f multiranger_scan ; pkill -9 -x rviz2 ; sleep 1 && echo "All clear"`
 
-- **Manual arm needed (Crazyflie):** `px4_command_node` auto-arm currently does not work for the Crazyflie (no GPS; the optical-flow estimator can't validate a local position while stationary on the ground, so PX4 rejects the external arm command). The x500 auto-arms fine. For now, after launch, arm manually in the PX4 SITL terminal: 
+- **`libcasadi` not found at runtime:** it normally installs under `/usr/local`, not `/usr/lib`. Symlink it once: `sudo ln -s /usr/local/lib/libcasadi.so /usr/lib/libcasadi.so`.
+
+- **`sim_crazyflie` won't connect** (cflib hangs on connect, or gz logs `Bind socket CfFirm failed`): a stale `gz`/`cf2` is still holding UDP ports 19850/19950. Run `bash src/icon_launch/scripts/sim_cleanup.sh` (kills the CrazySim processes + clears leaked shared memory), then relaunch.
+
+- **CrazySim build fails with `Error 127` (`python: command not found`):** CrazySim's CMake calls bare `python`, which may not exist (only `python3`). Symlink it once: `ln -sf "$(which python3)" ~/.local/bin/python` (or `sudo apt install python-is-python3`).
+
+- **`cf2` prints nothing / empty firmware log:** normal — the SITL firmware is silent on stdout, not a crash.
+
+- **CRTP version warning on connect (Crazyflie SITL):** SITL reports CRTP v7, cflib wants v12 for the supervisor → cflib falls back to legacy arming. Harmless; arming and flight work.
+
+- **Drone does not arm (PX4 / x500):** `px4_command_node` auto-arms automatically; if it fails (e.g. PX4 has not finished initializing), arm manually in the PX4 SITL terminal:
   ```sh
+  commander mode offboard
   commander arm
   ```

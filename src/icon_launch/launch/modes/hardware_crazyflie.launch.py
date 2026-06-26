@@ -1,8 +1,8 @@
 """
 Real Crazyflie hardware mode (cflib backend).
 
-Starts crazyflie_server (crazyswarm2 cflib backend), cflib_command_node, and
-cflib_odom_node.  No Gazebo, no PX4, no MicroXRCEAgent.
+Starts crazyflie_server (crazyswarm2 cflib backend), cf_command_node, and
+cf_odom_node.  No Gazebo, no PX4, no MicroXRCEAgent.
 
 Usage:
   ros2 launch icon_launch bringup.launch.py drone_model:=crazyflie mode:=hardware_crazyflie
@@ -34,7 +34,7 @@ def launch_setup(context, *args, **kwargs):
     with open(yaml_path) as f:
         cfg = yaml.safe_load(f)
 
-    cf_name = cfg.get("cf_name", "crazyflie_real")
+    cf_name = cfg.get("cf_name", "crazyflie_0")
     use_high_level = cfg.get("use_high_level_control", False)
 
     share_dir = get_package_share_directory("icon_launch")
@@ -92,7 +92,7 @@ def launch_setup(context, *args, **kwargs):
     with open(urdf_path) as f:
         server_params["robot_description"] = f.read().replace("$NAME", cf_name)
 
-    # Node params shared between cflib_command_node and cflib_odom_node
+    # Node params shared between cf_command_node and cf_odom_node
     shared_params = {
         k: v
         for k, v in cfg.items()
@@ -114,7 +114,7 @@ def launch_setup(context, *args, **kwargs):
     shared_params.setdefault("cf_name", cf_name)
 
     # Hardware odometry topics: cflib_server publishes /{cf_name}/odom (ENU, no conversion needed)
-    # cflib_odom_node relays this to /odom for controller_manager.
+    # cf_odom_node relays this to /odom for controller_manager.
     # Map building subscribes to /{cf_name}/odom directly (set via odometry_topic in yaml).
     return [
         # --- crazyflie_server (cflib backend) ---
@@ -127,17 +127,17 @@ def launch_setup(context, *args, **kwargs):
         ),
         # --- ICON command node: ICON control output → crazyswarm2 setpoints ---
         Node(
-            package="cflib_interface",
-            executable="cflib_command_node",
-            name="cflib_command_node",
+            package="cf_interface",
+            executable="cf_command_node",
+            name="cf_command_node",
             output="both",
             parameters=[shared_params],
         ),
         # --- Odom relay: /{cf_name}/odom → /odom (for controller_manager) ---
         Node(
-            package="cflib_interface",
-            executable="cflib_odom_node",
-            name="cflib_odom_node",
+            package="cf_interface",
+            executable="cf_odom_node",
+            name="cf_odom_node",
             output="both",
             parameters=[{"cf_name": cf_name}],
         ),

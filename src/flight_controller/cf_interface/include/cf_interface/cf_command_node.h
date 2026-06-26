@@ -1,5 +1,5 @@
-#ifndef CFLIB_INTERFACE__CFLIB_COMMAND_NODE_H
-#define CFLIB_INTERFACE__CFLIB_COMMAND_NODE_H
+#ifndef CF_INTERFACE__CF_COMMAND_NODE_H
+#define CF_INTERFACE__CF_COMMAND_NODE_H
 
 #define RCLCPP_INFO_THROTTLE_THIS(...) \
   RCLCPP_INFO_THROTTLE(get_logger(), *get_clock(), __VA_ARGS__)
@@ -15,19 +15,29 @@
 #include <cmath>
 #include <rclcpp/rclcpp.hpp>
 
-class CflibCommandNode : public rclcpp::Node
+class CfCommandNode : public rclcpp::Node
 {
 public:
-  CflibCommandNode();
+  CfCommandNode();
 
 private:
   // Startup gate (both control modes share it):
   //   WAITING_FOR_GO — hold on the ground, stream nothing (motors off), until the
   //                    operator calls the icon_takeoff service.
+  //   ARMING         — arm request in flight; hold (motors off) until the firmware confirms
+  //                    armed, then go READY. Arming before streaming is mandatory (a setpoint
+  //                    sent pre-arm is ignored → dead motors), so this makes takeoff deterministic.
   //   READY          — armed; stream the control command directly (FullState for
   //                    high-level mode, cmd_vel_legacy for controller_manager mode).
+  //   ABORTED        — arm confirmation never arrived within the timeout; hold on the ground
+  //                    (motors off) and surface an error. Fail CLOSED: on the ground the safe
+  //                    failure is "don't fly", never "stream anyway" (a late/lost-ack arm while
+  //                    already streaming live setpoints → uncommanded liftoff). The operator can
+  //                    re-call icon_takeoff to retry (arming is idempotent).
   enum class StartupState { WAITING_FOR_GO,
-                            READY };
+                            ARMING,
+                            READY,
+                            ABORTED };
 
   void highLevelCmdCallback(const quadrotor_msgs::msg::PositionCommand::SharedPtr msg);
   void controllerManagerCmdCallback(const quadrotor_msgs::msg::ThrustAndOmega::SharedPtr msg);
@@ -85,8 +95,13 @@ private:
   int thrust_unlock_ticks_; // number of zero-thrust setpoints to send first
   int thrust_unlock_counter_{0};
 
+  // --- Arm handshake (ARMING state) ---
+  // We wait for the firmware's arm response before streaming. If the response never comes (e.g. service hiccup), go ABORTED after this many ticks — fail closed (stay grounded), never stream on a guess. The operator re-calls icon_takeoff to retry.
+  int arming_timeout_ticks_;
+  int arming_wait_counter_{0};
+
   // --- Logging ---
   int log_throttle_ms_{2000};
 };
 
-#endif // CFLIB_INTERFACE__CFLIB_COMMAND_NODE_H
+#endif // CF_INTERFACE__CF_COMMAND_NODE_H

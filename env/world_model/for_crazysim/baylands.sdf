@@ -1,0 +1,762 @@
+<sdf version='1.9'>
+  <world name='baylands'>
+    <physics type="ode">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>1000</real_time_update_rate>
+    </physics>
+
+    <!-- gz-sim system plugins (from crazysim_default.sdf): without them the IMU/baro/gpu_lidar
+         produce nothing → won't fly / won't see obstacles. -->
+    <plugin name='gz::sim::systems::Physics' filename='libgz-sim-physics-system.so'/>
+    <plugin name='gz::sim::systems::UserCommands' filename='libgz-sim-user-commands-system.so'/>
+    <plugin name='gz::sim::systems::SceneBroadcaster' filename='libgz-sim-scene-broadcaster-system.so'/>
+    <plugin name='gz::sim::systems::Contact' filename='libgz-sim-contact-system.so'/>
+    <plugin name='gz::sim::systems::Imu' filename='libgz-sim-imu-system.so'/>
+    <plugin name='gz::sim::systems::AirPressure' filename='libgz-sim-air-pressure-system.so'/>
+    <plugin name='gz::sim::systems::Sensors' filename='libgz-sim-sensors-system.so'>
+      <render_engine>ogre2</render_engine>
+    </plugin>
+
+    <!-- House floor: 15×12 m (the house footprint), semi-transparent like the walls,
+         box centred at z=-0.05 so its top face is at z=0. Gives the CF ground at the
+         origin (the Fuel park terrain is ~200 m away). -->
+    <model name="house_floor">
+      <static>true</static>
+      <pose>0 0 -0.05 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box><size>15 12 0.1</size></box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box><size>15 12 0.1</size></box>
+          </geometry>
+          <material>
+            <ambient>0.85 0.85 0.75 0.80</ambient>
+            <diffuse>0.85 0.85 0.75 0.80</diffuse>
+          </material>
+          <transparency>0.20</transparency>
+        </visual>
+      </link>
+    </model>
+
+    <gravity>0 0 -9.8</gravity>
+    <magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>
+    <atmosphere type='adiabatic'/>
+    <scene>
+      <ambient>0.8 0.5 1</ambient>
+      <grid>false</grid>
+      <sky>
+        <clouds>true</clouds>
+      </sky>
+      <shadows>1</shadows>
+    </scene>
+    <light name='sunUTC' type='directional'>
+      <pose>0 0 500 0 -0 0</pose>
+      <cast_shadows>false</cast_shadows>
+      <intensity>1</intensity>
+      <direction>0.001 0.625 -0.78</direction>
+      <diffuse>0.904 0.904 0.904 1</diffuse>
+      <specular>0.271 0.271 0.271 1</specular>
+      <attenuation>
+        <range>2000</range>
+        <linear>0</linear>
+        <constant>1</constant>
+        <quadratic>0</quadratic>
+      </attenuation>
+    </light>
+    <include>
+      <uri>
+        https://fuel.gazebosim.org/1.0/OpenRobotics/models/baylands
+      </uri>
+      <name>park</name>
+      <pose>205 155 -1 0 0 0</pose>
+    </include>
+    
+
+
+<!--<actor name="moving_box_1">
+  <link name="link_box1">
+    <visual name="visual_box1">
+      <geometry>
+        <box><size>1 1 5</size></box>
+      </geometry>
+      <material>
+        <ambient>0.9 0.2 0.2 1</ambient>
+        <diffuse>0.9 0.2 0.2 1</diffuse>
+      </material>
+    </visual>
+  </link>
+  <script>
+    <loop>true</loop>
+    <delay_start>0.0</delay_start>
+    <auto_start>true</auto_start>
+    <trajectory id="0" type="square">
+      <waypoint><time>0.0</time><pose>3 -3 1 0 0 0</pose></waypoint>
+      <waypoint><time>6.0</time><pose>3 3 1 0 0 0</pose></waypoint>
+      <waypoint><time>12.0</time><pose>-3 3 1 0 0 0</pose></waypoint>
+      <waypoint><time>18.0</time><pose>-3 -3 1 0 0 0</pose></waypoint>
+      <waypoint><time>24.0</time><pose>3 -3 1 0 0 0</pose></waypoint>
+    </trajectory>
+  </script>
+</actor>
+
+
+<actor name="moving_box_2">
+  <link name="link_box2">
+    <visual name="visual_box2">
+      <geometry><box><size>1 1 5</size></box></geometry>
+      <material>
+        <ambient>0.2 0.9 0.2 1</ambient>
+        <diffuse>0.2 0.9 0.2 1</diffuse>
+      </material>
+    </visual>
+  </link>
+  <script>
+    <loop>true</loop>
+    <delay_start>1.0</delay_start>
+    <auto_start>true</auto_start>
+    <trajectory id="0" type="linear">
+      <waypoint><time>0.0</time><pose>-5 2 1 0 0 0</pose></waypoint>
+      <waypoint><time>9.0</time><pose>5 2 1 0 0 0</pose></waypoint>
+      <waypoint><time>18.0</time><pose>-5 2 1 0 0 0</pose></waypoint>
+    </trajectory>
+  </script>
+</actor>
+
+
+<actor name="moving_box_3">
+  <link name="link_box3">
+    <visual name="visual_box3">
+      <geometry><box><size>1 1 5</size></box></geometry>
+      <material>
+        <ambient>0.2 0.2 0.9 1</ambient>
+        <diffuse>0.2 0.2 0.9 1</diffuse>
+      </material>
+    </visual>
+  </link>
+  <script>
+    <loop>true</loop>
+    <delay_start>0.5</delay_start>
+    <auto_start>true</auto_start>
+    <trajectory id="0" type="square">
+      <waypoint><time>0.0</time><pose>-5 -5 1 0 0 0</pose></waypoint>
+      <waypoint><time>6.0</time><pose>5 -5 1 0 0 0</pose></waypoint>
+      <waypoint><time>12.0</time><pose>5 5 1 0 0 0</pose></waypoint>
+      <waypoint><time>18.0</time><pose>-5 5 1 0 0 0</pose></waypoint>
+      <waypoint><time>24.0</time><pose>-5 -5 1 0 0 0</pose></waypoint>
+    </trajectory>
+  </script>
+</actor>-->
+
+
+    <include>
+      <uri>
+        https://fuel.gazebosim.org/1.0/OpenRobotics/models/Coast Water
+      </uri>
+     <pose>0 0 -2 0 0 0
+        <relative_to>park</relative_to>
+      </pose>
+    </include>
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model>
+      <world_frame_orientation>ENU</world_frame_orientation>
+      <latitude_deg>37.412173071650805</latitude_deg>
+      <longitude_deg>-121.998878727967</longitude_deg>
+      <elevation>38</elevation>
+    </spherical_coordinates>
+
+    <!-- Indoor House for Drone Navigation Testing -->
+    <!-- Drone starts at (0,0,0) which should be in the hallway area, free of collision -->
+    <model name="indoor_house">
+      <pose>0 0 0 0 0 0</pose>
+      <static>true</static>
+      
+      <!-- Outer walls (15m x 12m house) -->
+      <link name="wall_north">
+        <pose>0 6 2.5 0 0 0</pose>
+        <collision name="wall_north_collision">
+          <geometry>
+            <box>
+              <size>15 0.2 5</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="wall_north_visual">
+          <geometry>
+            <box>
+              <size>15 0.2 5</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.85 0.85 0.75 0.80</ambient>
+            <diffuse>0.85 0.85 0.75 0.80</diffuse>
+          </material>
+          <transparency>0.20</transparency>
+        </visual>
+      </link>
+
+      <link name="wall_south">
+        <pose>0 -6 2.5 0 0 0</pose>
+        <collision name="wall_south_collision">
+          <geometry>
+            <box>
+              <size>15 0.2 5</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="wall_south_visual">
+          <geometry>
+            <box>
+              <size>15 0.2 5</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.85 0.85 0.75 0.80</ambient>
+            <diffuse>0.85 0.85 0.75 0.80</diffuse>
+          </material>
+          <transparency>0.20</transparency>
+        </visual>
+      </link>
+
+      <link name="wall_east">
+        <pose>7.5 0 2.5 0 0 0</pose>
+        <collision name="wall_east_collision">
+          <geometry>
+            <box>
+              <size>0.2 12 5</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="wall_east_visual">
+          <geometry>
+            <box>
+              <size>0.2 12 5</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.85 0.85 0.75 0.80</ambient>
+            <diffuse>0.85 0.85 0.75 0.80</diffuse>
+          </material>
+          <transparency>0.20</transparency>
+        </visual>
+      </link>
+
+      <link name="wall_west">
+        <pose>-7.5 0 2.5 0 0 0</pose>
+        <collision name="wall_west_collision">
+          <geometry>
+            <box>
+              <size>0.2 12 5</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="wall_west_visual">
+          <geometry>
+            <box>
+              <size>0.2 12 5</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.85 0.85 0.75 0.80</ambient>
+            <diffuse>0.85 0.85 0.75 0.80</diffuse>
+          </material>
+          <transparency>0.20</transparency>
+        </visual>
+      </link>
+
+      <!-- Main hallway horizontal wall (separates living area from bedrooms) - split into sections with larger doorways -->
+      <link name="hallway_wall_left">
+        <pose>-5.25 1.5 2.5 0 0 0</pose>
+        <collision name="hallway_wall_left_collision">
+          <geometry>
+            <box>
+              <size>2.5 0.2 5</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="hallway_wall_left_visual">
+          <geometry>
+            <box>
+              <size>2.5 0.2 5</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.9 0.9 0.85 0.80</ambient>
+            <diffuse>0.9 0.9 0.85 0.80</diffuse>
+          </material>
+          <transparency>0.20</transparency>
+        </visual>
+      </link>
+
+      <link name="hallway_wall_center">
+        <pose>1.25 1.5 2.5 0 0 0</pose>
+        <collision name="hallway_wall_center_collision">
+          <geometry>
+            <box>
+              <size>2.5 0.2 5</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="hallway_wall_center_visual">
+          <geometry>
+            <box>
+              <size>2.5 0.2 5</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.9 0.9 0.85 0.80</ambient>
+            <diffuse>0.9 0.9 0.85 0.80</diffuse>
+          </material>
+          <transparency>0.20</transparency>
+        </visual>
+      </link>
+
+      <link name="hallway_wall_right">
+        <pose>5.25 1.5 2.5 0 0 0</pose>
+        <collision name="hallway_wall_right_collision">
+          <geometry>
+            <box>
+              <size>3.5 0.2 5</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="hallway_wall_right_visual">
+          <geometry>
+            <box>
+              <size>3.5 0.2 5</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.9 0.9 0.85 0.80</ambient>
+            <diffuse>0.9 0.9 0.85 0.80</diffuse>
+          </material>
+          <transparency>0.20</transparency>
+        </visual>
+      </link>
+
+      <!-- Vertical wall separating kitchen from living room -->
+      <link name="kitchen_wall">
+        <pose>-3.5 -4 2.5 0 0 0</pose>
+        <collision name="kitchen_wall_collision">
+          <geometry>
+            <box>
+              <size>0.2 4 5</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="kitchen_wall_visual">
+          <geometry>
+            <box>
+              <size>0.2 4 5</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.9 0.9 0.85 0.80</ambient>
+            <diffuse>0.9 0.9 0.85 0.80</diffuse>
+          </material>
+          <transparency>0.20</transparency>
+        </visual>
+      </link>
+
+      <!-- Bedroom 1 walls (master bedroom - right side) - with 2.0m doorway -->
+      <link name="bedroom1_wall_vertical_top">
+        <pose>3.5 5 2.5 0 0 0</pose>
+        <collision name="bedroom1_wall_vertical_top_collision">
+          <geometry>
+            <box>
+              <size>0.2 2 5</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="bedroom1_wall_vertical_top_visual">
+          <geometry>
+            <box>
+              <size>0.2 2 5</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.9 0.9 0.85 0.80</ambient>
+            <diffuse>0.9 0.9 0.85 0.80</diffuse>
+          </material>
+          <transparency>0.20</transparency>
+        </visual>
+      </link>
+
+    
+
+      <!-- Bedroom 2 walls (middle bedroom) - with 2.0m doorway -->
+      <link name="bedroom2_wall_vertical_top">
+        <pose>-0.5 5 2.5 0 0 0</pose>
+        <collision name="bedroom2_wall_vertical_top_collision">
+          <geometry>
+            <box>
+              <size>0.2 2 5</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="bedroom2_wall_vertical_top_visual">
+          <geometry>
+            <box>
+              <size>0.2 2 5</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.9 0.9 0.85 0.80</ambient>
+            <diffuse>0.9 0.9 0.85 0.80</diffuse>
+          </material>
+          <transparency>0.20</transparency>
+        </visual>
+      </link>
+
+      
+      <!-- Bedroom 3 walls (left bedroom) - with 2.0m doorway -->
+      <link name="bedroom3_wall_vertical_top">
+        <pose>-4.5 5 2.5 0 0 0</pose>
+        <collision name="bedroom3_wall_vertical_top_collision">
+          <geometry>
+            <box>
+              <size>0.2 2 5</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="bedroom3_wall_vertical_top_visual">
+          <geometry>
+            <box>
+              <size>0.2 2 5</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.9 0.9 0.85 0.80</ambient>
+            <diffuse>0.9 0.9 0.85 0.80</diffuse>
+          </material>
+          <transparency>0.20</transparency>
+        </visual>
+      </link>
+
+
+      <!-- Bathroom wall (bottom right corner) - with 2.0m doorway -->
+      <link name="bathroom_wall_horizontal_left">
+        <pose>4 -3 2.5 0 0 0</pose>
+        <collision name="bathroom_wall_horizontal_left_collision">
+          <geometry>
+            <box>
+              <size>1 0.2 5</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="bathroom_wall_horizontal_left_visual">
+          <geometry>
+            <box>
+              <size>1 0.2 5</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.9 0.9 0.85 0.80</ambient>
+            <diffuse>0.9 0.9 0.85 0.80</diffuse>
+          </material>
+          <transparency>0.20</transparency>
+        </visual>
+      </link>
+
+      <link name="bathroom_wall_horizontal_right">
+        <pose>7 -3 2.5 0 0 0</pose>
+        <collision name="bathroom_wall_horizontal_right_collision">
+          <geometry>
+            <box>
+              <size>1 0.2 5</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="bathroom_wall_horizontal_right_visual">
+          <geometry>
+            <box>
+              <size>1 0.2 5</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.9 0.9 0.85 0.80</ambient>
+            <diffuse>0.9 0.9 0.85 0.80</diffuse>
+          </material>
+          <transparency>0.20</transparency>
+        </visual>
+      </link>
+
+      <link name="bathroom_wall_vertical">
+        <pose>3.5 -4.5 2.5 0 0 0</pose>
+        <collision name="bathroom_wall_vertical_collision">
+          <geometry>
+            <box>
+              <size>0.2 3 5</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="bathroom_wall_vertical_visual">
+          <geometry>
+            <box>
+              <size>0.2 3 5</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.9 0.9 0.85 0.80</ambient>
+            <diffuse>0.9 0.9 0.85 0.80</diffuse>
+          </material>
+          <transparency>0.20</transparency>
+        </visual>
+      </link>
+
+      <!-- Kitchen furniture (counters and island) -->
+      <link name="kitchen_counter">
+        <pose>-5.5 -4 0.9 0 0 0</pose>
+        <collision name="kitchen_counter_collision">
+          <geometry>
+            <box>
+              <size>3 0.6 1.8</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="kitchen_counter_visual">
+          <geometry>
+            <box>
+              <size>3 0.6 1.8</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.4 0.3 0.2 1</ambient>
+            <diffuse>0.4 0.3 0.2 1</diffuse>
+          </material>
+        </visual>
+      </link>
+
+      <link name="kitchen_island">
+        <pose>-5 -1 0.9 0 0 0</pose>
+        <collision name="kitchen_island_collision">
+          <geometry>
+            <box>
+              <size>1.5 1.5 1.8</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="kitchen_island_visual">
+          <geometry>
+            <box>
+              <size>1.5 1.5 1.8</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.35 0.25 0.15 1</ambient>
+            <diffuse>0.35 0.25 0.15 1</diffuse>
+          </material>
+        </visual>
+      </link>
+
+      <!-- Living room furniture (couch and table) -->
+      <link name="living_room_couch">
+        <pose>1.5 -4 0.4 0 0 0</pose>
+        <collision name="living_room_couch_collision">
+          <geometry>
+            <box>
+              <size>2 0.8 0.8</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="living_room_couch_visual">
+          <geometry>
+            <box>
+              <size>2 0.8 0.8</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.2 0.3 0.5 1</ambient>
+            <diffuse>0.2 0.3 0.5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+
+      <link name="living_room_table">
+        <pose>1.5 -1.5 0.3 0 0 0</pose>
+        <collision name="living_room_table_collision">
+          <geometry>
+            <box>
+              <size>1.2 0.8 0.6</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="living_room_table_visual">
+          <geometry>
+            <box>
+              <size>1.2 0.8 0.6</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.5 0.35 0.2 1</ambient>
+            <diffuse>0.5 0.35 0.2 1</diffuse>
+          </material>
+        </visual>
+      </link>
+
+      <!-- Bedroom 1 furniture (master - bed and dresser) -->
+      <link name="bedroom1_bed">
+        <pose>5.5 4 0.4 0 0 0</pose>
+        <collision name="bedroom1_bed_collision">
+          <geometry>
+            <box>
+              <size>2 1.5 0.8</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="bedroom1_bed_visual">
+          <geometry>
+            <box>
+              <size>2 1.5 0.8</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.7 0.6 0.5 1</ambient>
+            <diffuse>0.7 0.6 0.5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+
+      <link name="bedroom1_dresser">
+        <pose>6.5 2 0.7 0 0 0</pose>
+        <collision name="bedroom1_dresser_collision">
+          <geometry>
+            <box>
+              <size>1 0.5 1.4</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="bedroom1_dresser_visual">
+          <geometry>
+            <box>
+              <size>1 0.5 1.4</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.4 0.3 0.2 1</ambient>
+            <diffuse>0.4 0.3 0.2 1</diffuse>
+          </material>
+        </visual>
+      </link>
+
+      <!-- Bedroom 2 furniture (bed) -->
+      <link name="bedroom2_bed">
+        <pose>1.5 4 0.4 0 0 0</pose>
+        <collision name="bedroom2_bed_collision">
+          <geometry>
+            <box>
+              <size>1.8 1.2 0.8</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="bedroom2_bed_visual">
+          <geometry>
+            <box>
+              <size>1.8 1.2 0.8</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.6 0.7 0.8 1</ambient>
+            <diffuse>0.6 0.7 0.8 1</diffuse>
+          </material>
+        </visual>
+      </link>
+
+      <!-- Bedroom 3 furniture (bed) -->
+      <link name="bedroom3_bed">
+        <pose>-2.5 4 0.4 0 0 0</pose>
+        <collision name="bedroom3_bed_collision">
+          <geometry>
+            <box>
+              <size>1.8 1.2 0.8</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="bedroom3_bed_visual">
+          <geometry>
+            <box>
+              <size>1.8 1.2 0.8</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.8 0.7 0.6 1</ambient>
+            <diffuse>0.8 0.7 0.6 1</diffuse>
+          </material>
+        </visual>
+      </link>
+
+      <!-- Bathroom fixtures -->
+      <link name="bathroom_toilet">
+        <pose>6 -4.5 0.4 0 0 0</pose>
+        <collision name="bathroom_toilet_collision">
+          <geometry>
+            <box>
+              <size>0.5 0.6 0.8</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="bathroom_toilet_visual">
+          <geometry>
+            <box>
+              <size>0.5 0.6 0.8</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.95 0.95 0.95 1</ambient>
+            <diffuse>0.95 0.95 0.95 1</diffuse>
+          </material>
+        </visual>
+      </link>
+
+      <link name="bathroom_sink">
+        <pose>5 -2 0.7 0 0 0</pose>
+        <collision name="bathroom_sink_collision">
+          <geometry>
+            <box>
+              <size>0.6 0.4 1.4</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="bathroom_sink_visual">
+          <geometry>
+            <box>
+              <size>0.6 0.4 1.4</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.9 0.9 0.9 1</ambient>
+            <diffuse>0.9 0.9 0.9 1</diffuse>
+          </material>
+        </visual>
+      </link>
+
+      <link name="bathroom_bathtub">
+        <pose>6.5 -2.5 0.4 0 0 0</pose>
+        <collision name="bathroom_bathtub_collision">
+          <geometry>
+            <box>
+              <size>1.5 0.8 0.8</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="bathroom_bathtub_visual">
+          <geometry>
+            <box>
+              <size>1.5 0.8 0.8</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.95 0.95 0.95 1</ambient>
+            <diffuse>0.95 0.95 0.95 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+
+  </world>
+</sdf>

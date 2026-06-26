@@ -1,12 +1,12 @@
 # crazyswarm2 (crazyflie_server) config for ICON real-hardware flights.
 # Used by hardware_crazyflie.launch.py — NOT referenced in simulation.
 #
-# Adjust crazyflie_real.uri to match your radio channel/address:
+# Adjust crazyflie_0.uri to match your radio channel/address:
 #   radio://0/<channel>/2M/<address>
 # Default channel 80 and address E7E7E7E7E7 match the factory default.
 
 robots:
-  crazyflie_real:
+  crazyflie_0:
     enabled: true
     uri: radio://0/80/2M/E7E7E7E702    
     initial_position: [0.0, 0.0, 0.0]

@@ -21,6 +21,9 @@ _LAUNCH_KEYS = {
     "gz_airframe",
     "gz_model",
     "gz_bridge_topics",
+    "sim_cf_name",
+    "sim_crazyflie_uri",
+    "sim_crazyflie_cffirm_port",
     "odometry_topic",
     "sensor_pose_topic",
     "depth_topic",
@@ -51,7 +54,7 @@ def launch_setup(context):
     )
     rviz_config = os.path.join(config_dir, "icon.rviz")
 
-    # In hardware_crazyflie mode, use the hardware connectivity overrides from the yaml. For all other modes (gz_sim, hardware_px4), the standard keys apply.
+    # In hardware_crazyflie mode, use the hardware connectivity overrides from the yaml. For all other modes (sim_px4, sim_crazyflie, hardware_px4), the standard keys apply.
     odom_topic = (
         cfg.get("hw_odometry_topic", cfg["odometry_topic"])
         if is_hw_crazyflie
@@ -71,11 +74,16 @@ def launch_setup(context):
     ros_params = dict(shared_params)
     ros_params.update({k: v for k, v in cfg.items() if k not in _LAUNCH_KEYS})
     # clock source: sim follows Gazebo's /clock; hardware uses the wall clock.
-    use_sim_time = mode == "gz_sim"
+    # Both sim_px4 and sim_crazyflie run in Gazebo, so any sim_* mode uses sim time.
+    use_sim_time = mode.startswith("sim_")
     ros_params["use_sim_time"] = use_sim_time
     # Controller odom source: sim uses the YAML value (copied above); hardware has no Gazebo, so force PX4/EKF.
     if not use_sim_time:
         ros_params["controller_use_gazebo_odom"] = False
+    if is_hw_crazyflie:
+        ros_params["init_hover_pos_and_yaw"] = cfg.get(
+            "hw_init_hover_pos_and_yaw", cfg["init_hover_pos_and_yaw"]
+        )
     ros_params["exploration/tsp_dir"] = tsp_dir
     # sdf_map box bounds: x/y are symmetric around the map centre; z is asymmetric (ground offset).
     ros_params["sdf_map/box_min_x"] = -cfg["sdf_map/map_size_x"] / 2.0
@@ -201,8 +209,8 @@ def generate_launch_description():
             ),
             DeclareLaunchArgument(
                 "mode",
-                default_value="gz_sim",
-                description="Launch mode (gz_sim | hardware_px4 | hardware_crazyflie) — "
+                default_value="sim_px4",
+                description="Launch mode (sim_px4 | sim_crazyflie | hardware_px4 | hardware_crazyflie) — "
                 "selects hardware vs sim connectivity parameters",
             ),
             OpaqueFunction(function=launch_setup),

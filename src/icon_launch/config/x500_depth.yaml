@@ -172,10 +172,10 @@ optimization/dist0: 0.7
 
 
 # =========================================================================
-# LAUNCH / CONNECTIVITY (gz_sim + hardware_px4)
+# LAUNCH / CONNECTIVITY (sim_px4 + hardware_px4)
 # =========================================================================
 # gz_* keys configure the Gazebo bringup (sim only). The *_topic / controller_use_gazebo_odom
-# keys below are read by Python launch (yaml.safe_load). NOTE: unlike crazyflie, x500 has no hw_* overrides — these same topic keys are reused by hardware_px4 (icon_core reads them directly for non-crazyflie modes). When real x500 hardware needs different topics, add hw_* variants here and the matching fallback in icon_core.launch.py.
+# keys below are read by Python launch (yaml.safe_load). NOTE: unlike crazyflie, x500 has no hw_* overrides — these same topic keys are reused by hardware_px4 (navigation_algorithms reads them directly for non-crazyflie modes). When real x500 hardware needs different topics, add hw_* variants here and the matching fallback in navigation_algorithms.launch.py.
 gz_world: baylands
 gz_airframe: x500_depth
 gz_model: x500_depth_0
@@ -202,4 +202,4 @@ controller_use_gazebo_odom: false  # Simulation only: true = Gazebo ground-truth
 # =========================================================================
 # HARDWARE-ONLY (none yet)
 # =========================================================================
-# No x500 hardware-specific params exist yet. When real x500 hardware diverges from the PX4-SITL topic names, add hw_* overrides here (e.g. hw_odometry_topic) — see crazyflie.yaml for the prefix convention and icon_core.launch.py for the hw_*-with-fallback wiring.
+# No x500 hardware-specific params exist yet. When real x500 hardware diverges from the PX4-SITL topic names, add hw_* overrides here (e.g. hw_odometry_topic) — see crazyflie.yaml for the prefix convention and navigation_algorithms.launch.py for the hw_*-with-fallback wiring.

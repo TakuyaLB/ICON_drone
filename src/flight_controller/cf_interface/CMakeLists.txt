@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.8)
-project(cflib_interface)
+project(cf_interface)
 
 add_compile_options(-Ofast -Wall -Wextra -Wpedantic)
 
@@ -12,12 +12,12 @@ find_package(quadrotor_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(Eigen3 REQUIRED)
 
-# --- cflib_command_node: translates ICON control output → crazyswarm2 setpoint commands ---
-add_executable(cflib_command_node
-  src/cflib_command_node.cpp
+# --- cf_command_node: translates ICON control output → crazyswarm2 setpoint commands ---
+add_executable(cf_command_node
+  src/cf_command_node.cpp
 )
 
-ament_target_dependencies(cflib_command_node
+ament_target_dependencies(cf_command_node
   rclcpp
   nav_msgs
   geometry_msgs
@@ -26,28 +26,28 @@ ament_target_dependencies(cflib_command_node
   std_srvs
 )
 
-target_include_directories(cflib_command_node PUBLIC
+target_include_directories(cf_command_node PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   ${EIGEN3_INCLUDE_DIRS}
 )
 
-# --- cflib_odom_node: relays /{cf_name}/odom → /odom for controller_manager ---
-add_executable(cflib_odom_node
-  src/cflib_odom_node.cpp
+# --- cf_odom_node: relays /{cf_name}/odom → /odom for controller_manager ---
+add_executable(cf_odom_node
+  src/cf_odom_node.cpp
 )
 
-ament_target_dependencies(cflib_odom_node
+ament_target_dependencies(cf_odom_node
   rclcpp
   nav_msgs
 )
 
-target_include_directories(cflib_odom_node PUBLIC
+target_include_directories(cf_odom_node PUBLIC
   ${EIGEN3_INCLUDE_DIRS}
 )
 
 install(TARGETS 
-  cflib_command_node 
-  cflib_odom_node
+  cf_command_node 
+  cf_odom_node
   DESTINATION lib/${PROJECT_NAME}
 )
 
