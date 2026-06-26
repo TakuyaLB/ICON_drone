@@ -21,6 +21,7 @@
   <depend>std_msgs</depend>
   <depend>plan_env</depend>
   <depend>active_perception</depend>
+  <depend>libnlopt-cxx-dev</depend>
 
   <export>
     <build_type>ament_cmake</build_type>

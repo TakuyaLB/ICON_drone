@@ -7,13 +7,10 @@
 # ── SINGLE-FILE LAYOUT (sim + hardware together) ───────────────────────────────
 # The file is ordered top-to-bottom in three clearly-bannered sections:
 #   1. SHARED      — physical/gains/map/sensor/algorithm params used by BOTH sim and hardware (everything from here down to the SIM-ONLY banner).
-#   2. SIM-ONLY    — gz_* Gazebo bringup keys + the sim topic SOURCES (used only in gz_sim mode; ignored on hardware).
+#   2. SIM-ONLY    — gz_* Gazebo bringup keys + the sim topic SOURCES (used only in simulation mode; ignored on hardware).
 #   3. HARDWARE    — deployment + connectivity params used only in hardware_crazyflie mode.
 #
-# The `hw_` PREFIX is how one file carries two values for the same logical setting:
-# e.g. `odometry_topic` (the SIM source, in the SIM-ONLY section) vs `hw_odometry_topic` (the real Crazyflie topic, in the HARDWARE section). In hardware_crazyflie mode the launch reads the `hw_*` variant and falls back to the unprefixed sim one otherwise (see icon_core.launch.py). So when changing a topic/source, edit the variant for the mode you run.
-# NOTE: map/sensor/exploration params (sdf_map/*, map_ros/*, exploration/* …) are SHARED — they live in section 1, NOT under SIM, even though they sit lower in the file.
-# (Future option: split into per-mode files and drop the prefix)
+# The `hw_` PREFIX lets one file hold two values for the same setting: e.g. `odometry_topic` (sim source) vs `hw_odometry_topic` (real Crazyflie topic). In hardware_crazyflie mode the launch reads the `hw_*` variant, else the unprefixed one (see navigation_algorithms.launch.py) — so edit the variant for the mode you run.
 #
 # NOTE: crazyswarm2 connection/firmware params live in a SEPARATE file (crazyflie_hw_crazyswarm2.yaml) — it is consumed by the external crazyflie_server node with a different schema, so it is intentionally not merged here.
 # ───────────────────────────────────────────────────────────────────────────────
@@ -58,10 +55,8 @@ multiranger_deck_mass: 0.0023           # [CF] Multi-ranger deck — datasheet 2
 
 agent_size: 0.05                        # [CF] 0.246 → 0.05 m (motor-to-motor ~92 mm)
 
-# max_thrust here is only for simulation. It is the controller's LINEAR thrust-model normalization, defined so hover lands at T_normalized = m*g/max_thrust ≈ 0.74 (see 4022_gz_crazyflie).
-# It is NOT the motor's physical peak (~0.576 N, which lives in the SDF motorConstant); the motors are quadratic, so the literal peak would mis-place hover.
-# Calibrated for the 32.9 g both-decks mass: 0.0329*9.81/0.74 ≈ 0.436.
-max_thrust: 0.436
+# max_thrust (sim only): the controller's LINEAR thrust normalization, NOT the motor's quadratic physical peak (~0.669 N in crazyflie_crazysim/model.sdf). Tuned empirically in CrazySim so the drone holds altitude; the resulting hover command works out to m*g/max_thrust ≈ 0.72 for the 32.9 g both-decks mass (~28% climb headroom).
+max_thrust: 0.45
 
 # constraints
 ctrl_input_min: [-0.27, -3.14, -3.14, -1.0]   # [CF] thrust: -25.30 → -0.27
@@ -90,7 +85,7 @@ upper_dsm_bound_PathFG:    1.0
 # kx/kv are FORCE gains [N/m, N·s/m]; effective acceleration = kx/mass.
 # Tuning rule: target bandwidth ωn [rad/s] and damping ratio ζ → kx = ωn²·mass, kv = 2·ζ·ωn·mass.
 # Current values target ωn≈1.2 rad/s, ζ≈1.07 (slightly overdamped) for the 32.9 g Crazyflie.
-# kR [rad/s per rad] feeds PX4's rate loop; kinematic, does not scale with mass.
+# kR [rad/s per rad] sets the body-rate command fed to the Crazyflie firmware's rate loop; kinematic, does not scale with mass.
 geo_hover_kx: [0.05, 0.05, 0.06]
 geo_hover_kv: [0.087, 0.087, 0.10]
 geo_hover_kR: [8.0, 8.0, 4.0]
@@ -144,7 +139,7 @@ sfc_use_local_map: true
 depth_topic: /no_depth
 # cloud_topic: converter OUTPUT (PointCloud2) → map_ros/cloud. No longer a gz topic.
 cloud_topic: /multiranger/cloud
-multiranger_min_range_m: 0.0           # set > 0 to filter floor-bounce artifacts (only needed if phantom obstacles appear during flight)
+multiranger_min_range_m: 0.1           # set > 0 to filter floor-bounce artifacts (only needed if phantom obstacles appear during flight)
 
 map_ros/sensor_mode: lidar             # depth | lidar | both (crazyflie has multiranger only)
 map_ros/cx: 321.04638671875
@@ -162,7 +157,8 @@ max_acc: 0.3                           # [CF] 0.4 → 0.3 m/s²
 traj_server/init_x: 0.0
 traj_server/init_y: 0.0
 traj_server/init_z: 0.0
-init_hover_pos_and_yaw: [1.0, 1.0, 1.2, 0.0]  # [x, y, z, yaw_rad] — where drone hovers on init
+# Init hover target the controller flies to on takeoff (drone spawns at the origin), this is default and mainly for simulation. Hardware use hw_init_hover_pos_and_yaw
+init_hover_pos_and_yaw: [1.0, 1.0, 1.2, 0.0]  # [x, y, z, yaw_rad] 
 
 # --- per-drone exploration params ([CF] overrides from x500 defaults) ---
 sdf_map/resolution: 0.10              # [CF] 0.15 → 0.10
@@ -189,8 +185,8 @@ sdf_map/min_ray_length: 0.10         # [CF] 0.5 → 0.10
 #       a "miss" and the ray is cleared straight THROUGH the obstacle out to max_ray_length.
 # If you change one, change the other. (x500/depth path doesn't use clear_beam_misses_, so this
 # equality is a crazyflie-only requirement.)
-sdf_map/max_ray_length: 2.0        # [CF] capped at 2.0m (VL53L1x accuracy degrades past 2m; 3.49m HW max handled by converter inf-drop). MUST equal map_ros/depth_filter_maxdist (see invariant above).
-map_ros/depth_filter_maxdist: 2.0  # [CF] MUST equal sdf_map/max_ray_length (see invariant above): any mismatch erases obstacles in the gap between the two values.
+sdf_map/max_ray_length: 3.0        # [CF] capped at 2.0m (VL53L1x accuracy degrades past 2m; 3.49m HW max handled by converter inf-drop). MUST equal map_ros/depth_filter_maxdist (see invariant above).
+map_ros/depth_filter_maxdist: 3.0  # [CF] MUST equal sdf_map/max_ray_length (see invariant above): any mismatch erases obstacles in the gap between the two values.
 map_ros/depth_filter_mindist: 0.05   # [CF] 0.2 → 0.05
 # [CF] Full per-beam mapping: clear free space along EVERY multiranger beam, out to its hit range or (on a miss) to max range. Without this a sparse ranger leaves open space UNKNOWN, which the pessimistic ESDF renders as occupied. Off for x500.
 map_ros/clear_beam_misses: true
@@ -225,12 +221,12 @@ astar/resolution_astar: 0.15        # [CF] 0.2 → 0.15
 optimization/dist0: 0.4             # [CF] 0.7 → 0.4
 
 # =========================================================================
-# SIM-ONLY — Gazebo launch/connectivity (used only in gz_sim mode)
+# SIM-ONLY — Gazebo launch/connectivity
 # =========================================================================
 # gz_* keys configure the Gazebo bringup. The *_topic / controller_use_gazebo_odom keys below
 # are the SIM sources; in hardware_crazyflie mode they are overridden by the hw_* keys in the
-# HARDWARE section (launch reads hw_* with fallback to these — see icon_core.launch.py).
-gz_world: baylands
+# HARDWARE section (launch reads hw_* with fallback to these — see navigation_algorithms.launch.py).
+gz_world: baylands              # world (without .sdf); sim_px4 → PX4 worlds/, sim_crazyflie → CrazySim gazebo/worlds/ (baylands = indoor-house obstacle world)
 gz_airframe: crazyflie
 gz_model: crazyflie_0
 gz_bridge_topics:
@@ -242,35 +238,34 @@ gz_bridge_topics:
 
 odometry_topic: /model/crazyflie_0/odometry
 sensor_pose_topic: /model/crazyflie_0/odometry
-# scan_topic: raw LaserScan into the converter. Sim = bridged gz topic above;
-# real hardware overrides this to the cflib driver's /scan (or <prefix>/scan).
-# Its presence is what makes icon_core launch multiranger_scan_to_cloud.
+# scan_topic: raw LaserScan into the converter (sim = bridged gz topic above; hardware overrides to the cflib driver's /scan or <prefix>/scan). Its presence is what makes navigation_algorithms launch multiranger_scan_to_cloud.
 scan_topic: /multiranger
 gazebo_odom_topic: /model/crazyflie_0/odometry
-controller_use_gazebo_odom: true # Simulation only: true = Gazebo ground-truth odom; false = PX4 EKF2 odom. Ignored on hardware.
+controller_use_gazebo_odom: true # Simulation only: true = Gazebo ground-truth odom; false = Crazyflie firmware onboard estimate (flow-deck/EKF). Ignored on hardware.
+
+# --- sim_crazyflie (CrazySim SITL) connectivity. Used only in sim_crazyflie mode. ---
+# Firmware runs in the loop (CrazySim cf2 + gz plugin); crazyswarm2's cflib backend connects over
+# UDP, not radio. Gazebo odom (/cf_0/odom) and multiranger are bridged/remapped onto the SIM
+# odometry_topic/scan_topic above, so those keys are reused unchanged. sim_cf_name = crazyswarm2
+# robot name AND cf_command_node cf_name; matches the hardware cf_name below (both crazyflie_0) so
+# the same service/topic names work in either mode.
+sim_cf_name: crazyflie_0
+sim_crazyflie_uri: udp://127.0.0.1:19850   # cflib<->SITL drone 0 (increment per extra drone)
+sim_crazyflie_cffirm_port: 19950           # cf2<->gz plugin link
 
 
 # =========================================================================
 # HARDWARE-ONLY — deployment + connectivity (used only in hardware_crazyflie mode)
 # =========================================================================
 # Robot name must match the key in crazyflie_hw_crazyswarm2.yaml 'robots:' section.
-cf_name: crazyflie_real
+cf_name: crazyflie_0
 # NOTE: the radio URI is NOT set here — it lives in crazyflie_hw_crazyswarm2.yaml (robots.<cf_name>.uri), which is what crazyflie_server actually reads.
-#
-# cflib_command_node startup behaviour (both control modes):
-#   The drone HOLDS on the ground (motors off, streaming nothing) until you call the
-#   icon_takeoff service. There is no firmware high-level takeoff and no airborne /
-#   handover detection — once the go is given, the firmware is armed and the drone flies
-#   straight off our own control command:
-#     ros2 service call /crazyflie_real/icon_takeoff std_srvs/srv/Trigger
-#   high-level mode (use_high_level_control:=true) → streams FullState to firmware Mellinger.
-#   controller_manager mode (false)                → streams cmd_vel_legacy to firmware PID.
-# thrust_unlock_s: controller_manager mode only — seconds of zero-thrust idle setpoints
-# streamed on takeoff to release the firmware legacy-commander thrust lock.
+# thrust_unlock_s: controller_manager mode only — seconds of zero-thrust idle setpoints streamed on takeoff to release the firmware legacy-commander thrust lock.
 thrust_unlock_s: 0.5
-# Hardware odometry topics: crazyflie_server cflib backend publishes to /crazyflie_real/odom.
-# cflib_odom_node relays this to /odom.
-# Map building reads directly from crazyflie_real/odom (override odometry_topic below).
-hw_odometry_topic: /crazyflie_real/odom
-hw_scan_topic: /crazyflie_real/scan
+# Hardware odom: crazyflie_server cflib backend publishes /crazyflie_0/odom (cf_odom_node relays to
+# /odom; map building reads /crazyflie_0/odom directly).
+hw_odometry_topic: /crazyflie_0/odom
+hw_scan_topic: /crazyflie_0/scan
+# Gentle init hover for REAL hardware
+hw_init_hover_pos_and_yaw: [0.0, 0.0, 0.8, 0.0]  # [x, y, z, yaw_rad]
 

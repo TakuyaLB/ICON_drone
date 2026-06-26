@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <package format="3">
-  <name>cflib_interface</name>
+  <name>cf_interface</name>
   <version>0.1.0</version>
   <description>Crazyflie hardware interface: command output (ICON → crazyswarm2) and odometry relay (crazyswarm2 → /odom)</description>
   <maintainer email="szhang.bc@gmail.com">Serena Zhang</maintainer>

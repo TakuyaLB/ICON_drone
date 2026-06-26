@@ -24,6 +24,12 @@ def launch_setup(context, *args, **kwargs):
     drone_model = LaunchConfiguration("drone_model").perform(context)
     mode = LaunchConfiguration("mode").perform(context)
 
+    # Mode default derives from the drone when left unset: the Crazyflie flies natively on
+    # CrazySim (sim_crazyflie), every other drone defaults to PX4 SITL (sim_px4). An explicit
+    # mode:= always wins (e.g. hardware_crazyflie, hardware_px4).
+    if not mode:
+        mode = "sim_crazyflie" if "crazyflie" in drone_model.lower() else "sim_px4"
+
     share_dir = get_package_share_directory("icon_launch")
     yaml_path = os.path.join(share_dir, "config", f"{drone_model}.yaml")
     if not os.path.exists(yaml_path):
@@ -49,7 +55,7 @@ def launch_setup(context, *args, **kwargs):
         # Algorithm layer: ICON exploration/planning/control nodes
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(
-                os.path.join(launch_dir, "icon_core.launch.py")
+                os.path.join(launch_dir, "navigation_algorithms.launch.py")
             ),
             launch_arguments={"yaml_path": yaml_path, "mode": mode}.items(),
         ),
@@ -66,8 +72,9 @@ def generate_launch_description():
             ),
             DeclareLaunchArgument(
                 "mode",
-                default_value="gz_sim",
-                description="Launch mode: gz_sim | hardware_px4 | hardware_crazyflie",
+                default_value="",
+                description="Launch mode: sim_px4 | sim_crazyflie | hardware_px4 | hardware_crazyflie. "
+                "Leave unset to auto-pick the sim mode for the drone (crazyflie → sim_crazyflie, else sim_px4).",
             ),
             OpaqueFunction(function=launch_setup),
         ]

@@ -1,6 +1,6 @@
 """
-Gazebo simulation mode: starts PX4 SITL, MicroXRCEAgent, QGroundControl,
-ros_gz_bridge, px4_command_node, and px4_odom_node.
+PX4 simulation mode (sim_px4): starts PX4 SITL, MicroXRCEAgent,
+QGroundControl, ros_gz_bridge, px4_command_node, and px4_odom_node in Gazebo.
 """
 
 import launch.logging
@@ -103,7 +103,7 @@ def launch_setup(context, *args, **kwargs):
     if os.path.exists(qgc_path):
         actions.append(_terminal(qgc_path))
     else:
-        launch.logging.get_logger("gz_sim.launch").warning(
+        launch.logging.get_logger("sim_px4.launch").warning(
             f"QGroundControl AppImage not found at {qgc_path} — skipping QGC."
         )
 

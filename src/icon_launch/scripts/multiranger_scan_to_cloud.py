@@ -56,7 +56,8 @@ class MultirangerScanToCloud(Node):
         if len(scan.ranges) >= 4:
             self.get_logger().info(
                 f"[back: {scan.ranges[0]:.3f}; right: {scan.ranges[1]:.3f};"
-                f" front: {scan.ranges[2]:.3f}; left: {scan.ranges[3]:.3f}]"
+                f" front: {scan.ranges[2]:.3f}; left: {scan.ranges[3]:.3f}]",
+                throttle_duration_sec=2.0,
             )
         points = []
         for i, r in enumerate(scan.ranges):
