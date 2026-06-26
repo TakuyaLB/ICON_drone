@@ -1,18 +1,31 @@
 services:
   icon:
-    build: # https://docs.docker.com/compose/gettingstarted
-    user: "root" # default user that comes with ros:humble image
+    image: icon-image
+    user: root # default user that comes with ros:humble image
+    # privileged: true # use this only if necessary
     working_dir: /icon
     # this will be mounted from the host machine into the container
     volumes:
       - ./:/icon # mount the current directory into /icon
       - /tmp/.X11-unix:/tmp/.X11-unix:rw # sockets to connect to X server
-    container_name: "icon-container"
+      - ${XAUTHORITY}:${XAUTHORITY} # cookies to connect to X server
+    container_name: icon-container
     # environmental variables
     environment:
       - DISPLAY=${DISPLAY} # for X11 forwarding
-    # # don't use, this will make the container exit immediately:
-    # command: "echo 'IMAGE SUCCESSFULLY LOADED'"
+      - XAUTHORITY=${XAUTHORITY} # X11 cookies
+      - ROS_DISTRO=humble
+    entrypoint: [ /ros_entrypoint.sh ]
+    command: bash # open an interactive shell when running the image
+    # these lines may be unnecessary but are added just in case
+    ports:
+      - 8888:8888/udp
+      - 14570:14570/udp
+      - 14557:14557/udp
+      - 14556:14556/udp
+    # these two lines are key to making stuff work
+    devices:
+      - /dev/dri # GPU
     # https://docs.docker.com/reference/compose-file/services
     tty: true # same as -t for "docker run" command
     stdin_open: true # same as -i for "docker run" command

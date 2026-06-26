@@ -61,11 +61,11 @@ def launch_setup(context, *args, **kwargs):
     workspace_dir = os.path.normpath(
         os.path.join(os.path.dirname(yaml_path), "..", "..", "..", "..", "..")
     )
-    drone_nav_dir = os.path.dirname(workspace_dir)
-    px4_dir = os.path.join(drone_nav_dir, "PX4-Autopilot")
+    px4_dir = os.path.join(workspace_dir, "PX4-Autopilot")
     setup_bash = os.path.join(workspace_dir, "install", "setup.bash")
-    qgc_path = os.path.join(drone_nav_dir, "QGroundControl-x86_64.AppImage")
     micro_xrce_cmd = _find_micro_xrce()
+    in_docker = os.path.exists("/.dockerenv")
+    qgc_path = os.path.join(workspace_dir, "QGroundControl/AppRun" if in_docker else "QGroundControl-x86_64.AppImage")
 
     if not os.path.isdir(px4_dir):
         raise RuntimeError(f"PX4-Autopilot not found at: {px4_dir}")
@@ -101,7 +101,11 @@ def launch_setup(context, *args, **kwargs):
 
     # QGroundControl — warn and skip if the AppImage is missing.
     if os.path.exists(qgc_path):
-        actions.append(_terminal(qgc_path))
+        actions.append(
+            ExecuteProcess(cmd=["sudo", "-u", "qgc", qgc_path], output="both")
+            if in_docker else
+            ExecuteProcess(cmd=[qgc_path], output="both")
+        )
     else:
         launch.logging.get_logger("gz_sim.launch").warning(
             f"QGroundControl AppImage not found at {qgc_path} — skipping QGC."

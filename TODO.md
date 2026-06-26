@@ -208,3 +208,13 @@ diverged substantially from upstream FUEL and also holds our own `controller_man
   colleague so they rebase rather than fight a merge. Nothing else in that diff.
 - **Name: undecided** — `navigation` (most descriptive: exploration + mapping + planning + SFC +
   control) vs `algorithms` (generic). Pick at execution time.
+
+## 9. Quicker simulation startup
+
+- Add an option to use `HEADLESS=1` when launching PX4 SITL. This will make Gazebo run in the background instead of opening a window for it, which should speed up the launch.
+- Change the startup delays (currently at 21 seconds for the ROS-Gazebo bridge and 51 seconds for ICON algorithm nodes).
+
+## 10. Docker optimization
+
+- Remove all uneeded packages installed by the `ubuntu.sh` script provided by PX4, including cross-compilation toolchain packages such as `gcc-arm-none-eabi`.
+- Make `gnome-terminal` and RViz dark-themed inside of the Docker container.

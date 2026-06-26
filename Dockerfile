@@ -1,35 +1,66 @@
 FROM ros:humble AS icon-stage-1
 
-# copy all the source files over
-# this is only used to install dependencies
-# later we will use a mount bind instead
+# this is only used to do setup
+# later we will use a bind mount instead
 WORKDIR /icon
-COPY ./ ./
+COPY ./src ./src
+COPY ./PX4-Autopilot/Tools/setup ./PX4-Autopilot/Tools/setup
 
-# stuff that can be installed with rosdep
-RUN apt update
-RUN rosdep update
-RUN rosdep install --from-paths src --ignore-src -y
+# packages that can be installed with rosdep
+RUN \
+  apt update && \
+  rosdep update && \
+  rosdep install --from-paths src --ignore-src -y
+
+# PX4 and Micro XRCE-DDS (takes a long time to compile)
+WORKDIR /icon/PX4-Autopilot
+# ubuntu.sh uses dmidecode, but it in turn uses /dev/mem (doesn't exist in Docker)
+RUN \
+  apt install --no-install-recommends -y dmidecode \
+  ln -s $(which true) /usr/sbin/dmidecode \
+  ./Tools/setup/ubuntu.sh --no-nuttx && \
+  git clone -b v2.4.3 https://github.com/eProsima/Micro-XRCE-DDS-Agent.git /Micro-XRCE-DDS-Agent && \
+  mkdir -p /Micro-XRCE-DDS-Agent/build
+WORKDIR /Micro-XRCE-DDS-Agent/build
+RUN \
+  cmake .. && make \
+  sudo make install && \
+  sudo ldconfig /usr/local/lib/
+
+# setup for QGroundControl
+# note that QGroundControl does not allow execution as root, so a new user is created
+RUN \
+  useradd -m qgc \
+  usermod -aG dialout qgc && \
+  apt remove --purge modemmanager && \
+  apt install --no-install-recommends -y gstreamer1.0-plugins-bad gstreamer1.0-libav \
+    gstreamer1.0-gl python3-gi python3-gst-1.0 libfuse2 libxcb-xinerama0 \
+    libxkbcommon-x11-0 libxcb-cursor-dev
 
 # IPOPT
-RUN git clone https://github.com/coin-or/Ipopt.git /ipopt
-RUN mkdir -p /ipopt/build
+RUN \
+  git clone https://github.com/coin-or/Ipopt.git /ipopt && \
+  mkdir -p /ipopt/build
 WORKDIR /ipopt/build
-RUN ../configure
-RUN make
-RUN make install
+RUN \
+  ../configure && \
+  make && make install
 
 # CasADi
-RUN git clone https://github.com/casadi/casadi.git -b main /casadi
-RUN mkdir -p /casadi/build
+RUN \
+  git clone https://github.com/casadi/casadi.git -b main /casadi && \
+  mkdir -p /casadi/build
 WORKDIR /casadi/build
-RUN cmake -DWITH_IPOPT=ON ..
-RUN make
-RUN make install
+RUN \
+  cmake -DWITH_IPOPT=ON .. && \
+  make && make install
 
-# cleanup
+# ROS-Gazebo packages and GNOME Terminal
+RUN apt install --no-install-recommends -y ros-humble-ros-gzharmonic gnome-terminal
+
+# cleanup (note that /icon is not needed as it's bind mounted)
 WORKDIR /
-RUN rm -r ipopt casadi
+RUN rm -r ipopt casadi Micro-XRCE-DDS-Agent icon
 
 
 # Docker uses so-called "layers" of files, which makes the image take up a lot of space
@@ -37,3 +68,19 @@ RUN rm -r ipopt casadi
 # we do this with by copying everything over: https://stackoverflow.com/a/22713551
 FROM scratch
 COPY --from=icon-stage-1 / /
+
+# Git denies repos that are owned by other users by default
+RUN git config --global --add safe.directory '*'
+
+# for the uXRCE-DDS client
+EXPOSE 8888/udp
+# https://github.com/PX4/PX4-Autopilot/blob/main/Tools/setup/Dockerfile
+# https://docs.px4.io/main/en/test_and_ci/docker#px4_containers
+EXPOSE 14556/udp
+EXPOSE 14557/udp
+EXPOSE 14570/udp
+
+# flattening the image wipes out some variables, so here they are
+# this runs an interactive shell
+ENTRYPOINT [ "/ros_entrypoint.sh" ]
+CMD [ "bash" ]
