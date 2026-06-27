@@ -10,14 +10,16 @@ Currently supported drone platforms:
 
 Clone this repo into your ROS 2 workspace:
 ```sh
-git clone --recursive https://github.com/ShuSerena/ICON.git
+git clone --recurse-submodules --shallow-submodules https://github.com/ShuSerena/ICON.git
 cd ICON
 ```
-> **Note** *The `--recursive` flag is very important as this repository contains many Git submodules.*
+> **Note** *The `--shallow-submodules` flag is used to avoid downloading the full history of Git submodules.*
 
 ### Installation with Docker
 
-Build the Docker image that contains all the dependencies with `./build.sh`. Use `docker compose up -d` to start the container and attach to it with `docker compose attach icon`. This should work on any Linux distribution that has [Docker Engine](https://docs.docker.com/engine/install) installed. The Dev Containers VSCode extension can also be used instead of the command line.
+1. Install [Docker Engine](https://docs.docker.com/engine/install).
+2. Build the Docker image that contains all the dependencies with `./build.sh`. This may take 20–30 minutes depending on the speed of your computer.
+3. Use `docker compose up -d` to start the container and attach to it with `docker compose attach icon`. The Dev Containers VSCode extension can also be used instead of the command line.
 
 ### Manual Installation
 
@@ -59,7 +61,7 @@ Build the Docker image that contains all the dependencies with `./build.sh`. Use
 
 4. [**IPOPT**](https://coin-or.github.io/Ipopt/INSTALL.html) and [**CasADi C++**](https://github.com/casadi/casadi/wiki/InstallationLinux) need to compiled from source:
     ```sh
-    git clone https://github.com/coin-or/Ipopt.git
+    git clone --depth 1 https://github.com/coin-or/Ipopt.git
     cd Ipopt
     mkdir build
     cd build
@@ -67,7 +69,7 @@ Build the Docker image that contains all the dependencies with `./build.sh`. Use
     make
     sudo make install
     cd ../..
-    git clone https://github.com/casadi/casadi.git -b main casadi
+    git clone --depth 1 https://github.com/casadi/casadi.git -b main casadi
     cd casadi
     mkdir build
     cd build

@@ -65,7 +65,7 @@ def launch_setup(context, *args, **kwargs):
     setup_bash = os.path.join(workspace_dir, "install", "setup.bash")
     micro_xrce_cmd = _find_micro_xrce()
     in_docker = os.path.exists("/.dockerenv")
-    qgc_path = os.path.join(workspace_dir, "QGroundControl/AppRun" if in_docker else "QGroundControl-x86_64.AppImage")
+    qgc_path = os.path.join(workspace_dir, "QGroundControl-x86_64.AppImage")
 
     if not os.path.isdir(px4_dir):
         raise RuntimeError(f"PX4-Autopilot not found at: {px4_dir}")
@@ -102,9 +102,10 @@ def launch_setup(context, *args, **kwargs):
     # QGroundControl — warn and skip if the AppImage is missing.
     if os.path.exists(qgc_path):
         actions.append(
-            ExecuteProcess(cmd=["sudo", "-u", "qgc", qgc_path], output="both")
-            if in_docker else
-            ExecuteProcess(cmd=[qgc_path], output="both")
+            ExecuteProcess(
+                cmd=(["sudo", "-u", "qgc", qgc_path] if in_docker else [qgc_path]),
+                output="both"
+            )
         )
     else:
         launch.logging.get_logger("gz_sim.launch").warning(

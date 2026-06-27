@@ -23,9 +23,13 @@ services:
       - 14570:14570/udp
       - 14557:14557/udp
       - 14556:14556/udp
-    # these two lines are key to making stuff work
+    cap_add:
+      - SYS_ADMIN # for AppImages
+    security_opt:
+      - apparmor:unconfined # also for AppImages
     devices:
-      - /dev/dri # GPU
+      - /dev/dri # GPU; this is key to make stuff work
+      - /dev/fuse # AppImage uses FUSE
     # https://docs.docker.com/reference/compose-file/services
     tty: true # same as -t for "docker run" command
     stdin_open: true # same as -i for "docker run" command

@@ -89,7 +89,7 @@ namespace fast_planner
     node->get_parameter("exploration/refined_radius", ep_->refined_radius_);
     node->get_parameter("exploration/top_view_num", ep_->top_view_num_);
     node->get_parameter("exploration/max_decay", ep_->max_decay_);
-    node->get_parameter("exploration/tsp_dir", ep_->tsp_dir_);
+    ep_->tsp_dir_ = "/tmp";
     node->get_parameter("exploration/relax_time", ep_->relax_time_);
     node->get_parameter("max_vel", ViewNode::vm_);
     node->get_parameter("max_acc", ViewNode::am_);
