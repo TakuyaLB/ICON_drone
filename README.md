@@ -8,20 +8,84 @@ Currently supported drone platforms:
 
 ## Prerequisites
 
-1. Install **ROS 2 Humble**.
+Clone this repo into your ROS 2 workspace:
+```sh
+git clone --recurse-submodules --shallow-submodules https://github.com/ShuSerena/ICON.git
+cd ICON
+```
+> **Note** *The `--shallow-submodules` flag is used to avoid downloading the full history of Git submodules.*
 
-2. Install **PX4 SITL** and the **Micro XRCE-DDS Agent** following the [ROS 2 User Guide](https://docs.px4.io/main/en/ros2/user_guide.html).
+### Installation with Docker
 
-3. Install **QGroundControl** following the [QGroundControl Daily Build](https://docs.px4.io/main/en/dev_setup/qgc_daily_build.html) instructions. Place the AppImage next to `PX4-Autopilot/`; the launch system finds and opens it automatically.
+1. Install [Docker Engine](https://docs.docker.com/engine/install).
+2. Build the Docker image that contains all the dependencies with `./build.sh`. This may take 20–30 minutes depending on the speed of your computer.
+3. Use `docker compose up -d` to start the container and attach to it with `docker compose attach icon`. The Dev Containers VSCode extension can also be used instead of the command line.
 
-4. Install the **Gazebo ↔ ROS 2 bridge**:
+### Manual Installation
+
+> **Note.** *The following installation instructions have only been test on an x86-64 Ubuntu 22 machine.*
+
+1. Install **ROS 2 Humble**, **PX4 SITL**, **Gazebo Harmonic**, and the **Micro XRCE-DDS Agent** from [PX4's ROS 2 setup guide](https://docs.px4.io/main/en/ros2/user_guide#installation-setup). Instructions are compiled here:
+    ```sh
+    cd PX4-Autopilot
+    touch COLCON_IGNORE
+    ./Tools/setup/ubuntu.sh --no-nuttx
+    make px4_sitl
+    cd ..
+    git clone -b v2.4.3 https://github.com/eProsima/Micro-XRCE-DDS-Agent.git
+    cd Micro-XRCE-DDS-Agent
+    mkdir build
+    cd build
+    cmake ..
+    make
+    sudo make install
+    sudo ldconfig /usr/local/lib/
+    ```
+
+2. Install **QGroundControl** following the [QGroundControl Daily Build](https://docs.qgroundcontrol.com/master/en/qgc-user-guide/getting_started/download_and_install.html#ubuntu) instructions. Download the AppImage and place inside this folder:
+    ```sh
+    sudo usermod -aG dialout $USER
+    sudo systemctl mask --now ModemManager.service
+    sudo apt install gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-gl python3-gi python3-gst-1.0 libfuse2 libxcb-xinerama0 libxkbcommon-x11-0 libxcb-cursor-dev
+    wget https://github.com/mavlink/qgroundcontrol/releases/download/v5.0.6/QGroundControl-x86_64.AppImage
+    chmod +x QGroundControl-x86_64.AppImage
+    ```
+    Log out and log back in for the user group changes to take effect. QGroundControl is normally not required, but PX4 does not allow offboard control without a ground control station connected.
+    > **Note.** *Here we download the AppImage from GitHub because the latest version requires a glibc version that is not present on Ubuntu 22.*
+
+3. Install the necessary components to integrate ROS with Gazebo:
     ```sh
     sudo apt install ros-humble-ros-gzharmonic
     ```
+    > **Note.** *Gazebo Harmonic is not officially supported in ROS Humble, but is the default option for PX4.*
 
-5. *(Crazyflie only — both `sim_crazyflie` and `hardware_crazyflie`)* Install **crazyswarm2**  following the [Crazyswarm2 installation guide](https://imrclab.github.io/crazyswarm2/installation.html).
+4. [**IPOPT**](https://coin-or.github.io/Ipopt/INSTALL.html) and [**CasADi C++**](https://github.com/casadi/casadi/wiki/InstallationLinux) need to compiled from source:
+    ```sh
+    git clone --depth 1 https://github.com/coin-or/Ipopt.git
+    cd Ipopt
+    mkdir build
+    cd build
+    ../configure
+    make
+    sudo make install
+    cd ../..
+    git clone --depth 1 https://github.com/casadi/casadi.git -b main casadi
+    cd casadi
+    mkdir build
+    cd build
+    cmake -DWITH_IPOPT=ON ..
+    make
+    sudo make install
+    ```
 
-6. *(Crazyflie simulation `sim_crazyflie` mode only)* Install **[CrazySim](https://github.com/gtfactslab/CrazySim)** (which includes the crazyflie firmware SITL + Gazebo plugin). Clone it as a sibling of `ICON/`, then build its firmware + Gazebo plugin once:
+5. Install remaining dependencies:
+    ```sh
+    rosdep install -i --from-path src --rosdistro humble -y
+    ```
+
+6. *(Crazyflie only — both `sim_crazyflie` and `hardware_crazyflie`)* Install **crazyswarm2**  following the [Crazyswarm2 installation guide](https://imrclab.github.io/crazyswarm2/installation.html).
+
+7. *(Crazyflie simulation `sim_crazyflie` mode only)* Install [**CrazySim**](https://github.com/gtfactslab/CrazySim) (which includes the crazyflie firmware SITL + Gazebo plugin). Clone it as a sibling of `ICON/`, then build its firmware + Gazebo plugin once:
     ```sh
     cd ..   # the folder that contains ICON/
     git clone https://github.com/gtfactslab/CrazySim.git --recursive
@@ -32,29 +96,18 @@ Currently supported drone platforms:
 
 ---
 
-## Build
+## Building
 
-1. Clone this repo into your ROS 2 workspace:
-    ```sh
-    git clone --recursive https://github.com/ShuSerena/ICON.git
-    cd ICON
-    ```
-
-2. Install ROS dependencies:
-    ```sh
-    rosdep install -i --from-path src --rosdistro humble -y
-    ```
-
-3. Build. The `--symlink-install` flag is recommended: it symlinks (rather than copies) non-compiled files — `config/*.yaml`, launch files, Python nodes — into `install/`.
+1. Build using `colcon build`. The `--symlink-install` flag is recommended: it symlinks (rather than copies) non-compiled files — `config/*.yaml`, launch files, Python nodes — into `install/`.
     ```sh
     colcon build --symlink-install
     ```
+    If you previously built without it, do a clean switch once: `rm -rf build install log`.
 
-4. Source the workspace. Add this to your `.bashrc` so every new terminal picks it up automatically:
+2. Source the script `install/setup.bash`, or add this to your `.bashrc` so every new terminal sources it automatically:
     ```sh
     echo "source /path/to/ICON/install/setup.bash" >> ~/.bashrc
     ```
-
 
 ---
 
