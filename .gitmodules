@@ -1,9 +1,9 @@
 [submodule "src/VINS-Fusion-ROS2"]
-  path = src/VINS-Fusion-ROS2
-  url = https://github.com/harryzhangzhx/VINS-Fusion-ROS2.git
+	path = src/VINS-Fusion-ROS2
+	url = https://github.com/harryzhangzhx/VINS-Fusion-ROS2.git
 [submodule "src/px4_ros_com"]
   path = src/px4_ros_com
   url = https://github.com/PX4/px4_ros_com.git
 [submodule "PX4-Autopilot"]
-  path = ./PX4-Autopilot
-  url = https://github.com/PX4/PX4-Autopilot.git
+	path = PX4-Autopilot
+	url = https://github.com/PX4/PX4-Autopilot.git
