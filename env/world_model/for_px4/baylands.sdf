@@ -46,6 +46,12 @@
      All waypoints ≥1 m from every wall and obstacle. -->
 <actor name="walking_person_1">
   <pose>0 0 0 0 0 0</pose>
+
+  <!-- Add the tracker plugin here -->
+  <plugin name="gazebo_actor_tracker::ActorTrackerPlugin" filename="libActorTrackerPlugin.so">
+    <actor_name>person_1</actor_name>
+  </plugin>
+
   <skin>
     <filename>https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae</filename>
     <scale>1.0</scale>
@@ -73,6 +79,12 @@
      x clamped to ±6.0 to keep ≥1.4 m from east/west walls. -->
 <actor name="walking_person_2">
   <pose>0 0 0 0 0 0</pose>
+
+  <!-- Add the tracker plugin here -->
+  <plugin name="gazebo_actor_tracker::ActorTrackerPlugin" filename="libActorTrackerPlugin.so">
+    <actor_name>person_2</actor_name>
+  </plugin>
+
   <skin>
     <filename>https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae</filename>
     <scale>1.0</scale>
@@ -99,6 +111,12 @@
      and south of hallway wall (y<1.4). -->
 <actor name="walking_person_3">
   <pose>0 0 0 0 0 0</pose>
+
+  <!-- Add the tracker plugin here -->
+  <plugin name="gazebo_actor_tracker::ActorTrackerPlugin" filename="libActorTrackerPlugin.so">
+    <actor_name>person_3</actor_name>
+  </plugin>
+
   <skin>
     <filename>https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae</filename>
     <scale>1.0</scale>

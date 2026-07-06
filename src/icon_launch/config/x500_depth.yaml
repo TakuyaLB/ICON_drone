@@ -190,6 +190,9 @@ gz_bridge_topics:
   - "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"
   - "/lidar_points/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked"
   - "/world/baylands/model/x500_depth_0/link/base_link/sensor/imu_sensor/imu@sensor_msgs/msg/Imu[gz.msgs.IMU"
+  - "/actor/person_1/pose@geometry_msgs/msg/Pose[gz.msgs.Pose"
+  - "/actor/person_2/pose@geometry_msgs/msg/Pose[gz.msgs.Pose"
+  - "/actor/person_3/pose@geometry_msgs/msg/Pose[gz.msgs.Pose"
 
 odometry_topic: /model/x500_depth_0/odometry
 sensor_pose_topic: /model/x500_depth_0/odometry
