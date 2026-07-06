@@ -46,6 +46,7 @@ namespace fast_planner
     void indexToPos(const Eigen::Vector3i& id, Eigen::Vector3d& pos);
     void boundIndex(Eigen::Vector3i& id);
     int toAddress(const Eigen::Vector3i& id);
+    void addressToGlobalIndex(int address, Eigen::Vector3i& global_idx);
     int toAddress(const int& x, const int& y, const int& z);
     bool isInMap(const Eigen::Vector3d& pos);
     bool isInMap(const Eigen::Vector3i& idx);
@@ -67,6 +68,7 @@ namespace fast_planner
     double getDistance(const Eigen::Vector3i& id);
     double getDistWithGrad(const Eigen::Vector3d& pos, Eigen::Vector3d& grad);
     void updateESDF3d();
+    void updateLocalESDF3d();
     void resetBuffer();
     void resetBuffer(const Eigen::Vector3d& min, const Eigen::Vector3d& max);
 
@@ -82,6 +84,8 @@ namespace fast_planner
     void inflatePoint(const Eigen::Vector3i& pt, int step, std::vector<Eigen::Vector3i>& pts);
     void setCacheOccupancy(const int& adr, const int& occ);
     void clearFootprint(const Eigen::Vector3d& center);
+    bool globalToLocalIndex(const Eigen::Vector3i& global_idx, const Eigen::Vector3d& local_map_origin, Eigen::Vector3i& local_idx);
+    int toLocalAddress(const Eigen::Vector3i& id);
     Eigen::Vector3d closetPointInMap(const Eigen::Vector3d& pt, const Eigen::Vector3d& camera_pt);
     template <typename F_get_val, typename F_set_val>
     void fillESDF(F_get_val f_get_val, F_set_val f_set_val, int start, int end, int dim);
@@ -105,6 +109,7 @@ namespace fast_planner
     Eigen::Vector3d map_origin_, map_size_;
     Eigen::Vector3d map_min_boundary_, map_max_boundary_;
     Eigen::Vector3i map_voxel_num_;
+    Eigen::Vector3i local_map_voxel_num_;
     double resolution_, resolution_inv_;
     double obstacles_inflation_;
     double virtual_ceil_height_, ground_height_;
@@ -187,6 +192,15 @@ namespace fast_planner
     return toAddress(id[0], id[1], id[2]);
   }
 
+  inline void SDFMap::addressToGlobalIndex(int address, Eigen::Vector3i& global_idx)
+  {
+    const int y_dim = mp_->map_voxel_num_(1);
+    const int z_dim = mp_->map_voxel_num_(2);
+    global_idx[0] = address / (y_dim * z_dim);
+    global_idx[1] = (address % (y_dim * z_dim)) / z_dim;
+    global_idx[2] = address % z_dim;
+  }
+
   inline bool SDFMap::isInMap(const Eigen::Vector3d& pos)
   {
     if (pos(0) < mp_->map_min_boundary_(0) + 1e-4 || pos(1) < mp_->map_min_boundary_(1) + 1e-4 ||
@@ -260,7 +274,12 @@ namespace fast_planner
   {
     if (!isInMap(id))
       return -1;
-    return int(md_->occupancy_buffer_local_[toAddress(id)]);
+    double occ = md_->occupancy_buffer_local_[toAddress(id)];
+    if (occ < mp_->clamp_min_log_ - 1e-3)
+      return UNKNOWN;
+    if (occ > mp_->min_occupancy_log_)
+      return OCCUPIED;
+    return FREE;
   }
 
   inline int SDFMap::getLocalOccupancy(const Eigen::Vector3d& pos)
@@ -360,7 +379,7 @@ namespace fast_planner
     // {
     //   if (y == 0)
     //     continue;
-    //   pts[num++] = Eigen::Vector3i(pt(0), pt(1) + y, pt(2));
+    //   pts[num++] = Eigen::Vector3i(pt(0), pt(1) +Local History y, pt(2));
     // }
     // for (int z = -1; z <= 1; ++z)
     // {

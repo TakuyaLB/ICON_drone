@@ -21,6 +21,7 @@ namespace fast_planner
     mr_.reset(new MapROS);
     // Params of map properties
     double x_size, y_size, z_size;
+    double local_map_size_x_, local_map_size_y_, local_map_size_z_;
     // nh->declare_parameter("sdf_map/resolution", -1.0);
     // nh->declare_parameter("sdf_map/map_size_x", -1.0);
     // nh->declare_parameter("sdf_map/map_size_y", -1.0);
@@ -64,6 +65,9 @@ namespace fast_planner
 
     for (int i = 0; i < 3; ++i)
       mp_->map_voxel_num_(i) = ceil(mp_->map_size_(i) / mp_->resolution_);
+    for (int i = 0; i < 3; ++i)
+      mp_->local_map_voxel_num_(i) = ceil(mp_->local_map_size_(i) / mp_->resolution_);
+
     mp_->map_min_boundary_ = mp_->map_origin_;
     mp_->map_max_boundary_ = mp_->map_origin_ + mp_->map_size_;
     // Params of raycasting-based fusion
@@ -98,10 +102,14 @@ namespace fast_planner
     int buffer_size = mp_->map_voxel_num_(0) * mp_->map_voxel_num_(1) * mp_->map_voxel_num_(2);
     md_->occupancy_buffer_ = std::vector<double>(buffer_size, mp_->clamp_min_log_ - mp_->unknown_flag_);
     md_->occupancy_buffer_inflate_ = std::vector<char>(buffer_size, 0);
-    md_->occupancy_buffer_local_ = std::vector<double>(buffer_size, 0.0);
-    md_->occupancy_buffer_local_inflate_ = std::vector<char>(buffer_size, 0);
-    md_->distance_buffer_local_ = std::vector<double>(buffer_size, mp_->default_dist_);
-    md_->distance_buffer_local_neg_ = std::vector<double>(buffer_size, mp_->default_dist_);
+
+    int local_buffer_size = mp_->local_map_voxel_num_(0) * mp_->local_map_voxel_num_(1) * mp_->local_map_voxel_num_(2);
+    md_->occupancy_buffer_local_ = std::vector<double>(local_buffer_size, mp_->clamp_min_log_ - mp_->unknown_flag_);
+    md_->occupancy_buffer_local_inflate_ = std::vector<char>(local_buffer_size, 0);
+
+    md_->distance_buffer_local_ = std::vector<double>(local_buffer_size, mp_->default_dist_);
+    md_->distance_buffer_local_neg_ = std::vector<double>(local_buffer_size, mp_->default_dist_);
+
     md_->distance_buffer_neg_ = std::vector<double>(buffer_size, mp_->default_dist_);
     md_->distance_buffer_ = std::vector<double>(buffer_size, mp_->default_dist_);
     md_->count_hit_and_miss_ = std::vector<short>(buffer_size, 0);
@@ -313,6 +321,95 @@ namespace fast_planner
     }
   }
 
+  void SDFMap::updateLocalESDF3d()
+  {
+    Eigen::Vector3i min_esdf = Eigen::Vector3i(0, 0, 0);
+    Eigen::Vector3i max_esdf = mp_->local_map_voxel_num_ - Eigen::Vector3i(1, 1, 1);
+
+    // Create a temporary inflated occupancy buffer for the local map
+    std::vector<char> occupancy_buffer_local_inflate(md_->occupancy_buffer_local_.size(), 0);
+    int inf_step = ceil(mp_->obstacles_inflation_ / mp_->resolution_);
+
+    for (int x = min_esdf(0); x <= max_esdf(0); ++x) {
+      for (int y = min_esdf(1); y <= max_esdf(1); ++y) {
+        for (int z = min_esdf(2); z <= max_esdf(2); ++z) {
+          if (md_->occupancy_buffer_local_[toLocalAddress({x, y, z})] > mp_->min_occupancy_log_) {
+            for (int ix = -inf_step; ix <= inf_step; ++ix) {
+              for (int iy = -inf_step; iy <= inf_step; ++iy) {
+                for (int iz = -inf_step; iz <= inf_step; ++iz) {
+                  Eigen::Vector3i inf_idx(x + ix, y + iy, z + iz);
+                  if (inf_idx.x() >= 0 && inf_idx.x() < mp_->local_map_voxel_num_.x() &&
+                      inf_idx.y() >= 0 && inf_idx.y() < mp_->local_map_voxel_num_.y() &&
+                      inf_idx.z() >= 0 && inf_idx.z() < mp_->local_map_voxel_num_.z()) {
+                    occupancy_buffer_local_inflate[toLocalAddress(inf_idx)] = 1;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Temporary buffers for ESDF calculation, sized for the local map
+    std::vector<double> tmp_buffer1(md_->occupancy_buffer_local_.size());
+    std::vector<double> tmp_buffer2(md_->occupancy_buffer_local_.size());
+
+    // Lambda functions for ESDF calculation, adapted for local map
+    auto fill_local_esdf = [&](auto f_get_val, auto f_set_val, int dim) {
+      std::vector<int> v(mp_->local_map_voxel_num_(dim));
+      std::vector<double> z(mp_->local_map_voxel_num_(dim) + 1);
+      int k = 0;
+      v[0] = 0;
+      z[0] = -std::numeric_limits<double>::max();
+      z[1] = std::numeric_limits<double>::max();
+
+      for (int q = 1; q < mp_->local_map_voxel_num_(dim); ++q) {
+        k++;
+        double s;
+        do {
+          k--;
+          s = ((f_get_val(q) + q * q) - (f_get_val(v[k]) + v[k] * v[k])) / (2 * q - 2 * v[k]);
+        } while (s <= z[k]);
+        k++;
+        v[k] = q;
+        z[k] = s;
+        z[k + 1] = std::numeric_limits<double>::max();
+      }
+      k = 0;
+      for (int q = 0; q < mp_->local_map_voxel_num_(dim); ++q) {
+        while (z[k + 1] < q)
+          k++;
+        double val = (q - v[k]) * (q - v[k]) + f_get_val(v[k]);
+        f_set_val(q, val);
+      }
+    };
+
+    for (int x = 0; x < mp_->local_map_voxel_num_(0); ++x) {
+      for (int y = 0; y < mp_->local_map_voxel_num_(1); ++y) {
+        fill_local_esdf(
+          [&](int z) { return occupancy_buffer_local_inflate[toLocalAddress({x, y, z})] == 1 ? 0 : std::numeric_limits<double>::max(); },
+          [&](int z, double val) { tmp_buffer1[toLocalAddress({x, y, z})] = val; }, 2);
+      }
+    }
+
+    for (int x = 0; x < mp_->local_map_voxel_num_(0); ++x) {
+      for (int z = 0; z < mp_->local_map_voxel_num_(2); ++z) {
+        fill_local_esdf(
+          [&](int y) { return tmp_buffer1[toLocalAddress({x, y, z})]; },
+          [&](int y, double val) { tmp_buffer2[toLocalAddress({x, y, z})] = val; }, 1);
+      }
+    }
+
+    for (int y = 0; y < mp_->local_map_voxel_num_(1); ++y) {
+      for (int z = 0; z < mp_->local_map_voxel_num_(2); ++z) {
+        fill_local_esdf(
+          [&](int x) { return tmp_buffer2[toLocalAddress({x, y, z})]; },
+          [&](int x, double val) { md_->distance_buffer_local_[toLocalAddress({x, y, z})] = mp_->resolution_ * std::sqrt(val); }, 0);
+      }
+    }
+  }
+
   void SDFMap::setCacheOccupancy(const int& adr, const int& occ)
   {
     // Add to update list if first visited
@@ -325,6 +422,33 @@ namespace fast_planner
       md_->count_hit_[adr] += 1;
   }
 
+  // Convert a global map voxel index to a local map voxel index
+  bool SDFMap::globalToLocalIndex(const Eigen::Vector3i& global_idx, const Eigen::Vector3d& local_map_origin, Eigen::Vector3i& local_idx)
+  {
+    Eigen::Vector3d global_pos;
+    indexToPos(global_idx, global_pos);
+
+    for (int i = 0; i < 3; ++i) {
+      local_idx(i) = floor((global_pos(i) - local_map_origin(i)) * mp_->resolution_inv_);
+    }
+
+    // Check if the index is within the local map bounds
+    for (int i = 0; i < 3; ++i) {
+      if (local_idx(i) < 0 || local_idx(i) >= mp_->local_map_voxel_num_(i)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // Convert a local map voxel index to its 1D address
+  int SDFMap::toLocalAddress(const Eigen::Vector3i& id)
+  {
+    return id[0] * mp_->local_map_voxel_num_(1) * mp_->local_map_voxel_num_(2) +
+           id[1] * mp_->local_map_voxel_num_(2) +
+           id[2];
+  }
+
   void SDFMap::inputPointCloud(
     const pcl::PointCloud<pcl::PointXYZ>& points, const int& point_num,
     const Eigen::Vector3d& camera_pos)
@@ -333,19 +457,17 @@ namespace fast_planner
       return;
     md_->raycast_num_ += 1;
 
-    // Clear the local map buffer from the previous frame using the cache
-    for (int adr : md_->local_hit_cache_) {
-      md_->occupancy_buffer_local_[adr] = 0.0;
-    }
-    md_->local_hit_cache_.clear();
-
-    Eigen::Vector3d update_min = camera_pos;
-    Eigen::Vector3d update_max = camera_pos;
+    // 1. Refresh the entire local map by resetting it to UNKNOWN.
+    std::fill(md_->occupancy_buffer_local_.begin(), md_->occupancy_buffer_local_.end(), mp_->clamp_min_log_ - mp_->unknown_flag_);
+    // 2. Define the origin of the drone-centered local map for this frame.
     if (md_->reset_updated_box_) {
       md_->update_min_ = camera_pos;
       md_->update_max_ = camera_pos;
       md_->reset_updated_box_ = false;
     }
+
+    Eigen::Vector3d update_min = camera_pos;
+    Eigen::Vector3d update_max = camera_pos;
 
     Eigen::Vector3d pt_w, tmp;
     Eigen::Vector3i idx;
@@ -382,14 +504,6 @@ namespace fast_planner
       vox_adr = toAddress(idx);
       setCacheOccupancy(vox_adr, tmp_flag);
 
-      // Populate the local map for the current frame
-      if (tmp_flag == 1) { // 1 implies it was a valid hit in this frame
-        if (md_->occupancy_buffer_local_[vox_adr] == 0.0) {
-          md_->occupancy_buffer_local_[vox_adr] = 1.0;
-          md_->local_hit_cache_.push_back(vox_adr);
-        }
-      }
-
       for (int k = 0; k < 3; ++k) {
         update_min[k] = std::min(update_min[k], pt_w[k]);
         update_max[k] = std::max(update_max[k], pt_w[k]);
@@ -420,6 +534,9 @@ namespace fast_planner
       md_->update_min_[k] = std::min(update_min[k], md_->update_min_[k]);
       md_->update_max_[k] = std::max(update_max[k], md_->update_max_[k]);
     }
+
+    // Pre-calculate the local map origin for this frame.
+    Eigen::Vector3d local_map_origin = camera_pos - (mp_->local_map_size_ * 0.5);
 
     while (!md_->cache_voxel_.empty()) {
       int adr = md_->cache_voxel_.front();
@@ -460,7 +577,15 @@ namespace fast_planner
       md_->occupancy_buffer_[adr] = std::min(
         std::max(md_->occupancy_buffer_[adr] + log_odds_update, mp_->clamp_min_log_),
         mp_->clamp_max_log_);
+
+      // 3. Update the local map buffer using an efficient, transformed index.
+      Eigen::Vector3i global_idx, local_idx;
+      addressToGlobalIndex(adr, global_idx);
+      if (globalToLocalIndex(global_idx, local_map_origin, local_idx)) md_->occupancy_buffer_local_[toLocalAddress(local_idx)] = md_->occupancy_buffer_[adr];
     }
+
+    // 4. Update the local ESDF based on the new local occupancy grid.
+    updateLocalESDF3d();
 
     // seed guaranteed-free space at the drone's footprint (gated; 0 = off).
     clearFootprint(camera_pos);

@@ -669,33 +669,36 @@ namespace fast_planner
   void MapROS::publishLocalMapCubeOcc()
   {
     // Visualise the local map region centred on the agent
-    if (!map_ || map_->md_->occupancy_buffer_local_.empty()) return;
-
-    const Eigen::Vector3d half_size = map_->mp_->local_map_size_ * 0.5;
-    Eigen::Vector3d local_min_d = camera_pos_ - half_size;
-    Eigen::Vector3d local_max_d = camera_pos_ + half_size;
-    Eigen::Vector3i local_min_i, local_max_i;
-    map_->posToIndex(local_min_d, local_min_i);
-    map_->posToIndex(local_max_d, local_max_i);
-    map_->boundIndex(local_min_i);
-    map_->boundIndex(local_max_i);
+    if (!map_ || map_->md_->occupancy_buffer_local_.empty())
+      return;
 
     pcl::PointXYZ pt;
     pcl::PointCloud<pcl::PointXYZ> cloud;
 
-    for (int x = local_min_i(0); x <= local_max_i(0); ++x)
-      for (int y = local_min_i(1); y <= local_max_i(1); ++y)
-        for (int z = local_min_i(2); z <= local_max_i(2); ++z)
-          if (map_->md_->occupancy_buffer_local_[map_->toAddress(x, y, z)] > map_->mp_->min_occupancy_log_) {
-            Eigen::Vector3d pos;
-            map_->indexToPos(Eigen::Vector3i(x, y, z), pos);
-            if (pos(2) > visualization_truncate_height_ || pos(2) < visualization_truncate_low_)
+    const Eigen::Vector3d local_map_origin = camera_pos_ - (map_->mp_->local_map_size_ * 0.5);
+    const Eigen::Vector3i& local_dims = map_->mp_->local_map_voxel_num_;
+    const double res = map_->mp_->resolution_;
+
+    for (int x = 0; x < local_dims(0); ++x) {
+      for (int y = 0; y < local_dims(1); ++y) {
+        for (int z = 0; z < local_dims(2); ++z) {
+          Eigen::Vector3i local_idx(x, y, z);
+          int local_adr = map_->toLocalAddress(local_idx);
+
+          if (map_->md_->occupancy_buffer_local_[local_adr] > map_->mp_->min_occupancy_log_) {
+            Eigen::Vector3d pos = local_map_origin + (local_idx.cast<double>() + 0.5 * Eigen::Vector3d::Ones()) * res;
+
+            if (pos.z() > visualization_truncate_height_ || pos.z() < visualization_truncate_low_)
               continue;
-            pt.x = pos(0);
-            pt.y = pos(1);
-            pt.z = pos(2);
+
+            pt.x = pos.x();
+            pt.y = pos.y();
+            pt.z = pos.z();
             cloud.push_back(pt);
           }
+        }
+      }
+    }
 
     cloud.width = cloud.points.size();
     cloud.height = 1;
@@ -712,33 +715,36 @@ namespace fast_planner
 
   void MapROS::publishLocalMapCubeDist()
   {
-    if (!map_ || map_->md_->distance_buffer_local_.empty()) return;
-
-    const Eigen::Vector3d half_size = map_->mp_->local_map_size_ * 0.5;
-    Eigen::Vector3d local_min_d = camera_pos_ - half_size;
-    Eigen::Vector3d local_max_d = camera_pos_ + half_size;
-    Eigen::Vector3i local_min_i, local_max_i;
-    map_->posToIndex(local_min_d, local_min_i);
-    map_->posToIndex(local_max_d, local_max_i);
-    map_->boundIndex(local_min_i);
-    map_->boundIndex(local_max_i);
+    if (!map_ || map_->md_->distance_buffer_local_.empty())
+      return;
 
     pcl::PointXYZ pt;
     pcl::PointCloud<pcl::PointXYZ> cloud;
 
-    for (int x = local_min_i(0); x <= local_max_i(0); ++x)
-      for (int y = local_min_i(1); y <= local_max_i(1); ++y)
-        for (int z = local_min_i(2); z <= local_max_i(2); ++z)
-          if (map_->md_->distance_buffer_local_[map_->toAddress(x, y, z)] < 0.30) {
-            Eigen::Vector3d pos;
-            map_->indexToPos(Eigen::Vector3i(x, y, z), pos);
-            if (pos(2) > visualization_truncate_height_ || pos(2) < visualization_truncate_low_)
+    const Eigen::Vector3d local_map_origin = camera_pos_ - (map_->mp_->local_map_size_ * 0.5);
+    const Eigen::Vector3i& local_dims = map_->mp_->local_map_voxel_num_;
+    const double res = map_->mp_->resolution_;
+
+    for (int x = 0; x < local_dims(0); ++x) {
+      for (int y = 0; y < local_dims(1); ++y) {
+        for (int z = 0; z < local_dims(2); ++z) {
+          Eigen::Vector3i local_idx(x, y, z);
+          int local_adr = map_->toLocalAddress(local_idx);
+
+          if (map_->md_->distance_buffer_local_[local_adr] < 0.30) {
+            Eigen::Vector3d pos = local_map_origin + (local_idx.cast<double>() + 0.5 * Eigen::Vector3d::Ones()) * res;
+
+            if (pos.z() > visualization_truncate_height_ || pos.z() < visualization_truncate_low_)
               continue;
-            pt.x = pos(0);
-            pt.y = pos(1);
-            pt.z = pos(2);
+
+            pt.x = pos.x();
+            pt.y = pos.y();
+            pt.z = pos.z();
             cloud.push_back(pt);
           }
+        }
+      }
+    }
 
     cloud.width = cloud.points.size();
     cloud.height = 1;

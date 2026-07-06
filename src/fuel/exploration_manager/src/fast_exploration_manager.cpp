@@ -604,76 +604,114 @@ namespace fast_planner
     // response->checksum = computeMD5(edt_environment_->sdf_map_->md_->distance_buffer_);
   }
 
+  // void FastExplorationManager::localMapDataCallback(
+  //   const std::shared_ptr<quadrotor_msgs::srv::GetLocalMapData::Request> request,
+  //   std::shared_ptr<quadrotor_msgs::srv::GetLocalMapData::Response> response)
+  // {
+  //   Eigen::Vector3d center = edt_environment_->sdf_map_->getCameraPos();
+
+  //   auto& mp = edt_environment_->sdf_map_->mp_;
+  //   auto& md = edt_environment_->sdf_map_->md_;
+
+  //   const Eigen::Vector3d half_size = mp->local_map_size_ * 0.5;
+  //   const double res = mp->resolution_;
+
+  //   // Compute the local map boundaries (clamped to global map)
+  //   Eigen::Vector3d local_min_d = center - half_size;
+  //   Eigen::Vector3d local_max_d = center + half_size;
+  //   for (int i = 0; i < 3; ++i) {
+  //     local_min_d(i) = std::max(local_min_d(i), mp->map_min_boundary_(i));
+  //     local_max_d(i) = std::min(local_max_d(i), mp->map_max_boundary_(i));
+  //   }
+
+  //   // Convert to global voxel indices
+  //   Eigen::Vector3i global_min_idx, global_max_idx;
+  //   edt_environment_->sdf_map_->posToIndex(local_min_d, global_min_idx);
+  //   edt_environment_->sdf_map_->posToIndex(local_max_d, global_max_idx);
+  //   edt_environment_->sdf_map_->boundIndex(global_min_idx);
+  //   edt_environment_->sdf_map_->boundIndex(global_max_idx);
+
+  //   // Actual voxel counts (may be smaller near boundaries)
+  //   Eigen::Vector3i actual_num;
+  //   for (int i = 0; i < 3; ++i)
+  //     actual_num(i) = global_max_idx(i) - global_min_idx(i) + 1;
+
+  //   int local_buf_size = actual_num(0) * actual_num(1) * actual_num(2);
+
+  //   // Extract the local map region from the full-size buffers
+  //   std::vector<double> occ_buf(local_buf_size);
+  //   std::vector<int8_t> occ_inflate_buf(local_buf_size);
+  //   std::vector<double> dist_buf(local_buf_size);
+  //   std::vector<double> dist_neg_buf(local_buf_size);
+
+  //   int local_idx = 0;
+  //   for (int x = global_min_idx(0); x <= global_max_idx(0); ++x) {
+  //     for (int y = global_min_idx(1); y <= global_max_idx(1); ++y) {
+  //       for (int z = global_min_idx(2); z <= global_max_idx(2); ++z) {
+  //         int global_adr = edt_environment_->sdf_map_->toAddress(x, y, z);
+
+  //         // occ_buf[local_idx] = md->occupancy_buffer_local_[global_adr];
+  //         // occ_inflate_buf[local_idx] = static_cast<int8_t>(md->occupancy_buffer_local_inflate_[global_adr]);
+  //         // dist_buf[local_idx] = md->distance_buffer_local_[global_adr];
+  //         // dist_neg_buf[local_idx] = md->distance_buffer_local_neg_[global_adr];
+
+  //         occ_buf[local_idx] = md->occupancy_buffer_[global_adr];
+  //         occ_inflate_buf[local_idx] = static_cast<int8_t>(md->occupancy_buffer_inflate_[global_adr]);
+  //         dist_buf[local_idx] = md->distance_buffer_[global_adr];
+  //         dist_neg_buf[local_idx] = md->distance_buffer_neg_[global_adr];
+
+  //         ++local_idx;
+  //       }
+  //     }
+  //   }
+
+  //   response->occupancy_buffer = std::move(occ_buf);
+  //   response->occupancy_buffer_inflate = std::move(occ_inflate_buf);
+  //   response->distance_buffer = std::move(dist_buf);
+  //   response->distance_buffer_neg = std::move(dist_neg_buf);
+
+  //   // Metadata so the client can build its local VoxelMap
+  //   Eigen::Vector3d actual_origin; // min voxel of local map
+  //   edt_environment_->sdf_map_->indexToPos(global_min_idx, actual_origin);
+  //   actual_origin -= 0.5 * res * Eigen::Vector3d::Ones(); // shift to voxel corner
+
+  //   response->local_origin.x = actual_origin(0);
+  //   response->local_origin.y = actual_origin(1);
+  //   response->local_origin.z = actual_origin(2);
+  //   response->local_voxel_num[0] = actual_num(0);
+  //   response->local_voxel_num[1] = actual_num(1);
+  //   response->local_voxel_num[2] = actual_num(2);
+  // }
+
   void FastExplorationManager::localMapDataCallback(
     const std::shared_ptr<quadrotor_msgs::srv::GetLocalMapData::Request> request,
     std::shared_ptr<quadrotor_msgs::srv::GetLocalMapData::Response> response)
   {
-    Eigen::Vector3d center = edt_environment_->sdf_map_->getCameraPos();
 
+    // Get map parameters and data buffers
     auto& mp = edt_environment_->sdf_map_->mp_;
     auto& md = edt_environment_->sdf_map_->md_;
 
-    const Eigen::Vector3d half_size = mp->local_map_size_ * 0.5;
-    const double res = mp->resolution_;
+    // Directly copy the contents of the dedicated local map buffers.
+    // These buffers are already drone-centered and have the correct size.
+    response->occupancy_buffer = md->occupancy_buffer_local_;
+    response->occupancy_buffer_inflate.assign(
+      md->occupancy_buffer_local_inflate_.begin(), md->occupancy_buffer_local_inflate_.end());
+    response->distance_buffer = md->distance_buffer_local_;
+    response->distance_buffer_neg = md->distance_buffer_local_neg_;
 
-    // Compute the local map boundaries (clamped to global map)
-    Eigen::Vector3d local_min_d = center - half_size;
-    Eigen::Vector3d local_max_d = center + half_size;
-    for (int i = 0; i < 3; ++i) {
-      local_min_d(i) = std::max(local_min_d(i), mp->map_min_boundary_(i));
-      local_max_d(i) = std::min(local_max_d(i), mp->map_max_boundary_(i));
-    }
+    // Set the metadata for the local map.
+    // The origin is the drone's position minus half the local map size.
+    Eigen::Vector3d center = edt_environment_->sdf_map_->getCameraPos();
+    Eigen::Vector3d local_map_origin = center - (mp->local_map_size_ * 0.5);
 
-    // Convert to global voxel indices
-    Eigen::Vector3i global_min_idx, global_max_idx;
-    edt_environment_->sdf_map_->posToIndex(local_min_d, global_min_idx);
-    edt_environment_->sdf_map_->posToIndex(local_max_d, global_max_idx);
-    edt_environment_->sdf_map_->boundIndex(global_min_idx);
-    edt_environment_->sdf_map_->boundIndex(global_max_idx);
+    response->local_origin.x = local_map_origin.x();
+    response->local_origin.y = local_map_origin.y();
+    response->local_origin.z = local_map_origin.z();
 
-    // Actual voxel counts (may be smaller near boundaries)
-    Eigen::Vector3i actual_num;
-    for (int i = 0; i < 3; ++i)
-      actual_num(i) = global_max_idx(i) - global_min_idx(i) + 1;
-
-    int local_buf_size = actual_num(0) * actual_num(1) * actual_num(2);
-
-    // Extract the local map region from the full-size buffers
-    std::vector<double> occ_buf(local_buf_size);
-    std::vector<int8_t> occ_inflate_buf(local_buf_size);
-    std::vector<double> dist_buf(local_buf_size);
-    std::vector<double> dist_neg_buf(local_buf_size);
-
-    int local_idx = 0;
-    for (int x = global_min_idx(0); x <= global_max_idx(0); ++x) {
-      for (int y = global_min_idx(1); y <= global_max_idx(1); ++y) {
-        for (int z = global_min_idx(2); z <= global_max_idx(2); ++z) {
-          int global_adr = edt_environment_->sdf_map_->toAddress(x, y, z);
-          occ_buf[local_idx] = md->occupancy_buffer_local_[global_adr];
-          occ_inflate_buf[local_idx] = static_cast<int8_t>(md->occupancy_buffer_local_inflate_[global_adr]);
-          dist_buf[local_idx] = md->distance_buffer_local_[global_adr];
-          dist_neg_buf[local_idx] = md->distance_buffer_local_neg_[global_adr];
-          ++local_idx;
-        }
-      }
-    }
-
-    response->occupancy_buffer = std::move(occ_buf);
-    response->occupancy_buffer_inflate = std::move(occ_inflate_buf);
-    response->distance_buffer = std::move(dist_buf);
-    response->distance_buffer_neg = std::move(dist_neg_buf);
-
-    // Metadata so the client can build its local VoxelMap
-    Eigen::Vector3d actual_origin; // min voxel of local map
-    edt_environment_->sdf_map_->indexToPos(global_min_idx, actual_origin);
-    actual_origin -= 0.5 * res * Eigen::Vector3d::Ones(); // shift to voxel corner
-
-    response->local_origin.x = actual_origin(0);
-    response->local_origin.y = actual_origin(1);
-    response->local_origin.z = actual_origin(2);
-    response->local_voxel_num[0] = actual_num(0);
-    response->local_voxel_num[1] = actual_num(1);
-    response->local_voxel_num[2] = actual_num(2);
+    response->local_voxel_num[0] = mp->local_map_voxel_num_(0);
+    response->local_voxel_num[1] = mp->local_map_voxel_num_(1);
+    response->local_voxel_num[2] = mp->local_map_voxel_num_(2);
   }
 
   std::string FastExplorationManager::computeMD5(const std::vector<double>& data)

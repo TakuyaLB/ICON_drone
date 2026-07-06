@@ -145,7 +145,7 @@ sdf_map/p_occ: 0.80
 sdf_map/min_ray_length: 0.5
 sdf_map/max_ray_length: 4.5
 map_ros/depth_filter_maxdist: 5.0
-map_ros/depth_filter_mindist: 0.2
+map_ros/depth_filter_mindist: 0.4
 map_ros/visualization_truncate_height: 10.09
 map_ros/visualization_truncate_low: -2.0
 exploration/refined_radius: 5.0

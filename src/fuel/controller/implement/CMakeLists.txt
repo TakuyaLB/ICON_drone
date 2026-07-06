@@ -1,9 +1,11 @@
-add_library(controller_algorithms SHARED 
+add_library(controller_algorithms SHARED
   src/lqr.cpp
   src/mpc.cpp
   src/mpc_casadi.cpp
   src/geo_ctrl.cpp
 )
+
+target_compile_definitions(controller_algorithms PRIVATE HAVE_CSTDDEF)
 
 target_include_directories(controller_algorithms
 PUBLIC
@@ -11,9 +13,9 @@ PUBLIC
 )
 
 target_link_libraries(controller_algorithms
-  ipopt # this tells the linker to search for libipopt.so
-  casadi::casadi # libraries linked with ament_target_dependencies
-)                # don't seem to be transitive for unknown reasons
+  ipopt
+  casadi::casadi
+)
 
 ament_target_dependencies(controller_algorithms
   Eigen3
