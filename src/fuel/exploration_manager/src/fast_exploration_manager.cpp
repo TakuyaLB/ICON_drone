@@ -18,11 +18,13 @@
 
 #include <exploration_manager/expl_data.h>
 
+#include <Eigen/Eigenvalues>
 #include <geometry_msgs/msg/point.hpp>
 #include <geometry_msgs/msg/point_stamped.hpp>
 #include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
 #include <visualization_msgs/msg/marker.hpp>
+#include <visualization_msgs/msg/marker_array.hpp>
 
 using namespace Eigen;
 
@@ -111,6 +113,8 @@ namespace fast_planner
                                                                                std::bind(&FastExplorationManager::mapParamCallback, this,
                                                                                          std::placeholders::_1, std::placeholders::_2));
 
+    predicted_paths_pub_ = node->create_publisher<visualization_msgs::msg::MarkerArray>("/predicted_paths", 10);
+
     // cmu_pose_pub_ = nh.advertise<geometry_msgs::PointStamped>("/way_point", 10);
     cmu_pose_pub_ = node->create_publisher<geometry_msgs::msg::PointStamped>("/way_point", 10);
     ViewNode::astar_.reset(new Astar);
@@ -127,7 +131,7 @@ namespace fast_planner
     // planner_manager_->path_finder_->max_search_time_ = 0.05;
     planner_manager_->path_finder_->max_search_time_ = 1.0;
 
-    // Initialize TSP par file
+    // Initialize TSP paredt_environment_ file
 
     ofstream par_file(ep_->tsp_dir_ + "/single.par");
     par_file << "PROBLEM_FILE = " << ep_->tsp_dir_ << "/single.tsp\n";
@@ -152,6 +156,120 @@ namespace fast_planner
     std::cout << "start pos: " << pos.transpose() << ", vel: " << vel.transpose()
               << ", acc: " << acc.transpose() << std::endl;
 
+    // Get predicted trajectories of dynamic obstacles
+    ed_->dynamic_obs_trajs_ = sdf_map_->KFpredictBearings();
+    std::cout << "KFpredictBearings returned " << ed_->dynamic_obs_trajs_.size() << " trajectories." << std::endl;
+
+    visualization_msgs::msg::MarkerArray marker_array;
+
+    // Clear old markers
+    visualization_msgs::msg::Marker delete_marker;
+    delete_marker.action = visualization_msgs::msg::Marker::DELETEALL;
+    marker_array.markers.push_back(delete_marker);
+
+    int marker_id = 0;
+
+    for (const auto& traj_pair : ed_->dynamic_obs_trajs_) {
+      // ---------------------------------------------------------
+      // 1. VISUALIZE MEAN TRAJECTORY (The Dots)
+      // ---------------------------------------------------------
+      visualization_msgs::msg::Marker traj_marker;
+      traj_marker.header.frame_id = "world";
+      traj_marker.header.stamp.sec = 0;
+      traj_marker.header.stamp.nanosec = 0;
+      traj_marker.ns = "predicted_obstacle_points";
+      traj_marker.id = marker_id++;
+      traj_marker.type = visualization_msgs::msg::Marker::SPHERE_LIST;
+      traj_marker.action = visualization_msgs::msg::Marker::ADD;
+      traj_marker.pose.orientation.w = 1.0;
+      traj_marker.scale.x = 0.15;
+      traj_marker.scale.y = 0.15;
+      traj_marker.scale.z = 0.15;
+
+      const auto& obs_x = std::get<0>(traj_pair.first);
+      const auto& obs_y = std::get<1>(traj_pair.first);
+      const auto& obs_z = std::get<2>(traj_pair.first);
+      const auto& cov_matrices = traj_pair.second; // The covariance matrices
+
+      size_t num_steps = obs_x.size();
+
+      for (size_t i = 0; i < num_steps; ++i) {
+        // --- Calculate color for this specific time step ---
+        double ratio = static_cast<double>(i) / static_cast<double>(num_steps > 1 ? num_steps - 1 : 1);
+        std_msgs::msg::ColorRGBA color;
+        color.r = ratio;
+        color.g = 1.0 - ratio;
+        color.b = 0.0;
+        color.a = 1.0;
+
+        // --- Add Trajectory Point ---
+        geometry_msgs::msg::Point p;
+        p.x = obs_x[i];
+        p.y = obs_y[i];
+        p.z = obs_z[i];
+        traj_marker.points.push_back(p);
+        traj_marker.colors.push_back(color);
+
+        // ---------------------------------------------------------
+        // 2. VISUALIZE UNCERTAINTY COVARIANCE (The Ellipses)
+        // ---------------------------------------------------------
+
+        // Extract 2x2 X-Y Position Covariance Block
+        Eigen::Matrix2d cov2d = cov_matrices[i].block<2, 2>(0, 0);
+
+        // Calculate Eigenvalues and Eigenvectors to find Ellipse dimensions & rotation
+        Eigen::SelfAdjointEigenSolver<Eigen::Matrix2d> eig_solver(cov2d);
+
+        // Eigenvalues define the squared axes lengths (variance)
+        double min_var = std::max(0.0, eig_solver.eigenvalues()(0));
+        double max_var = std::max(0.0, eig_solver.eigenvalues()(1));
+
+        // The eigenvector of the largest eigenvalue defines the major axis direction
+        Eigen::Vector2d major_axis = eig_solver.eigenvectors().col(1);
+        double yaw = std::atan2(major_axis(1), major_axis(0));
+
+        visualization_msgs::msg::Marker cov_marker;
+        cov_marker.header = traj_marker.header;
+        cov_marker.ns = "predicted_obstacle_covariance";
+        cov_marker.id = marker_id++;
+        cov_marker.type = visualization_msgs::msg::Marker::CYLINDER;
+        cov_marker.action = visualization_msgs::msg::Marker::ADD;
+
+        // Place ellipse at the predicted point
+        cov_marker.pose.position.x = obs_x[i];
+        cov_marker.pose.position.y = obs_y[i];
+        cov_marker.pose.position.z = obs_z[i] - 0.05; // slightly below point
+
+        // Convert yaw to quaternion manually (no tf2 dependency needed)
+        cov_marker.pose.orientation.w = std::cos(yaw / 2.0);
+        cov_marker.pose.orientation.x = 0.0;
+        cov_marker.pose.orientation.y = 0.0;
+        cov_marker.pose.orientation.z = std::sin(yaw / 2.0);
+
+        // Scale by 2 standard deviations (~86% confidence interval bounds)
+        // Diameter = 2 * (2 * std_dev)
+        double sigma_multiplier = 0.2;
+        cov_marker.scale.x = 2.0 * sigma_multiplier * std::sqrt(max_var);
+        cov_marker.scale.y = 2.0 * sigma_multiplier * std::sqrt(min_var);
+        cov_marker.scale.z = 0.05; // Thin flat disk
+
+        // Match the time-gradient color but make it highly transparent
+        cov_marker.color.r = color.r;
+        cov_marker.color.g = color.g;
+        cov_marker.color.b = color.b;
+        cov_marker.color.a = 0.15; // 15% opacity so we can see overlapping steps
+
+        marker_array.markers.push_back(cov_marker);
+      }
+
+      marker_array.markers.push_back(traj_marker);
+    }
+
+    // 4. Publish to RViz
+    if (this->predicted_paths_pub_) {
+      this->predicted_paths_pub_->publish(marker_array);
+    }
+
     // Search frontiers and group them into clusters
     frontier_finder_->searchFrontiers();
 
@@ -169,7 +287,7 @@ namespace fast_planner
       return NO_FRONTIER;
     }
     frontier_finder_->getTopViewpointsInfo(pos, ed_->points_, ed_->yaws_, ed_->averages_);
-    for (int i = 0; i < ed_->points_.size(); ++i)
+    for (size_t i = 0; i < ed_->points_.size(); ++i)
       ed_->views_.push_back(
         ed_->points_[i] + 2.0 * Vector3d(cos(ed_->yaws_[i]), sin(ed_->yaws_[i]), 0));
 

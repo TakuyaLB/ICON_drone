@@ -4,12 +4,19 @@
 #include <Eigen/Eigen>
 #include <Eigen/StdVector>
 
+#include <mutex>
 #include <queue>
 #include <rclcpp/rclcpp.hpp>
+#include <string>
 #include <tuple>
+#include <utility>
 
 #include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
+
+#include "plan_env/extended_kalman.h"
+#include <geometry_msgs/msg/pose.hpp>
+#include <geometry_msgs/msg/twist.hpp>
 
 using namespace std;
 
@@ -41,6 +48,13 @@ namespace fast_planner
     void initMap(std::shared_ptr<rclcpp::Node> nh);
     void inputPointCloud(const pcl::PointCloud<pcl::PointXYZ>& points, const int& point_num,
                          const Eigen::Vector3d& camera_pos);
+
+    using KFData =
+      std::vector<std::pair<std::tuple<std::vector<double>, std::vector<double>, std::vector<double>>, std::vector<Eigen::MatrixXd>>>;
+
+    KFData KFpredictBearings();
+    void updateDynamicObject(const std::string& name, const geometry_msgs::msg::Pose& pose, const geometry_msgs::msg::Twist& twist);
+    void updateBearing(int actor_id, double world_bearing, const Eigen::Vector2d& drone_pos, const Eigen::Vector2d& drone_vel);
 
     void posToIndex(const Eigen::Vector3d& pos, Eigen::Vector3i& id);
     void indexToPos(const Eigen::Vector3i& id, Eigen::Vector3d& pos);
@@ -94,6 +108,16 @@ namespace fast_planner
     std::unique_ptr<RayCaster> caster_;
     std::shared_ptr<rclcpp::Node> nh_;
 
+    // Data for dynamic obstacles
+    std::map<int, std::tuple<double, Eigen::Vector2d, Eigen::Vector2d>> dynamic_object_bearings_;
+    std::map<std::string, std::pair<geometry_msgs::msg::Pose, geometry_msgs::msg::Twist>> dynamic_objects_;
+
+    std::mutex obs_mutex_;     // Protects dynamic_objects_
+    std::mutex bearing_mutex_; // Protects dynamic_object_bearings_
+
+    // EKF for bearing-only tracking
+    std::map<int, ExtendedKalmanFilter> ekf_filters_;
+
     friend MapROS;
 
   public:
@@ -120,11 +144,16 @@ namespace fast_planner
     bool optimistic_, signed_dist_;
     Eigen::Vector3d local_map_size_; // user defined local map dimensions in meters
 
+    // prediction params
+    double time_step_;
+    int KFiterations_;
+
     // map fusion
     double p_hit_, p_miss_, p_min_, p_max_, p_occ_; // occupancy probabilities
     // values ending in "log_" are measured in the logit scale (logit is defined in sdf_map.cpp)
     double prob_hit_log_, prob_miss_log_, clamp_min_log_, clamp_max_log_, min_occupancy_log_;
     double max_ray_length_;
+    double clearing_penalty_factor_;
     double local_bound_inflate_;
     int local_map_margin_;
     double unknown_flag_;

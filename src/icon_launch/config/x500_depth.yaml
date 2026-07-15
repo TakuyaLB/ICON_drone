@@ -117,6 +117,7 @@ map_ros/cy: 243.44969177246094
 map_ros/fx: 387.229248046875
 map_ros/fy: 387.229248046875
 
+
 sdf_map/map_size_x: 15.0
 sdf_map/map_size_y: 12.0
 sdf_map/map_size_z: 3.5
@@ -144,10 +145,16 @@ sdf_map/p_max: 0.90
 sdf_map/p_occ: 0.80
 sdf_map/min_ray_length: 0.5
 sdf_map/max_ray_length: 4.5
+sdf_map/clearing_penalty_factor: 1.5 # Multiplier for clearing occupied cells. >1 clears faster.
 map_ros/depth_filter_maxdist: 5.0
 map_ros/depth_filter_mindist: 0.4
 map_ros/visualization_truncate_height: 10.09
 map_ros/visualization_truncate_low: -2.0
+map_ros/actor_topics: ["/actor/person_1/odom", "/actor/person_2/odom", "/actor/person_3/odom"]
+map_ros/bearing_topics: ["/actor/person_1/bearing", "/actor/person_2/bearing", "/actor/person_3/bearing"]
+map_ros/time_step: 0.2
+map_ros/KFiterations: 10
+
 exploration/refined_radius: 5.0
 frontier/cluster_min: 100
 frontier/min_candidate_dist: 0.75
@@ -190,9 +197,13 @@ gz_bridge_topics:
   - "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"
   - "/lidar_points/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked"
   - "/world/baylands/model/x500_depth_0/link/base_link/sensor/imu_sensor/imu@sensor_msgs/msg/Imu[gz.msgs.IMU"
-  - "/actor/person_1/pose@geometry_msgs/msg/Pose[gz.msgs.Pose"
-  - "/actor/person_2/pose@geometry_msgs/msg/Pose[gz.msgs.Pose"
-  - "/actor/person_3/pose@geometry_msgs/msg/Pose[gz.msgs.Pose"
+  - "/actor/person_1/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry"
+  - "/actor/person_2/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry"
+  - "/actor/person_3/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry"
+  - "/actor/person_1/bearing@std_msgs/msg/Float64[gz.msgs.Double"
+  - "/actor/person_2/bearing@std_msgs/msg/Float64[gz.msgs.Double"
+  - "/actor/person_3/bearing@std_msgs/msg/Float64[gz.msgs.Double"
+  
 
 odometry_topic: /model/x500_depth_0/odometry
 sensor_pose_topic: /model/x500_depth_0/odometry

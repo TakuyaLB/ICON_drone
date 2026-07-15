@@ -12,6 +12,7 @@
 #include <memory>
 #include <rclcpp/rclcpp.hpp>
 #include <vector>
+#include <visualization_msgs/msg/marker_array.hpp>
 
 using Eigen::Vector3d;
 using std::shared_ptr;
@@ -60,6 +61,7 @@ namespace fast_planner
     rclcpp::Service<quadrotor_msgs::srv::GetMapData>::SharedPtr map_data_server_;
     rclcpp::Service<quadrotor_msgs::srv::GetLocalMapData>::SharedPtr local_map_data_server_;
     rclcpp::Service<quadrotor_msgs::srv::GetMapParam>::SharedPtr map_param_server_;
+    rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr predicted_paths_pub_;
 
     geometry_msgs::msg::Point end_pose;
     geometry_msgs::msg::PointStamped cmu_pose;

@@ -1,5 +1,6 @@
 #include "plan_env/sdf_map.h"
 #include "plan_env/map_ros.h"
+#include <Eigen/Dense>
 #include <iostream>
 #include <plan_env/raycast.h>
 
@@ -47,6 +48,9 @@ namespace fast_planner
     nh->get_parameter_or("sdf_map/default_dist", mp_->default_dist_, 5.0);
     nh->get_parameter_or("sdf_map/optimistic", mp_->optimistic_, true);
     nh->get_parameter_or("sdf_map/signed_dist", mp_->signed_dist_, false);
+    // prediction params
+    nh->get_parameter_or("map_ros/time_step", mp_->time_step_, 0.1);
+    nh->get_parameter_or("map_ros/KFiterations", mp_->KFiterations_, 10);
 
     mp_->local_bound_inflate_ = std::max(mp_->resolution_, mp_->local_bound_inflate_);
     mp_->resolution_inv_ = 1 / mp_->resolution_;
@@ -86,6 +90,7 @@ namespace fast_planner
     nh->get_parameter_or("sdf_map/p_occ", mp_->p_occ_, 0.80);
     nh->get_parameter_or("sdf_map/max_ray_length", mp_->max_ray_length_, -0.1);
     nh->get_parameter_or("sdf_map/virtual_ceil_height", mp_->virtual_ceil_height_, -0.1);
+    nh->get_parameter_or("sdf_map/clearing_penalty_factor", mp_->clearing_penalty_factor_, 3.0);
 
     auto logit = [](const double& x) { return log(x / (1 - x)); };
     mp_->prob_hit_log_ = logit(mp_->p_hit_);
@@ -164,6 +169,149 @@ namespace fast_planner
           md_->occupancy_buffer_inflate_[toAddress(x, y, z)] = 0;
           md_->distance_buffer_[toAddress(x, y, z)] = mp_->default_dist_;
         }
+  }
+
+  void SDFMap::updateDynamicObject(const std::string& name, const geometry_msgs::msg::Pose& pose, const geometry_msgs::msg::Twist& twist)
+  {
+    std::lock_guard<std::mutex> lock(obs_mutex_);
+    dynamic_objects_[name] = std::make_pair(pose, twist);
+  }
+
+  SDFMap::KFData SDFMap::KFpredictBearings()
+  {
+    KFData kf_data{};
+
+    // Lock map to safely read this frame's data
+    std::lock_guard<std::mutex> lock_obs(obs_mutex_);
+
+    // STEP 1: INITIALIZE NEW FILTERS
+    for (const auto& [model_name, pose_twist] : dynamic_objects_) {
+      int actor_id = std::stoi(model_name.substr(6));
+
+      if (ekf_filters_.find(actor_id) == ekf_filters_.end()) {
+        double dt = mp_->time_step_;
+
+        // -- AGGRESSIVE TUNING FOR 90-DEGREE TURNS --
+        Eigen::MatrixXd Q = Eigen::MatrixXd::Zero(5, 5);
+        Q(0, 0) = 0.1;  // X position noise
+        Q(1, 1) = 0.1;  // Y position noise
+        Q(2, 2) = 5.0;  // High Speed noise (Allows sudden stops/acceleration)
+        Q(3, 3) = 0.5;  // Yaw noise
+        Q(4, 4) = 10.0; // High Yaw Rate noise (Allows instant 90-degree snap turns)
+
+        // R Matrix (4x4) because we measure 4 things [X, Y, VX, VY]
+        Eigen::MatrixXd R = Eigen::MatrixXd::Identity(4, 4) * 0.05;
+
+        // P Matrix (5x5) Initial Uncertainty
+        Eigen::MatrixXd P0 = Eigen::MatrixXd::Identity(5, 5) * 1.0;
+
+        ekf_filters_.emplace(std::piecewise_construct,
+                             std::forward_as_tuple(actor_id),
+                             std::forward_as_tuple(dt, Q, R, P0));
+
+        // Feed initial raw data to the filter
+        Eigen::VectorXd x0(4);
+        x0 << pose_twist.first.position.x,
+          pose_twist.first.position.y,
+          pose_twist.second.linear.x,
+          pose_twist.second.linear.y;
+        ekf_filters_.at(actor_id).init(x0);
+      }
+    }
+
+    // STEP 2: TRACKING & OCCLUSIONS
+    for (auto& [actor_id, ekf] : ekf_filters_) {
+      std::string model_name = "actor_" + std::to_string(actor_id);
+
+      // A. PREDICT (Coast)
+      ekf.predict(mp_->time_step_);
+
+      // B. UPDATE IF VISIBLE
+      if (dynamic_objects_.find(model_name) != dynamic_objects_.end()) {
+        const auto& pose_twist = dynamic_objects_.at(model_name);
+        ekf.update(pose_twist.first.position.x,
+                   pose_twist.first.position.y,
+                   pose_twist.second.linear.x,
+                   pose_twist.second.linear.y);
+      }
+
+      // Extract smoothed 5-State CTRV Vector
+      Eigen::VectorXd state = ekf.getState();
+      double obs_px = state(0);
+      double obs_py = state(1);
+      double obs_v = state(2);
+      double obs_yaw = state(3);
+      double obs_yawd = state(4); // Turn rate!
+
+      // STEP 3: PREDICT FUTURE HORIZON
+      std::vector<double> obs_x_coords, obs_y_coords, obs_z_coords;
+      std::vector<Eigen::MatrixXd> covariance_matrices;
+      covariance_matrices.reserve(mp_->KFiterations_);
+
+      // Get starting covariance and process noise for propagation
+      Eigen::MatrixXd P_pred = ekf.getCovariance();
+      Eigen::MatrixXd Q = ekf.getProcessNoise();
+
+      double current_yaw = obs_yaw; // Used for step-by-step Jacobian calculation
+
+      for (int i = 0; i < mp_->KFiterations_; ++i) {
+        double dt_step = mp_->time_step_;
+        double t = (i + 1) * dt_step;
+        double pred_obs_x, pred_obs_y;
+
+        // --- STATE PREDICTION (Closed-form from t=0) ---
+        if (std::fabs(obs_yawd) > 0.001) {
+          pred_obs_x = obs_px + (obs_v / obs_yawd) * (std::sin(obs_yaw + obs_yawd * t) - std::sin(obs_yaw));
+          pred_obs_y = obs_py + (obs_v / obs_yawd) * (std::cos(obs_yaw) - std::cos(obs_yaw + obs_yawd * t));
+        } else {
+          pred_obs_x = obs_px + obs_v * std::cos(obs_yaw) * t;
+          pred_obs_y = obs_py + obs_v * std::sin(obs_yaw) * t;
+        }
+
+        obs_x_coords.push_back(pred_obs_x);
+        obs_y_coords.push_back(pred_obs_y);
+        obs_z_coords.push_back(0.5); // Fixed Z height for RViz
+
+        // --- COVARIANCE PREDICTION (Step-by-step Recursive) ---
+        Eigen::MatrixXd A = Eigen::MatrixXd::Identity(5, 5);
+        if (std::fabs(obs_yawd) > 0.001) {
+          A(0, 2) = (std::sin(current_yaw + obs_yawd * dt_step) - std::sin(current_yaw)) / obs_yawd;
+          A(0, 3) = obs_v * (std::cos(current_yaw + obs_yawd * dt_step) - std::cos(current_yaw)) / obs_yawd;
+          A(0, 4) = obs_v * dt_step * std::cos(current_yaw + obs_yawd * dt_step) / obs_yawd -
+                    obs_v * (std::sin(current_yaw + obs_yawd * dt_step) - std::sin(current_yaw)) / (obs_yawd * obs_yawd);
+
+          A(1, 2) = (std::cos(current_yaw) - std::cos(current_yaw + obs_yawd * dt_step)) / obs_yawd;
+          A(1, 3) = obs_v * (std::sin(current_yaw + obs_yawd * dt_step) - std::sin(current_yaw)) / obs_yawd;
+          A(1, 4) = obs_v * dt_step * std::sin(current_yaw + obs_yawd * dt_step) / obs_yawd -
+                    obs_v * (std::cos(current_yaw) - std::cos(current_yaw + obs_yawd * dt_step)) / (obs_yawd * obs_yawd);
+        } else {
+          A(0, 2) = std::cos(current_yaw) * dt_step;
+          A(0, 3) = -obs_v * std::sin(current_yaw) * dt_step;
+          A(1, 2) = std::sin(current_yaw) * dt_step;
+          A(1, 3) = obs_v * std::cos(current_yaw) * dt_step;
+        }
+
+        // Project covariance forward one step: P = A*P*A^T + Q
+        P_pred = A * P_pred * A.transpose() + Q;
+        covariance_matrices.push_back(P_pred);
+
+        // Update yaw for the next iteration's Jacobian calculation
+        current_yaw += obs_yawd * dt_step;
+      }
+
+      // Outputs the Obstacle's exact future coordinates and growing uncertainties!
+      kf_data.push_back(std::make_pair(std::make_tuple(obs_x_coords, obs_y_coords, obs_z_coords), covariance_matrices));
+    }
+
+    // Clear map so occlusions are processed properly next frame
+    dynamic_objects_.clear();
+    return kf_data;
+  }
+
+  void SDFMap::updateBearing(int actor_id, double world_bearing, const Eigen::Vector2d& drone_pos, const Eigen::Vector2d& drone_vel)
+  {
+    std::lock_guard<std::mutex> lock(bearing_mutex_);
+    dynamic_object_bearings_[actor_id] = std::make_tuple(world_bearing, drone_pos, drone_vel);
   }
 
   // f_get_val and f_set_val are lambda functions
@@ -542,36 +690,26 @@ namespace fast_planner
       int adr = md_->cache_voxel_.front();
       md_->cache_voxel_.pop();
 
-      // old version
-      // double log_odds_update =
-      //   md_->count_hit_[adr] >= md_->count_miss_[adr] ? mp_->prob_hit_log_ : mp_->prob_miss_log_;
-      // old version
-
+      // Re-introduce aggressive clearing for dynamic obstacles by adding a penalty
+      // to misses on currently occupied voxels. This is now a tunable parameter.
       double log_odds_update;
       if (md_->count_hit_[adr] >= md_->count_miss_[adr]) {
         log_odds_update = mp_->prob_hit_log_;
       } else {
         log_odds_update = mp_->prob_miss_log_;
-        // Aggressively clear dynamic obstacles:
-        // If a ray traverses an occupied voxel, multiply the penalty to clear it quickly.
+        // If a ray traverses an occupied voxel, multiply the penalty to clear it faster.
         if (md_->occupancy_buffer_[adr] > mp_->min_occupancy_log_) {
-          log_odds_update *= 3.0; // Erase "ghost trails" 3x faster
+          log_odds_update *= mp_->clearing_penalty_factor_;
         }
       }
 
       md_->count_hit_[adr] = md_->count_miss_[adr] = 0;
 
-      // old version
+      // Restore instant-occupancy for faster static obstacle detection.
+      // This was previously modified to filter dynamic obstacles by starting from a
+      // neutral probability, which introduced latency.
       if (md_->occupancy_buffer_[adr] < mp_->clamp_min_log_ - 1e-3)
         md_->occupancy_buffer_[adr] = mp_->min_occupancy_log_;
-      // old version
-
-      // Filter dynamic obstacles by removing the instant-occupancy jump.
-      // Force unknown voxels to start from 0.0 (50% prob) so they require
-      // multiple consistent hits over several frames to become occupied.
-      if (md_->occupancy_buffer_[adr] < mp_->clamp_min_log_ - 1e-3) {
-        md_->occupancy_buffer_[adr] = 0.0;
-      }
 
       // ensure the occupancy_buffer is always smaller than clamp_max_log_ and larger than clamp_min_log_
       md_->occupancy_buffer_[adr] = std::min(

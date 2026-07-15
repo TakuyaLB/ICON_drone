@@ -61,11 +61,15 @@ def launch_setup(context, *args, **kwargs):
     workspace_dir = os.path.normpath(
         os.path.join(os.path.dirname(yaml_path), "..", "..", "..", "..", "..")
     )
-    px4_dir = os.path.join(workspace_dir, "PX4-Autopilot")
+
+    # Harry: I have PX4 and qgroundcontrol install elsewhere so I changed this, please ignore during merge
+    px4_dir = os.path.join("/home/harry/", "PX4-Autopilot")
+    qgc_path = os.path.join("/home/harry/", "QGroundControl-x86_64.AppImage")
+    
+
     setup_bash = os.path.join(workspace_dir, "install", "setup.bash")
     micro_xrce_cmd = _find_micro_xrce()
     in_docker = os.path.exists("/.dockerenv")
-    qgc_path = os.path.join(workspace_dir, "QGroundControl-x86_64.AppImage")
 
     if not os.path.isdir(px4_dir):
         raise RuntimeError(f"PX4-Autopilot not found at: {px4_dir}")

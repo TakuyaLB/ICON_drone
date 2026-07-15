@@ -5,12 +5,13 @@
 #include <cmath>
 #include <cv_bridge/cv_bridge.h>
 #include <fstream>
+#include <geometry_msgs/msg/pose.hpp>
 #include <message_filters/sync_policies/approximate_time.h>
 #include <opencv2/opencv.hpp>
-#include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
+#include <std_msgs/msg/float64.hpp>
 #include <visualization_msgs/msg/marker.hpp>
 
 namespace fast_planner
@@ -147,6 +148,55 @@ namespace fast_planner
     }
 
     map_start_time_ = node_->now();
+
+    // Subscribers for dynamic obstacles
+    std::vector<std::string> actor_topics;
+    node_->get_parameter_or("map_ros/actor_topics", actor_topics, std::vector<std::string>());
+
+    for (size_t i = 0; i < actor_topics.size(); ++i) {
+      // Actor IDs are 1-based in the callback
+      int actor_id = i + 1;
+      auto sub = node_->create_subscription<nav_msgs::msg::Odometry>(
+        actor_topics[i], 10,
+        [this, actor_id](const nav_msgs::msg::Odometry::SharedPtr msg) { this->actorPoseCallback(msg, actor_id); });
+      actor_subs_.push_back(sub);
+    }
+
+    std::vector<std::string> bearing_topics;
+    node_->get_parameter_or("map_ros/bearing_topics", bearing_topics, std::vector<std::string>());
+
+    for (size_t i = 0; i < bearing_topics.size(); ++i) {
+      int actor_id = i + 1;
+      auto sub = node_->create_subscription<std_msgs::msg::Float64>(
+        bearing_topics[i], 10,
+        [this, actor_id](const std_msgs::msg::Float64::SharedPtr msg) {
+          this->bearingCallback(msg, actor_id);
+        });
+      bearing_subs_.push_back(sub);
+    }
+  }
+
+  void MapROS::actorPoseCallback(const nav_msgs::msg::Odometry::SharedPtr& msg, int actor_id)
+  {
+    std::string model_name = "actor_" + std::to_string(actor_id);
+    geometry_msgs::msg::Pose person_pose = msg->pose.pose;
+    geometry_msgs::msg::Twist person_twist = msg->twist.twist;
+
+    map_->updateDynamicObject(model_name, person_pose, person_twist);
+  }
+
+  void MapROS::bearingCallback(const std_msgs::msg::Float64::SharedPtr& msg, int actor_id)
+  {
+    // The bearing is in the drone's local frame. Convert it to the world frame.
+    double local_bearing = msg->data;
+    // Get yaw from the Eigen quaternion representing the drone's orientation
+    double drone_yaw = camera_q_.toRotationMatrix().eulerAngles(2, 1, 0)[0];
+    double world_bearing = local_bearing + drone_yaw;
+
+    // Pass the world bearing and the drone's current 2D position to the map
+    map_->updateBearing(actor_id, world_bearing,
+                        Eigen::Vector2d(camera_pos_.x(), camera_pos_.y()),
+                        Eigen::Vector2d(camera_vel_.x(), camera_vel_.y()));
   }
 
   void MapROS::visCallback()
@@ -211,6 +261,9 @@ namespace fast_planner
     camera_pos_(0) = pose->pose.pose.position.x;
     camera_pos_(1) = pose->pose.pose.position.y;
     camera_pos_(2) = pose->pose.pose.position.z;
+    camera_vel_(0) = pose->twist.twist.linear.x;
+    camera_vel_(1) = pose->twist.twist.linear.y;
+    camera_vel_(2) = pose->twist.twist.linear.z;
 
     if (!map_->isInMap(camera_pos_)) // exceed mapped region
       return;
@@ -427,6 +480,9 @@ namespace fast_planner
     camera_pos_(0) = pose->pose.pose.position.x;
     camera_pos_(1) = pose->pose.pose.position.y;
     camera_pos_(2) = pose->pose.pose.position.z;
+    camera_vel_(0) = pose->twist.twist.linear.x;
+    camera_vel_(1) = pose->twist.twist.linear.y;
+    camera_vel_(2) = pose->twist.twist.linear.z;
 
     if (!map_->isInMap(camera_pos_))
       return;

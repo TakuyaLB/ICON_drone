@@ -10,10 +10,10 @@
 #include <rclcpp/rclcpp.hpp>
 
 #include <cv_bridge/cv_bridge.h>
-#include <geometry_msgs/msg/pose_stamped.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <sensor_msgs/msg/image.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
+#include <std_msgs/msg/float64.hpp>
 #include <visualization_msgs/msg/marker.hpp>
 
 #include <chrono>
@@ -41,6 +41,8 @@ namespace fast_planner
                            const nav_msgs::msg::Odometry::ConstSharedPtr& pose);
     void cloudPoseCallback(const sensor_msgs::msg::PointCloud2::ConstSharedPtr& msg,
                            const nav_msgs::msg::Odometry::ConstSharedPtr& pose);
+    void actorPoseCallback(const nav_msgs::msg::Odometry::SharedPtr& msg, int actor_id);
+    void bearingCallback(const std_msgs::msg::Float64::SharedPtr& msg, int actor_id);
     // For Crazyflie: Layer 1: standard raycasting — one horizontal point per beam at drone altitude.
     // Outputs az_out (beam azimuths in body frame) and hit_range_out for Layer 2.
     void buildBeamRays(const pcl::PointCloud<pcl::PointXYZ>::Ptr& raw,
@@ -86,6 +88,10 @@ namespace fast_planner
     SynchronizerImagePose sync_image_pose_;
     SynchronizerCloudPose sync_cloud_pose_;
 
+    // Subscribers for dynamic obstacles
+    std::vector<rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr> actor_subs_;
+    std::vector<rclcpp::Subscription<std_msgs::msg::Float64>::SharedPtr> bearing_subs_;
+
     rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr map_local_pub_, map_local_inflate_pub_, esdf_pub_, map_all_pub_, map_dist_pub_, map_local_dist_pub_, unknown_pub_, depth_pub_, cloud_vis_pub_;
     rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr local_occ_pub_, local_dist_pub_;
     rclcpp::Publisher<visualization_msgs::msg::Marker>::SharedPtr update_range_pub_;
@@ -102,6 +108,7 @@ namespace fast_planner
     double esdf_slice_height_;
     double visualization_truncate_height_, visualization_truncate_low_;
     bool show_esdf_time_, show_occ_time_;
+
     bool show_all_map_;
     bool clear_beam_misses_;           // clear free space along multi-ranger beams that miss
     int beam_naz_;                     // multiranger horizontal beam count (from map_ros/beam_naz)
@@ -112,8 +119,10 @@ namespace fast_planner
     // data
     // flags of map state
     bool local_updated_, esdf_need_update_;
+
     // input
     Eigen::Vector3d camera_pos_;
+    Eigen::Vector3d camera_vel_;
     Eigen::Quaterniond camera_q_;
     std::unique_ptr<cv::Mat> depth_image_;
     std::vector<Eigen::Vector3d> proj_points_;
