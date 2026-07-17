@@ -48,6 +48,11 @@ namespace fast_planner
     nh->get_parameter_or("sdf_map/default_dist", mp_->default_dist_, 5.0);
     nh->get_parameter_or("sdf_map/optimistic", mp_->optimistic_, true);
     nh->get_parameter_or("sdf_map/signed_dist", mp_->signed_dist_, false);
+    // dynamic obstacles
+    nh->get_parameter_or("dynamic_obstacle_radius", mp_->dynamic_obstacle_radius_, 0.2);
+    nh->get_parameter_or("dynamic_obstacle_height_min", mp_->dynamic_obstacle_height_min_, 0.0);
+    nh->get_parameter_or("dynamic_obstacle_height_max", mp_->dynamic_obstacle_height_max_, 1.8);
+
     // prediction params
     nh->get_parameter_or("map_ros/time_step", mp_->time_step_, 0.1);
     nh->get_parameter_or("map_ros/KFiterations", mp_->KFiterations_, 10);
@@ -177,8 +182,9 @@ namespace fast_planner
     dynamic_objects_[name] = std::make_pair(pose, twist);
   }
 
-  SDFMap::KFData SDFMap::KFpredictBearings()
+  void SDFMap::updatePredictedBearings()
   {
+    std::lock_guard<std::mutex> lock(kf_data_mutex_);
     KFData kf_data{};
 
     // Lock map to safely read this frame's data
@@ -193,10 +199,11 @@ namespace fast_planner
 
         // -- AGGRESSIVE TUNING FOR 90-DEGREE TURNS --
         Eigen::MatrixXd Q = Eigen::MatrixXd::Zero(5, 5);
-        Q(0, 0) = 0.1;  // X position noise
-        Q(1, 1) = 0.1;  // Y position noise
-        Q(2, 2) = 5.0;  // High Speed noise (Allows sudden stops/acceleration)
-        Q(3, 3) = 0.5;  // Yaw noise
+        Q(0, 0) = 0.1; // X position noise
+        Q(1, 1) = 0.1; // Y position noise
+        Q(2, 2) = 5.0; // High Speed noise (Allows sudden stops/acceleration)
+        Q(3, 3) = 0.5; // Yaw noise       updateESDF3d
+
         Q(4, 4) = 10.0; // High Yaw Rate noise (Allows instant 90-degree snap turns)
 
         // R Matrix (4x4) because we measure 4 things [X, Y, VX, VY]
@@ -305,7 +312,13 @@ namespace fast_planner
 
     // Clear map so occlusions are processed properly next frame
     dynamic_objects_.clear();
-    return kf_data;
+    predicted_kf_data_ = kf_data;
+  }
+
+  const SDFMap::KFData& SDFMap::getPredictedBearings() const
+  {
+    std::lock_guard<std::mutex> lock(kf_data_mutex_);
+    return predicted_kf_data_;
   }
 
   void SDFMap::updateBearing(int actor_id, double world_bearing, const Eigen::Vector2d& drone_pos, const Eigen::Vector2d& drone_vel)
@@ -596,6 +609,189 @@ namespace fast_planner
            id[1] * mp_->local_map_voxel_num_(2) +
            id[2];
   }
+
+  // void SDFMap::inputPointCloud(
+  //   const pcl::PointCloud<pcl::PointXYZ>& points, const int& point_num,
+  //   const Eigen::Vector3d& camera_pos)
+  // {
+  //   // Collect dynamic obstacle positions once per call to avoid repeated locking
+  //   std::vector<Eigen::Vector3d> dyn_obs_pos;
+  //   {
+  //     std::lock_guard<std::mutex> lock(obs_mutex_);
+  //     for (const auto& obs_pair : dynamic_objects_) {
+  //       const auto& obs_pose = obs_pair.second.first;
+  //       dyn_obs_pos.emplace_back(obs_pose.position.x, obs_pose.position.y, obs_pose.position.z);
+  //     }
+  //   }
+
+  //   auto is_dynamic = [&](const Eigen::Vector3d& pt) {
+  //     for (const auto& obs_pos : dyn_obs_pos) {
+  //       double dist_xy = std::sqrt(std::pow(pt.x() - obs_pos.x(), 2) +
+  //                                  std::pow(pt.y() - obs_pos.y(), 2));
+  //       if (dist_xy <= mp_->dynamic_obstacle_radius_ &&
+  //           pt.z() >= mp_->dynamic_obstacle_height_min_ &&
+  //           pt.z() <= mp_->dynamic_obstacle_height_max_) {
+  //         return true;
+  //       }
+  //     }
+  //     return false;
+  //   };
+
+  //   if (point_num == 0)
+  //     return;
+  //   md_->raycast_num_ += 1;
+
+  //   // 1. Refresh the entire local map by resetting it to UNKNOWN.
+  //   std::fill(md_->occupancy_buffer_local_.begin(), md_->occupancy_buffer_local_.end(), mp_->clamp_min_log_ - mp_->unknown_flag_);
+
+  //   // 2. Define the origin of the drone-centered local map for this frame.
+  //   if (md_->reset_updated_box_) {
+  //     md_->update_min_ = camera_pos;
+  //     md_->update_max_ = camera_pos;
+  //     md_->reset_updated_box_ = false;
+  //   }
+
+  //   Eigen::Vector3d update_min = camera_pos;
+  //   Eigen::Vector3d update_max = camera_pos;
+
+  //   // Pre-calculate the local map origin for this frame so it can be used in the point loop.
+  //   Eigen::Vector3d local_map_origin = camera_pos - (mp_->local_map_size_ * 0.5);
+
+  //   // Store local addresses of dynamic points to stamp them AFTER the global map sync
+  //   std::vector<int> dynamic_local_addresses;
+  //   dynamic_local_addresses.reserve(point_num);
+
+  //   Eigen::Vector3d pt_w, tmp;
+  //   Eigen::Vector3i idx;
+  //   int vox_adr;
+  //   double length;
+  //   for (int i = 0; i < point_num; ++i) {
+  //     auto& pt = points.points[i];
+  //     pt_w << pt.x, pt.y, pt.z;
+
+  //     bool is_dyn = is_dynamic(pt_w);
+
+  //     if (is_dyn) {
+  //       // Calculate local index for the raw dynamic point
+  //       Eigen::Vector3i local_idx;
+  //       for (int j = 0; j < 3; ++j) {
+  //         local_idx(j) = static_cast<int>(std::floor((pt_w(j) - local_map_origin(j)) * mp_->resolution_inv_));
+  //       }
+
+  //       // Ensure the point is within the bounds of the local map
+  //       if (local_idx(0) >= 0 && local_idx(0) < mp_->local_map_voxel_num_(0) &&
+  //           local_idx(1) >= 0 && local_idx(1) < mp_->local_map_voxel_num_(1) &&
+  //           local_idx(2) >= 0 && local_idx(2) < mp_->local_map_voxel_num_(2)) {
+
+  //         dynamic_local_addresses.push_back(toLocalAddress(local_idx));
+  //       }
+  //     }
+
+  //     int tmp_flag;
+  //     // Set flag for projected point
+  //     if (!isInMap(pt_w)) {
+  //       // Find closest point in map and set free
+  //       pt_w = closetPointInMap(pt_w, camera_pos);
+  //       length = (pt_w - camera_pos).norm();
+  //       if (length > mp_->max_ray_length_)
+  //         pt_w = (pt_w - camera_pos) / length * mp_->max_ray_length_ + camera_pos;
+  //       if (pt_w[2] < 0.2)
+  //         continue;
+  //       tmp_flag = 0;
+  //     } else {
+  //       length = (pt_w - camera_pos).norm();
+  //       if (length > mp_->max_ray_length_) {
+  //         pt_w = (pt_w - camera_pos) / length * mp_->max_ray_length_ + camera_pos;
+  //         if (pt_w[2] < 0.2)
+  //           continue;
+  //         tmp_flag = 0;
+  //       } else {
+  //         // CRUCIAL: If dynamic, treat the endpoint as free in the global map (0).
+  //         // If static, treat it as an occupied hit (1).
+  //         tmp_flag = is_dyn ? 0 : 1;
+  //       }
+  //     }
+  //     posToIndex(pt_w, idx);
+
+  //     // Defense in depth: strictly clamp index to array bounds
+  //     boundIndex(idx);
+  //     vox_adr = toAddress(idx);
+  //     setCacheOccupancy(vox_adr, tmp_flag);
+
+  //     for (int k = 0; k < 3; ++k) {
+  //       update_min[k] = std::min(update_min[k], pt_w[k]);
+  //       update_max[k] = std::max(update_max[k], pt_w[k]);
+  //     }
+  //     // Raycasting between camera center and point
+  //     if (md_->flag_rayend_[vox_adr] == md_->raycast_num_)
+  //       continue;
+  //     else
+  //       md_->flag_rayend_[vox_adr] = md_->raycast_num_;
+
+  //     // Raycast clears free space up to pt_w for ALL points (static and dynamic)
+  //     caster_->input(pt_w, camera_pos);
+  //     caster_->nextId(idx);
+  //     while (caster_->nextId(idx)) {
+  //       boundIndex(idx); // Safely clamp raycast steps
+  //       setCacheOccupancy(toAddress(idx), 0);
+  //     }
+  //   }
+
+  //   Eigen::Vector3d bound_inf(mp_->local_bound_inflate_, mp_->local_bound_inflate_, 0);
+  //   posToIndex(update_max + bound_inf, md_->local_bound_max_);
+  //   posToIndex(update_min - bound_inf, md_->local_bound_min_);
+  //   boundIndex(md_->local_bound_min_);
+  //   boundIndex(md_->local_bound_max_);
+  //   mr_->local_updated_ = true;
+
+  //   // Bounding box for subsequent updating
+  //   for (int k = 0; k < 3; ++k) {
+  //     md_->update_min_[k] = std::min(update_min[k], md_->update_min_[k]);
+  //     md_->update_max_[k] = std::max(update_max[k], md_->update_max_[k]);
+  //   }
+
+  //   // 3. Update the global map, and sync it to the local map
+  //   while (!md_->cache_voxel_.empty()) {
+  //     int adr = md_->cache_voxel_.front();
+  //     md_->cache_voxel_.pop();
+
+  //     double log_odds_update;
+  //     if (md_->count_hit_[adr] >= md_->count_miss_[adr]) {
+  //       log_odds_update = mp_->prob_hit_log_;
+  //     } else {
+  //       log_odds_update = mp_->prob_miss_log_;
+  //       if (md_->occupancy_buffer_[adr] > mp_->min_occupancy_log_) {
+  //         log_odds_update *= mp_->clearing_penalty_factor_;
+  //       }
+  //     }
+
+  //     md_->count_hit_[adr] = md_->count_miss_[adr] = 0;
+
+  //     if (md_->occupancy_buffer_[adr] < mp_->clamp_min_log_ - 1e-3)
+  //       md_->occupancy_buffer_[adr] = mp_->min_occupancy_log_;
+
+  //     md_->occupancy_buffer_[adr] = std::min(
+  //       std::max(md_->occupancy_buffer_[adr] + log_odds_update, mp_->clamp_min_log_),
+  //       mp_->clamp_max_log_);
+
+  //     Eigen::Vector3i global_idx, local_idx;
+  //     addressToGlobalIndex(adr, global_idx);
+  //     if (globalToLocalIndex(global_idx, local_map_origin, local_idx)) {
+  //       md_->occupancy_buffer_local_[toLocalAddress(local_idx)] = md_->occupancy_buffer_[adr];
+  //     }
+  //   }
+
+  //   // 4. Inject the raw dynamic points into the local map.
+  //   // Doing this here guarantees the global map sync above doesn't overwrite them.
+  //   for (int adr : dynamic_local_addresses) {
+  //     md_->occupancy_buffer_local_[adr] = mp_->clamp_max_log_;
+  //   }
+
+  //   // 5. Update the local ESDF based on the new local occupancy grid.
+  //   updateLocalESDF3d();
+  //   // 6. Seed guaranteed-free space at the drone's footprint (gated; 0 = off).
+  //   clearFootprint(camera_pos);
+  // }
 
   void SDFMap::inputPointCloud(
     const pcl::PointCloud<pcl::PointXYZ>& points, const int& point_num,

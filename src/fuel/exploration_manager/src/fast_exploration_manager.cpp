@@ -157,7 +157,8 @@ namespace fast_planner
               << ", acc: " << acc.transpose() << std::endl;
 
     // Get predicted trajectories of dynamic obstacles
-    ed_->dynamic_obs_trajs_ = sdf_map_->KFpredictBearings();
+    sdf_map_->updatePredictedBearings();
+    ed_->dynamic_obs_trajs_ = sdf_map_->getPredictedBearings();
     std::cout << "KFpredictBearings returned " << ed_->dynamic_obs_trajs_.size() << " trajectories." << std::endl;
 
     visualization_msgs::msg::MarkerArray marker_array;

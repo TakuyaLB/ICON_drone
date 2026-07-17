@@ -41,6 +41,9 @@ namespace fast_planner
                            const nav_msgs::msg::Odometry::ConstSharedPtr& pose);
     void cloudPoseCallback(const sensor_msgs::msg::PointCloud2::ConstSharedPtr& msg,
                            const nav_msgs::msg::Odometry::ConstSharedPtr& pose);
+    void fusedSensorPoseCallback(const sensor_msgs::msg::Image::ConstSharedPtr& img,
+                                 const sensor_msgs::msg::PointCloud2::ConstSharedPtr& cloud,
+                                 const nav_msgs::msg::Odometry::ConstSharedPtr& pose);
     void actorPoseCallback(const nav_msgs::msg::Odometry::SharedPtr& msg, int actor_id);
     void bearingCallback(const std_msgs::msg::Float64::SharedPtr& msg, int actor_id);
     // For Crazyflie: Layer 1: standard raycasting — one horizontal point per beam at drone altitude.
@@ -81,12 +84,17 @@ namespace fast_planner
       SyncPolicyCloudPose;
     typedef shared_ptr<message_filters::Synchronizer<SyncPolicyCloudPose>> SynchronizerCloudPose;
 
+    typedef message_filters::sync_policies::ApproximateTime<sensor_msgs::msg::Image, sensor_msgs::msg::PointCloud2, nav_msgs::msg::Odometry>
+      SyncPolicyFused;
+    typedef shared_ptr<message_filters::Synchronizer<SyncPolicyFused>> SynchronizerFused;
+
     rclcpp::Node::SharedPtr node_;
     shared_ptr<message_filters::Subscriber<sensor_msgs::msg::Image>> depth_sub_;
     shared_ptr<message_filters::Subscriber<sensor_msgs::msg::PointCloud2>> cloud_sub_;
     shared_ptr<message_filters::Subscriber<nav_msgs::msg::Odometry>> pose_sub_;
     SynchronizerImagePose sync_image_pose_;
     SynchronizerCloudPose sync_cloud_pose_;
+    SynchronizerFused sync_fused_pose_;
 
     // Subscribers for dynamic obstacles
     std::vector<rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr> actor_subs_;

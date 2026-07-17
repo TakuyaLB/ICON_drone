@@ -632,7 +632,7 @@ namespace fast_planner
         Viewpoint vj = ftr.viewpoints_.front();
         vector<Vector3d> path;
         mat(0, j++) =
-          ViewNode::computeCost(cur_pos, vj.pos_, cur_yaw[0], vj.yaw_, cur_vel, cur_yaw[1], path);
+          ViewNode::computeCost(cur_pos, vj.pos_, cur_yaw[0], vj.yaw_, cur_vel, cur_yaw[1], path, true);
       }
       // //std::cout << "" << std::endl;
     }

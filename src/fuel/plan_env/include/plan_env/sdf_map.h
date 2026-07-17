@@ -52,7 +52,8 @@ namespace fast_planner
     using KFData =
       std::vector<std::pair<std::tuple<std::vector<double>, std::vector<double>, std::vector<double>>, std::vector<Eigen::MatrixXd>>>;
 
-    KFData KFpredictBearings();
+    void updatePredictedBearings();
+    const KFData& getPredictedBearings() const;
     void updateDynamicObject(const std::string& name, const geometry_msgs::msg::Pose& pose, const geometry_msgs::msg::Twist& twist);
     void updateBearing(int actor_id, double world_bearing, const Eigen::Vector2d& drone_pos, const Eigen::Vector2d& drone_vel);
 
@@ -118,6 +119,10 @@ namespace fast_planner
     // EKF for bearing-only tracking
     std::map<int, ExtendedKalmanFilter> ekf_filters_;
 
+    // Cached KF prediction
+    KFData predicted_kf_data_;
+    mutable std::mutex kf_data_mutex_;
+
     friend MapROS;
 
   public:
@@ -145,6 +150,11 @@ namespace fast_planner
     Eigen::Vector3d local_map_size_; // user defined local map dimensions in meters
 
     // prediction params
+    // dynamic obstacles
+    double dynamic_obstacle_radius_;
+    double dynamic_obstacle_height_min_;
+    double dynamic_obstacle_height_max_;
+
     double time_step_;
     int KFiterations_;
 
