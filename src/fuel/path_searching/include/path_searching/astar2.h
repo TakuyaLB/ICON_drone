@@ -21,7 +21,7 @@ namespace fast_planner
   public:
     Eigen::Vector3i index;
     Eigen::Vector3d position;
-    double g_score, f_score;
+    double g_score, f_score, distance;
     Node* parent;
 
     /* -------------------- */

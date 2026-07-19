@@ -212,6 +212,9 @@ cloud_topic: /lidar_points/points
 gazebo_odom_topic: /model/x500_depth_0/odometry
 controller_use_gazebo_odom: false  # Simulation only: true = Gazebo ground-truth odom; false = PX4 EKF2 odom. Ignored on hardware.
 
+dynamic_obstacle_radius: 0.4 # for dynamic obstacle inflation in the map (m). This is a shared param, but hardware may want a different value than sim.
+dynamic_obstacle_height_min: -2.0
+dynamic_obstacle_height_max: 2.5
 
 # =========================================================================
 # HARDWARE-ONLY (none yet)

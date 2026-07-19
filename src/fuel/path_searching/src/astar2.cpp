@@ -1,5 +1,6 @@
 #include <path_searching/astar2.h>
 #include <plan_env/sdf_map.h>
+#include <rclcpp/rclcpp.hpp>
 #include <sstream>
 #include <tuple>
 
@@ -267,6 +268,7 @@ namespace fast_planner
     cur_node->position = start_pt;
     posToIndex(start_pt, cur_node->index);
     cur_node->g_score = 0.0;
+    cur_node->distance = 0.0;
     cur_node->f_score = lambda_heu_ * getDiagHeu(cur_node->position, end_pt);
 
     Eigen::Vector3i end_index;
@@ -278,30 +280,36 @@ namespace fast_planner
 
     const auto t1 = rclcpp::Clock(RCL_ROS_TIME).now();
 
-    // Assumptions for time-estimation
-    const double avg_drone_speed = max_vel_; // m/s. Tune this to match your actual flight speed
-    const double dt = time_step_;            // EKF prediction step size
+    const double avg_drone_speed = max_vel_;
+    const double dt = time_step_;
 
     /* ---------- search loop ---------- */
     while (!open_set_.empty()) {
       cur_node = open_set_.top();
+      open_set_.pop();
+
+      if (close_set_map_.find(cur_node->index) != close_set_map_.end()) {
+        continue;
+      }
+
+      open_set_map_.erase(cur_node->index);
+      close_set_map_.insert(make_pair(cur_node->index, 1));
+      iter_num_ += 1;
+
       bool reach_end = abs(cur_node->index(0) - end_index(0)) <= 1 &&
-                       abs(cur_node->index(1) - end_index(1)) <= 1 && abs(cur_node->index(2) - end_index(2)) <= 1;
+                       abs(cur_node->index(1) - end_index(1)) <= 1 &&
+                       abs(cur_node->index(2) - end_index(2)) <= 1;
       if (reach_end) {
         backtrack(cur_node, end_pt);
         return REACH_END;
       }
 
-      // Early termination if time up
-      if ((rclcpp::Clock(RCL_ROS_TIME).now() - t1).seconds() > max_search_time_) {
-        early_terminate_cost_ = cur_node->g_score + getDiagHeu(cur_node->position, end_pt);
-        return NO_PATH;
+      if (iter_num_ % 500 == 0) {
+        if ((rclcpp::Clock(RCL_ROS_TIME).now() - t1).seconds() > max_search_time_) {
+          early_terminate_cost_ = cur_node->g_score + getDiagHeu(cur_node->position, end_pt);
+          return NO_PATH;
+        }
       }
-
-      open_set_.pop();
-      open_set_map_.erase(cur_node->index);
-      close_set_map_.insert(make_pair(cur_node->index, 1));
-      iter_num_ += 1;
 
       Eigen::Vector3d cur_pos = cur_node->position;
       Eigen::Vector3d nbr_pos;
@@ -311,23 +319,21 @@ namespace fast_planner
         for (double dy = -resolution_; dy <= resolution_ + 1e-3; dy += resolution_)
           for (double dz = -resolution_; dz <= resolution_ + 1e-3; dz += resolution_) {
             step << dx, dy, dz;
-            if (step.norm() < 1e-3)
+            double step_dist = step.norm();
+            if (step_dist < 1e-3)
               continue;
+
             nbr_pos = cur_pos + step;
 
-            // Check basic safety and bounds
             if (!edt_env_->sdf_map_->isInBox(nbr_pos))
               continue;
             if (edt_env_->sdf_map_->getInflateOccupancy(nbr_pos) == 1 ||
                 edt_env_->sdf_map_->getOccupancy(nbr_pos) == SDFMap::UNKNOWN)
               continue;
 
-            // Raycast check for the step
             bool safe = true;
-            Vector3d dir = nbr_pos - cur_pos;
-            double len = dir.norm();
-            dir.normalize();
-            for (double l = 0.1; l < len; l += 0.1) {
+            Vector3d dir = step / step_dist;
+            for (double l = 0.1; l < step_dist; l += 0.1) {
               Vector3d ckpt = cur_pos + l * dir;
               if (edt_env_->sdf_map_->getInflateOccupancy(ckpt) == 1 ||
                   edt_env_->sdf_map_->getOccupancy(ckpt) == SDFMap::UNKNOWN) {
@@ -338,64 +344,61 @@ namespace fast_planner
             if (!safe)
               continue;
 
-            // Check not in close set
             Eigen::Vector3i nbr_idx;
             posToIndex(nbr_pos, nbr_idx);
             if (close_set_map_.find(nbr_idx) != close_set_map_.end())
               continue;
 
             // =======================================================
-            // NEW: Evaluate Dynamic Obstacle Cost
+            // NEW: Evaluate Dynamic Human Obstacle (Cylinder Model)
             // =======================================================
-            double base_g_score = cur_node->g_score + step.norm();
 
-            // Estimate arrival time at this neighbor based on path distance so far
-            double t_arrive = base_g_score / avg_drone_speed;
+            double pure_distance = cur_node->distance + step_dist;
+            double t_arrive = pure_distance / avg_drone_speed;
             int pred_idx = std::floor(t_arrive / dt);
 
             double dynamic_penalty = 0.0;
 
-            // If the arrival time is within our prediction horizon, check obstacles
             for (const auto& obs_pair : edt_env_->sdf_map_->getPredictedBearings()) {
               const auto& traj = obs_pair.first;
               const auto& covs = obs_pair.second;
 
               const auto& x_traj = std::get<0>(traj);
               const auto& y_traj = std::get<1>(traj);
-              const auto& z_traj = std::get<2>(traj);
 
               int num_steps = x_traj.size();
               if (pred_idx < num_steps) {
                 double obs_x = x_traj[pred_idx];
                 double obs_y = y_traj[pred_idx];
-                double obs_z = z_traj[pred_idx];
-                Eigen::Vector3d obs_pos(obs_x, obs_y, obs_z);
 
-                double dist = (nbr_pos - obs_pos).norm();
+                // Calculate strictly 2D Euclidean distance on the XY plane
+                double dist_2d = std::hypot(nbr_pos(0) - obs_x, nbr_pos(1) - obs_y);
 
-                // Use covariance to estimate a danger radius.
-                // Using trace (sum of variances) as a fast proxy for uncertainty spread
+                // Use only X and Y variances
                 double var_x = covs[pred_idx](0, 0);
                 double var_y = covs[pred_idx](1, 1);
-                double uncertainty_radius = std::sqrt(var_x + var_y);
+                double uncertainty_radius_2d = std::sqrt(var_x + var_y);
 
-                // Base obstacle radius + uncertainty inflation
-                double danger_radius = 0.0 + 0.5 * uncertainty_radius;
+                // You may want to replace '0.0' with '~0.4' to represent physical human shoulder width
+                double danger_radius_2d = 0.2 + 1 * uncertainty_radius_2d;
 
-                if (dist < danger_radius) {
-                  // Soft penalty: exponentially decays as you get further from the obstacle.
-                  // Multiply by step.norm() so penalty scales correctly with diagonal vs straight moves.
-                  double penalty_weight = 5.0; // Tune this: higher = drone avoids obstacles more aggressively
-                  dynamic_penalty += step.norm() * penalty_weight * std::exp(-dist / danger_radius);
+                if (dist_2d < danger_radius_2d) {
+                  double penalty_factor = std::exp(-dist_2d / danger_radius_2d) - std::exp(-1.0);
+                  if (penalty_factor > 0) {
+                    double penalty_weight = 50.0;
+                    // Scale penalty by step distance to prevent diagonal movement exploits
+                    dynamic_penalty += step_dist * penalty_weight * penalty_factor;
+                  }
                 }
               }
             }
             // =======================================================
 
-            double tmp_g_score = base_g_score + dynamic_penalty;
+            double tmp_g_score = cur_node->g_score + step_dist + dynamic_penalty;
 
             NodePtr neighbor;
             auto node_iter = open_set_map_.find(nbr_idx);
+
             if (node_iter == open_set_map_.end()) {
               neighbor = path_node_pool_[use_node_num_];
               use_node_num_ += 1;
@@ -407,18 +410,19 @@ namespace fast_planner
               neighbor->position = nbr_pos;
             } else if (tmp_g_score < node_iter->second->g_score) {
               neighbor = node_iter->second;
-            } else
+            } else {
               continue;
+            }
 
             neighbor->parent = cur_node;
             neighbor->g_score = tmp_g_score;
-            // Note: Heuristic remains pure geometric distance, ensuring it doesn't vastly overestimate
+            neighbor->distance = pure_distance;
             neighbor->f_score = tmp_g_score + lambda_heu_ * getDiagHeu(nbr_pos, end_pt);
+
             open_set_.push(neighbor);
             open_set_map_[nbr_idx] = neighbor;
           }
     }
     return NO_PATH;
   }
-
 } // namespace fast_planner
