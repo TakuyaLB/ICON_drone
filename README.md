@@ -373,3 +373,44 @@ With `$PX4` = your `PX4-Autopilot` path and `$CS` = your `CrazySim` path, copy e
   commander mode offboard
   commander arm
   ```
+
+
+---
+
+## Harry July 19 update (Remove this line later)
+
+
+## Dynamic Obstacle Awareness
+
+The navigation system is aware of dynamic obstacles and incorporates their predicted motion into its exploration planning. This feature relies on a dedicated package for tracking and an EKF for motion prediction.
+
+### **Obstacle Tracking (`actor_tracker_bearing_package`)**
+
+A dedicated package, `actor_tracker_bearing_package`, tracks dynamic actors within the Gazebo simulation. It publishes the following information:
+- Position and velocity of dynamic obstacles in the world coordinate frame.
+- Bearing of the dynamic obstacles relative to the drone's local coordinate frame.
+
+This package must be built manually using CMake:
+```sh
+# Navigate to the package directory
+cd path/to/actor_tracker_bearing_package
+mkdir build && cd build
+cmake ..
+make
+```
+
+### **EKF Motion Prediction**
+
+The system uses an Extended Kalman Filter (EKF) to predict the future trajectories of dynamic obstacles based on the tracking data. The prediction generates a series of future positions along with their corresponding covariance matrices, representing the uncertainty in the XY plane. This uncertainty grows as the prediction extends further into the future.
+
+The prediction behavior is controlled by two ROS parameters:
+- `map_ros/time_step`: The time interval between predicted points (e.g., `0.2` seconds).
+- `map_ros/KFiterations`: The total number of prediction steps.
+
+For example, with a `time_step` of 0.2s and `KFiterations` of 10, the system will predict the obstacle's path for the next 2 seconds.
+
+### **Frontier Selection**
+
+The predicted obstacle paths are integrated into the global frontier selection process. The planner evaluates the risk associated with each potential frontier and prioritizes viewpoints that are clear of predicted obstacle trajectories, leading to safer and more robust exploration in dynamic environments.
+
+---
