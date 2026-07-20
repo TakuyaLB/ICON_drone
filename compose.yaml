@@ -1,35 +1,27 @@
 services:
   icon:
-    image: icon-image
+    image: jamesyzl/icon:latest
     user: root # default user that comes with ros:humble image
-    # privileged: true # use this only if necessary
+    privileged: true # should make it easier to access outside devices
     working_dir: /icon
     # this will be mounted from the host machine into the container
     volumes:
       - ./:/icon # mount the current directory into /icon
       - /tmp/.X11-unix:/tmp/.X11-unix:rw # sockets to connect to X server
       - ${XAUTHORITY}:${XAUTHORITY} # cookies to connect to X server
+      - /usr/share/themes:/usr/share/themes # eye candy
     container_name: icon-container
     # environmental variables
     environment:
       - DISPLAY=${DISPLAY} # for X11 forwarding
       - XAUTHORITY=${XAUTHORITY} # X11 cookies
       - ROS_DISTRO=humble
-    entrypoint: [ /ros_entrypoint.sh ]
-    command: bash # open an interactive shell when running the image
-    # these lines may be unnecessary but are added just in case
-    ports:
-      - 8888:8888/udp
-      - 14570:14570/udp
-      - 14557:14557/udp
-      - 14556:14556/udp
-    cap_add:
-      - SYS_ADMIN # for AppImages
-    security_opt:
-      - apparmor:unconfined # also for AppImages
+    entrypoint: [ /ros_entrypoint.sh ] # this is run when running the container
+    command: bash # this is the command that ros_entrypoint.sh will run
     devices:
-      - /dev/dri # GPU; this is key to make stuff work
-      - /dev/fuse # AppImage uses FUSE
+      # see /dev/serial/by-id to find a list of connected serial devices
+      - /dev/ttyACM0 # Pixhawk flight controller through USB-C
+      - /dev/ttyUSB0 # UART adapter
     # https://docs.docker.com/reference/compose-file/services
     tty: true # same as -t for "docker run" command
     stdin_open: true # same as -i for "docker run" command

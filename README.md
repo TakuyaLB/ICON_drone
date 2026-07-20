@@ -17,9 +17,11 @@ cd ICON
 
 ### Installation with Docker
 
-1. Install [Docker Engine](https://docs.docker.com/engine/install).
-2. Build the Docker image that contains all the dependencies with `./build.sh`. This may take 20–30 minutes depending on the speed of your computer.
-3. Use `docker compose up -d` to start the container and attach to it with `docker compose attach icon`. The Dev Containers VSCode extension can also be used instead of the command line.
+1. Install [Docker Engine](https://docs.docker.com/engine/install). For Windows and macOS, either install a separate virtual machine such as WSL or use Docker Desktop.
+
+2. Use `docker compose up -d` to automatically pull and start the container, then attach to it with `docker compose attach icon`. The Dev Containers VSCode extension can also be used instead of the command line.
+
+3. If you wish to build the image yourself, run the `build.sh` script. This may take 20–30 minutes depending on the speed of your computer.
 
 ### Manual Installation
 
@@ -27,7 +29,7 @@ cd ICON
 
 1. Install **ROS 2 Humble**, **PX4 SITL**, **Gazebo Harmonic**, and the **Micro XRCE-DDS Agent** from [PX4's ROS 2 setup guide](https://docs.px4.io/main/en/ros2/user_guide#installation-setup). Instructions are compiled here:
     ```sh
-    cd PX4-Autopilot
+    cd third_party/PX4-Autopilot
     touch COLCON_IGNORE
     ./Tools/setup/ubuntu.sh --no-nuttx
     make px4_sitl
@@ -44,6 +46,7 @@ cd ICON
 
 2. Install **QGroundControl** following the [QGroundControl Daily Build](https://docs.qgroundcontrol.com/master/en/qgc-user-guide/getting_started/download_and_install.html#ubuntu) instructions. Download the AppImage and place inside this folder:
     ```sh
+    cd third_party
     sudo usermod -aG dialout $USER
     sudo systemctl mask --now ModemManager.service
     sudo apt install gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-gl python3-gi python3-gst-1.0 libfuse2 libxcb-xinerama0 libxkbcommon-x11-0 libxcb-cursor-dev
@@ -59,8 +62,15 @@ cd ICON
     ```
     > **Note.** *Gazebo Harmonic is not officially supported in ROS Humble, but is the default option for PX4.*
 
-4. [**IPOPT**](https://coin-or.github.io/Ipopt/INSTALL.html) and [**CasADi C++**](https://github.com/casadi/casadi/wiki/InstallationLinux) need to compiled from source:
+4. [**IPOPT**](https://coin-or.github.io/Ipopt/INSTALL.html), Mumps, and [**CasADi C++**](https://github.com/casadi/casadi/wiki/InstallationLinux) need to compiled from source:
     ```sh
+    git clone --depth 1 https://github.com/coin-or-tools/ThirdParty-Mumps.git
+    cd ThirdParty-Mumps
+    ./get.Mumps
+    ./configure
+    make
+    sudo make install
+    cd ..
     git clone --depth 1 https://github.com/coin-or/Ipopt.git
     cd Ipopt
     mkdir build
@@ -350,6 +360,8 @@ With `$PX4` = your `PX4-Autopilot` path and `$CS` = your `CrazySim` path, copy e
 
 
 ## Debug
+
+- Pro tip: to attach a debugger to a ROS 2 node, add `prefix="gnome-terminal -- gdb --args"` to the `Node()` constructor in the launch file (for example `navigation_algorithms.launch`). Alternatively, use `prefix="gdbserver localhost:3000"` instead to attach to the node remotely, which is useful if you are using VSCode to debug.
 
 - **ROS domain ID:** with multiple ROS 2 systems on one network, set `ROS_DOMAIN_ID` consistently across all terminals — nodes on different IDs can't see each other's topics.
 
