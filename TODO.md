@@ -88,12 +88,6 @@ and the subtree now holds our own `controller_manager`/`utilities` too.
 - **Standalone commit on a quiet tree** — a top-folder rename touches the whole subtree; notify them to rebase.
 - **Name undecided:** `navigation` (descriptive) vs `algorithms` (generic).
 
-## 9. Quicker simulation startup
+## 11. Fix problem with x500 Gazebo simulation needing manual arming
 
-- Add an option to use `HEADLESS=1` when launching PX4 SITL. This will make Gazebo run in the background instead of opening a window for it, which should speed up the launch.
-- Change the startup delays (currently at 21 seconds for the ROS-Gazebo bridge and 51 seconds for ICON algorithm nodes).
-
-## 10. Docker optimization
-
-- Remove all uneeded packages installed by the `ubuntu.sh` script provided by PX4, including cross-compilation toolchain packages such as `gcc-arm-none-eabi`.
-- Make `gnome-terminal` and RViz dark-themed inside of the Docker container.
+## 15. Make Crazyflies fly in Docker

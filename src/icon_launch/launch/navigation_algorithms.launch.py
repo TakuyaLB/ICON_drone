@@ -102,10 +102,12 @@ def launch_setup(context):
             name="controller_manager_node",
             output="both",
             parameters=[ros_params],
+            # prefix="gdbserver localhost:3000",
+            # prefix="gnome-terminal -- gdb --args",
             arguments=["--ros-args", "--log-level", "info"],
         ),
         TimerAction(
-            period=50.0,
+            period=15.0,
             actions=[
                 Node(
                     package="exploration_manager",

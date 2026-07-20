@@ -179,6 +179,8 @@ optimization/dist0: 0.7
 gz_world: baylands
 gz_airframe: x500_depth
 gz_model: x500_depth_0
+gz_no_gui: false # run Gazebo without a GUI, increases performance
+gz_drone_model_path: x500/model_with_lidar_and_depth_camera/model.sdf
 # Initial spawn pose "x,y,z,roll,pitch,yaw" (gz world ENU). Pins the drone's start position/heading instead of PX4's georeferenced default. Keep yaw=0 so the body frame aligns with the world/map x-axis at start. Match traj_server/init_* below.
 gz_model_pose: "0,0,0.2,0,0,0"
 gz_bridge_topics:
