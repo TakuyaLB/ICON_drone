@@ -1,23 +1,26 @@
 #include "potential_field.h"
 
-PotentialField::PotentialField(const std::shared_ptr<VoxelMap> mapInput, const rclcpp::Logger& logger, const utilities::AllParams& params)
+PotentialField::PotentialField(const std::shared_ptr<VoxelMap> mapInput, const rclcpp::Logger& logger, const utilities::AllParams& params, const rclcpp::Clock::SharedPtr& clock)
 : map_(mapInput),
   logger_(logger),
+  clock_(clock),
   influence_margin_(params.path_planner_params.pot_field_influence_margin),
   static_safety_margin_(params.path_planner_params.pot_field_static_safety_margin),
   circulation_gain_(params.path_planner_params.pot_field_circulation_gain),
   agent_size_(params.sys_params.agent_size),
   pf_step_size_(params.path_planner_params.pot_field_step_size),
   smoothing_radius_(params.path_planner_params.pot_field_smoothing_radius),
-  goal_threshold_(params.tunning_params.target_reached_tolerance),
+  goal_threshold_(params.path_planner_params.path_planner_goal_tolerance),
   MAX_ITER_(params.path_planner_params.pot_field_max_iter)
 {
   mapInput->getRegion(origin_, map_size_);
+  log_throttle_ms_ = 1000.0 / params.tunning_params.ctrl_freq;
 }
 
-bool PotentialField::calcNavField(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt, std::vector<Eigen::Vector3d>& path)
+utilities::PlanResult PotentialField::calcNavField(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt, std::vector<Eigen::Vector3d>& path)
 {
   path_.clear();
+  path.clear();
 
   Eigen::Vector3d cur_pt = start_pt;
   path_.push_back(cur_pt);
@@ -40,14 +43,12 @@ bool PotentialField::calcNavField(const Eigen::Vector3d& start_pt, const Eigen::
     ++ite;
 
     if (ite >= MAX_ITER_) {
-      RCLCPP_WARN(logger_, "Potential Field reached max iterations, failed to find path");
-      return false;
+      return utilities::PlanResult::Timeout;
     }
   }
 
-  // RCLCPP_INFO(logger_, "getPotentialFieldPath succeeded with path size: %zu", path_.size());
   path = path_;
-  return true;
+  return utilities::PlanResult::Success;
 }
 
 Eigen::Vector3d PotentialField::calcAtt(const Eigen::Vector3d& cur_pt, const Eigen::Vector3d end_pt)
@@ -63,7 +64,7 @@ Eigen::Vector3d PotentialField::calcRepConservative(const Eigen::Vector3d& cur_p
   double sdf_debug = map_->getDistance(cur_pt);
 
   // RCLCPP_INFO(logger_, "sdf: %.2f, sdf_debug: %.2f, grad: %.2f, %.2f, %.2f, at point: [%f, %f, %f]", sdf, sdf_debug, grad[0], grad[1], grad[2], cur_pt[0], cur_pt[1], cur_pt[2]);
-  double dist_to_obs = sdf - agent_size_; // This is "ζoj - agent_size_"
+  double dist_to_obs = sdf; // agent_size folded into obstacles_inflation, so sdf already reflects body clearance
 
   if (dist_to_obs > influence_margin_) {
     // RCLCPP_INFO(logger_, "distance to obstacle larger than influence margin at: [%f, %f, %f]", cur_pt[0], cur_pt[1], cur_pt[2]);
@@ -73,8 +74,8 @@ Eigen::Vector3d PotentialField::calcRepConservative(const Eigen::Vector3d& cur_p
     return Eigen::Vector3d::Zero(); // if outside the influence margin or inside the obstacle, no repulsive force
   }
 
-  double numerator = influence_margin_ - dist_to_obs;                           // ζoj - Cj(pvi)
-  double denominator = influence_margin_ - static_safety_margin_ - agent_size_; // ζoj - δoj
+  double numerator = influence_margin_ - dist_to_obs;             // ζoj - Cj(pvi)
+  double denominator = influence_margin_ - static_safety_margin_; // ζoj - δoj (agent_size folded into obstacles_inflation)
   if (grad.norm() < 1e-6 || denominator < 1e-6) {
     return Eigen::Vector3d::Zero();
   }
@@ -87,7 +88,7 @@ Eigen::Vector3d PotentialField::calcRepNonConservative(const Eigen::Vector3d& cu
   Eigen::Vector3d grad;
   double sdf;
   map_->getDistWithGrad(cur_pt, grad, sdf);
-  double dist_to_obs = sdf - agent_size_;
+  double dist_to_obs = sdf; // agent_size folded into obstacles_inflation
 
   if (dist_to_obs > influence_margin_ || dist_to_obs < 0) {
     return Eigen::Vector3d::Zero();

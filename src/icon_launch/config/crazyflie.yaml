@@ -28,13 +28,14 @@ global_plan_freq: 1.0
 use_local_map: true
 target_reached_tolerance: 0.2          # [CF] tighter: 0.3 → 0.2 (smaller drone, smaller space)
 use_high_level_control: false
-MPC_safety_margin: 0.05
+static_safety_margin: 0.05 # [CF] unified static-obstacle clearance (m); agent radius folded into sdf_map/obstacles_inflation.
 timeout_map_init: 1.0
 timeout_global_planner_ms: 15.0
 timeout_local_planner_ms: 5.0
 timeout_sfc_ms: 2.0                     # [CF] 10.0 → 2.0 (smaller map)
 timeout_governor_ms: 2.0
-timeout_controller_ms: 50.0
+timeout_controller_ms: 30.0            # MPC solve (ipopt max_wall_time) budget (ms)
+timeout_controller_build_ms: 30.0      # MPC solver rebuild (build) budget (ms)
 max_poll_failures: 5
 dynamic_obs_inflation: [0.15, 0.15, 0.5]  # [CF] smaller drone: 0.3 → 0.15
 global_planner_choice: "rrt"
@@ -103,17 +104,17 @@ astar_lambda_heu: 1000.0
 astar_max_search_time: 0.01
 astar_allocate_num: 10000000
 dyna_obs_clearance_radius: 0.15        # [CF] 0.30 → 0.15
-astar_safety_margin: 0.05 # safety margin (m)
 astar_clearance_weight: 2000.0
 astar_clearance_cap: 100000.0
 astar_clearance_decay_rate: 0.9
 
+# How far a planned path may stop short of the requested goal (m). See x500_depth.yaml.
+path_planner_goal_tolerance: 0.1
+
 # RRT / RRT* parameters
 rrt_range: 0.7                         # [CF] 1.0 → 0.7 m step size (smaller space)
 rrt_goal_bias: 0.05           # probability of sampling the goal [0,1]
-rrt_goal_radius: 0.1          # tolerance around the goal (m)
 rrt_resolution: 0.1           # collision-checking resolution (m)
-rrt_safety_margin: 0.05        # safety margin (m)
 rrt_simplify_path: true       # run OMPL path simplification (shortcut + smooth)
 
 # safe flight corridor parameters

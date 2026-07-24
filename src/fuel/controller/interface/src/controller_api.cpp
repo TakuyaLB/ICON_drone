@@ -3,23 +3,47 @@
 #include "lqr.h"
 #include "mpc_casadi.h"
 #include "pid.h"
+#include "utilities/common_functions.h"
+#include <chrono>
 
 Controller::Controller(const utilities::AllParams& params,
                        const std::shared_ptr<VoxelMap> voxel_map_ptr,
                        const std::shared_ptr<DynamicSafetyMargin> dsm_ptr,
-                       const rclcpp::Logger& logger)
+                       const rclcpp::Logger& logger,
+                       const rclcpp::Clock::SharedPtr& clock)
+: logger_(logger),
+  clock_(clock),
+  log_throttle_ms_(1000.0 / params.tunning_params.ctrl_freq),
+  timeout_ms_(params.tunning_params.timeout_controller_ms),
+  build_budget_ms_(params.tunning_params.timeout_controller_build_ms)
 {
   LQR_ptr_ = std::make_shared<LQR>(params);
   MPCCasadi_ptr_ = std::make_shared<MPCCasadi>(params, voxel_map_ptr, dsm_ptr, logger);
   GeoCtrl_ptr_ = std::make_shared<GeoCtrl>(params);
 }
 
-std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, utilities::SolveStatus>
+std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, bool, double>
 Controller::getMPCCommand(const Eigen::VectorXd& current_state,
                           const Eigen::VectorXd& ref_state, double safety_margin,
                           double repulsion_weight)
 {
-  return MPCCasadi_ptr_->getMPCCommand(current_state, ref_state, safety_margin, repulsion_weight);
+  auto [cmd, predicted, result] =
+    MPCCasadi_ptr_->getMPCCommand(current_state, ref_state, safety_margin, repulsion_weight);
+
+  const double build_ms = MPCCasadi_ptr_->lastBuildMs();
+  const double ipopt_ms = MPCCasadi_ptr_->lastSolveMs();
+  const bool build_over = build_ms > build_budget_ms_;
+  const bool ipopt_over = ipopt_ms > timeout_ms_;
+
+  if (result != utilities::PlanResult::Success || build_over || ipopt_over) {
+    const char* reason = (result == utilities::PlanResult::Success)
+                           ? "timeout"
+                           : utilities::toString(result);
+    RCLCPP_WARN_THROTTLE(logger_, *clock_, log_throttle_ms_,
+                         "[Controller] FAIL: mpc %s | build %.1f/%.1f, ipopt %.1f/%.1f",
+                         reason, build_ms, build_budget_ms_, ipopt_ms, timeout_ms_);
+  }
+  return {cmd, predicted, result == utilities::PlanResult::Success, build_ms + ipopt_ms};
 }
 
 Eigen::VectorXd Controller::getLQRCommand(const Eigen::VectorXd& current_state,
@@ -29,7 +53,7 @@ Eigen::VectorXd Controller::getLQRCommand(const Eigen::VectorXd& current_state,
 }
 
 Eigen::VectorXd Controller::getGeoCommand(const Eigen::VectorXd& current_state,
-                                           const Eigen::VectorXd& ref_state)
+                                          const Eigen::VectorXd& ref_state)
 {
   return GeoCtrl_ptr_->getCommand(current_state, ref_state);
 }

@@ -70,3 +70,5 @@ temp/
 
 # VS Code settings
 .history/
+*.pdf
+*.png

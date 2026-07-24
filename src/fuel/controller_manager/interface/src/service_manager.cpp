@@ -382,10 +382,4 @@ namespace ctrl_manager
     return map_version_ > since_version;
   }
 
-  std::uint64_t ServiceManager::currentVersion() const
-  {
-    std::lock_guard<std::mutex> lk(version_mtx_);
-    return map_version_;
-  }
-
 }; // namespace ctrl_manager

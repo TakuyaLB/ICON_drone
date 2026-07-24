@@ -1,4 +1,5 @@
 #include "mpc_casadi.h"
+#include <chrono>
 
 // kind of ironic that the constructor is the largest function in this class;
 // trivia: did you know that the first OOP language was called Simula?
@@ -43,7 +44,7 @@ MPCCasadi::MPCCasadi(const utilities::AllParams& params,
 }
 
 // outputs the control input, the predicted trajectory, and the solve status
-std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, utilities::SolveStatus>
+std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, utilities::PlanResult>
 MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
                          const Eigen::VectorXd& ref_state, double safety_margin,
                          double repulsion_weight)
@@ -63,6 +64,8 @@ MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
   // TODO try removing the current state from the decision variable, which would reduce 9 dimensions
   // from the optimization problem and potentially increase performance
   // TODO replace local variables with member variables to reduce memory allocation overhead
+
+  const auto t_build_start = std::chrono::steady_clock::now();
 
   MPC_safety_margin_ = safety_margin;
   repulsion_weight_ = repulsion_weight; // updated at runtime (0 during init, configured value after init)
@@ -92,7 +95,11 @@ MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
   solver_args_["x0"] = casadi::DM::vertcat(init_guess_vec);
 
   // OPTIMIZATION!
+  const auto t_solve_start = std::chrono::steady_clock::now();
   casadi::DMDict solver_output = solver(solver_args_);
+  const auto t_solve_end = std::chrono::steady_clock::now();
+  last_build_ms_ = std::chrono::duration<double>(t_solve_start - t_build_start).count() * 1000.0;
+  last_solve_ms_ = std::chrono::duration<double>(t_solve_end - t_solve_start).count() * 1000.0;
   casadi::DM optimal_solution = solver_output["x"];
   prev_optimal_solution_ = optimal_solution; // store the result for next time
 
@@ -110,13 +117,13 @@ MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
 
   casadi::Dict stats = solver.stats();
   const std::string return_status = stats["return_status"].get_str();
-  utilities::SolveStatus status;
+  utilities::PlanResult status;
   if (return_status == "Solve_Succeeded" || return_status == "Solved_To_Acceptable_Level")
-    status = utilities::SolveStatus::SUCCESS;
-  else if (return_status == "Maximum_CpuTime_Exceeded")
-    status = utilities::SolveStatus::TIMEOUT;
+    status = utilities::PlanResult::Success;
+  else if (return_status == "Maximum_WallTime_Exceeded" || return_status == "Maximum_CpuTime_Exceeded")
+    status = utilities::PlanResult::Timeout;
   else
-    status = utilities::SolveStatus::FAILURE;
+    status = utilities::PlanResult::InternalError;
 
   return {casadiToEigen(optimal_ctrl_input), predicted_traj, status};
 }
@@ -214,7 +221,7 @@ void MPCCasadi::initNLPAndSolverOptions(const casadi::SX& current_state,
   MPC_NLP_["f"] = base_cost_;
   MPC_NLP_["p"] = casadi::SX::vertcat({current_state, ref_state});
   solver_options_["ipopt.print_level"] = 2; // IPOPT-specific option
-  solver_options_["ipopt.max_cpu_time"] = MPC_max_time;
+  solver_options_["ipopt.max_wall_time"] = MPC_max_time;
   solver_options_["print_time"] = false;
 }
 
@@ -289,7 +296,7 @@ void MPCCasadi::setObstacleAvoidanceConstr(casadi::Function SDF)
 {
   for (int i = 0; i < N_; i++) {
     casadi::SX pos = predicted_states_(casadi::Slice(0, 3), i);
-    constraints_(i) = SDF(pos)[0] - MPC_safety_margin_ - agent_size_; // SDF(pos) returns a std::vector<casadi::SX>
+    constraints_(i) = SDF(pos)[0] - MPC_safety_margin_; // agent_size folded into obstacles_inflation; SDF(pos) returns a std::vector<casadi::SX>
   }
 }
 

@@ -57,30 +57,44 @@ def launch_setup(context, *args, **kwargs):
     # appears and its heading, instead of PX4's georeferenced default for the world.
     gz_model_pose = cfg.get("gz_model_pose", "0,0,0,0,0,0")
     gz_headless = "1" if cfg.get("gz_no_gui", False) else ""
-    gz_drone_model_path = cfg.get("gz_drone_model_path", "x500/model_with_depth_camera/model.sdf")
+    gz_drone_model_path = cfg.get(
+        "gz_drone_model_path", "x500/model_with_depth_camera/model.sdf"
+    )
     gz_world_model_path = cfg.get("gz_world_model_path", "px4/baylands.sdf")
 
     # yaml_path is always the installed absolute path:
     # <workspace>/install/icon_launch/share/icon_launch/config/<model>.yaml
     # 5 levels up from its dirname → workspace root (ICON/); one more → Drone_Nav/
-    workspace_dir = os.path.normpath(os.path.join(os.path.dirname(yaml_path), "../../../../.."))
+    workspace_dir = os.path.normpath(
+        os.path.join(os.path.dirname(yaml_path), "../../../../..")
+    )
     px4_dir = os.path.join(workspace_dir, "third_party/PX4-Autopilot")
     setup_bash = os.path.join(workspace_dir, "install/setup.bash")
     micro_xrce_cmd = _find_micro_xrce()
     in_docker = os.path.exists("/.dockerenv")
     qgc_path = os.path.join(workspace_dir, "third_party/QGroundControl-x86_64.AppImage")
-    
+
     # copy models into the PX4-Autopilot/Tools/simulation/gz directory
     model_dir = os.path.normpath(os.path.join(os.path.dirname(yaml_path), "../models"))
-    px4_gz_dir = os.path.join(workspace_dir, "third_party/PX4-Autopilot/Tools/simulation/gz")
-    subprocess.run([ "cp", # short for "copy"
-        os.path.join(model_dir, f"drones/{gz_drone_model_path}"),
-        os.path.join(px4_gz_dir, f"models/{gz_airframe}/model.sdf")
-    ], check=True)
-    subprocess.run([ "cp",
-        os.path.join(model_dir, f"worlds/{gz_world_model_path}"),
-        os.path.join(px4_gz_dir, f"worlds/{gz_world}.sdf")
-    ], check=True)
+    px4_gz_dir = os.path.join(
+        workspace_dir, "third_party/PX4-Autopilot/Tools/simulation/gz"
+    )
+    subprocess.run(
+        [
+            "cp",  # short for "copy"
+            os.path.join(model_dir, f"drones/{gz_drone_model_path}"),
+            os.path.join(px4_gz_dir, f"models/{gz_airframe}/model.sdf"),
+        ],
+        check=True,
+    )
+    subprocess.run(
+        [
+            "cp",
+            os.path.join(model_dir, f"worlds/{gz_world_model_path}"),
+            os.path.join(px4_gz_dir, f"worlds/{gz_world}.sdf"),
+        ],
+        check=True,
+    )
 
     if not os.path.isdir(px4_dir):
         raise RuntimeError(f"PX4-Autopilot not found at: {px4_dir}")
@@ -102,7 +116,7 @@ def launch_setup(context, *args, **kwargs):
     # pkill -x gz therefore never matches. Use pkill -f "gz sim" to match the command line.
     # This is safe: the PX4 terminal cmdline contains "gz_<airframe>", not "gz sim".
     subprocess.run(["pkill", "-f", "gz sim"])
-    subprocess.run(["pkill", "gnome-terminal"]) # also close all open terminals
+    subprocess.run(["pkill", "gnome-terminal"])  # also close all open terminals
 
     actions = [
         # PX4 SITL — source workspace so Gazebo libs are on LD_LIBRARY_PATH
@@ -121,7 +135,7 @@ def launch_setup(context, *args, **kwargs):
         actions.append(
             ExecuteProcess(
                 cmd=(["sudo", "-u", "qgc", qgc_path] if in_docker else [qgc_path]),
-                output="both"
+                output="both",
             )
         )
     else:

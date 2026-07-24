@@ -46,7 +46,7 @@ namespace sfc_box
     for (size_t i = 0; i < path.size(); ++i) {
       const auto now = std::chrono::steady_clock::now();
       if (now >= deadline) {
-        RCLCPP_WARN(logger_, "SFCBoxGenerator timed out at waypoint %zu/%zu", i, path.size());
+        RCLCPP_WARN(logger_, "[SFC] FAIL: SFCBoxGenerator timeout at waypoint %zu/%zu", i, path.size());
         return utilities::SolveStatus::TIMEOUT;
       }
 

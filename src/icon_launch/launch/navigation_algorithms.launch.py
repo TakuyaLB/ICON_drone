@@ -8,12 +8,20 @@ Both use the exact ROS2 parameter names (namespaced), so no renaming is needed h
 """
 
 import os
+from datetime import datetime
+
 import yaml
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction, TimerAction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+
+# Topics captured when record_bag is true in shared_params.yaml.
+_BAG_TOPICS = ["/pathfg/debug"]
+# Recorder is triggered when the Crazyflie starts taking off or the x500 starts exploring.
+_TRIGGER_NAV_GOAL = ("/waypoint_generator/waypoints", "nav_msgs/msg/Path", False)
+_TRIGGER_CF_TAKEOFF = ("{cf}/icon_takeoff_started", "std_msgs/msg/Empty", True)
 
 # YAML keys consumed by launch infrastructure only — not forwarded to ROS2 nodes.
 _LAUNCH_KEYS = {
@@ -29,6 +37,7 @@ _LAUNCH_KEYS = {
     "depth_topic",
     "cloud_topic",
     "scan_topic",
+    "record_bag",
 }
 
 
@@ -43,6 +52,8 @@ def launch_setup(context):
 
     with open(os.path.join(config_dir, "shared_params.yaml")) as f:
         shared_params = yaml.safe_load(f)
+
+    record_bag = bool(shared_params.get("record_bag", False))
 
     # workspace root is 5 levels up from the installed config dir:
     # install/icon_launch/share/icon_launch/config → workspace root
@@ -72,7 +83,9 @@ def launch_setup(context):
         else cfg.get("scan_topic")
     )
     ros_params = dict(shared_params)
-    ros_params.update({k: v for k, v in cfg.items() if k not in _LAUNCH_KEYS})
+    ros_params.update(cfg)
+    for key in _LAUNCH_KEYS:
+        ros_params.pop(key, None)
     # clock source: sim follows Gazebo's /clock; hardware uses the wall clock.
     # Both sim_px4 and sim_crazyflie run in Gazebo, so any sim_* mode uses sim time.
     use_sim_time = mode.startswith("sim_")
@@ -194,6 +207,39 @@ def launch_setup(context):
                 parameters=[
                     {
                         "min_range_m": cfg.get("multiranger_min_range_m", 0.0),
+                        "use_sim_time": use_sim_time,
+                    }
+                ],
+            )
+        )
+
+    # Auto-record the debug topic.
+    if record_bag:
+        bag_dir = os.path.join(
+            os.path.expanduser("~"),
+            ".ros",
+            "bags",
+            "icon_" + datetime.now().strftime("%Y-%m-%d-%H-%M-%S"),
+        )
+        if is_hw_crazyflie:
+            trigger_topic, trigger_type, transient_local = _TRIGGER_CF_TAKEOFF
+            trigger_topic = trigger_topic.format(cf="/" + cfg["cf_name"])
+        else:
+            trigger_topic, trigger_type, transient_local = _TRIGGER_NAV_GOAL
+        nodes.append(
+            Node(
+                package="icon_launch",
+                executable="triggered_bag_recorder.py",
+                name="triggered_bag_recorder",
+                output="screen",
+                parameters=[
+                    {
+                        "topics": _BAG_TOPICS,
+                        "bag_dir": bag_dir,
+                        "trigger_topic": trigger_topic,
+                        "trigger_type": trigger_type,
+                        "trigger_transient_local": transient_local,
+                        "record_use_sim_time": use_sim_time,
                         "use_sim_time": use_sim_time,
                     }
                 ],

@@ -17,8 +17,9 @@ public:
   Controller(const utilities::AllParams& params,
              const std::shared_ptr<VoxelMap> voxel_map_ptr,
              const std::shared_ptr<DynamicSafetyMargin> dsm_ptr,
-             const rclcpp::Logger& logger);
-  std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, utilities::SolveStatus>
+             const rclcpp::Logger& logger,
+             const rclcpp::Clock::SharedPtr& clock);
+  std::tuple<Eigen::VectorXd, std::vector<Eigen::Vector4d>, bool, double>
   getMPCCommand(const Eigen::VectorXd& current_state, const Eigen::VectorXd& ref_state, double safety_margin,
                 double repulsion_weight);
   Eigen::VectorXd getLQRCommand(const Eigen::VectorXd& current_state, const Eigen::VectorXd& ref_state);
@@ -29,4 +30,9 @@ private:
   std::shared_ptr<MPCCasadi> MPCCasadi_ptr_;
   std::shared_ptr<LQR> LQR_ptr_;
   std::shared_ptr<GeoCtrl> GeoCtrl_ptr_;
+  rclcpp::Logger logger_;
+  rclcpp::Clock::SharedPtr clock_;
+  double log_throttle_ms_;
+  double timeout_ms_;
+  double build_budget_ms_;
 };

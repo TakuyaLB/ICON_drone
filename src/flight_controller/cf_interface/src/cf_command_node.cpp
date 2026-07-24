@@ -48,6 +48,10 @@ CfCommandNode::CfCommandNode()
     "/" + cf_name_ + "/cmd_full_state", rclcpp::QoS(10));
   cmd_vel_legacy_pub_ = create_publisher<geometry_msgs::msg::Twist>(
     "/" + cf_name_ + "/cmd_vel_legacy", rclcpp::QoS(10));
+  // Trigger bag recorder when receiving this transition signal from WAITING_FOR_GO -> READY.
+  takeoff_pub_ = create_publisher<std_msgs::msg::Empty>(
+    "/" + cf_name_ + "/icon_takeoff_started",
+    rclcpp::QoS(1).transient_local().reliable());
 
   // --- Service clients ---
   arm_client_ = create_client<crazyflie_interfaces::srv::Arm>(
@@ -185,6 +189,7 @@ void CfCommandNode::startCallback(
     [this](rclcpp::Client<crazyflie_interfaces::srv::Arm>::SharedFuture /*future*/) {
       if (startup_state_ == StartupState::ARMING) {
         startup_state_ = StartupState::READY;
+        takeoff_pub_->publish(std_msgs::msg::Empty());
         RCLCPP_WARN(get_logger(),
                     "icon_takeoff: firmware armed — streaming control command, lifting off.");
       }

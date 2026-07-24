@@ -9,6 +9,7 @@
 #include "geometry_msgs/msg/twist.hpp"
 #include "quadrotor_msgs/msg/position_command.hpp"
 #include "quadrotor_msgs/msg/thrust_and_omega.hpp"
+#include "std_msgs/msg/empty.hpp"
 #include "std_srvs/srv/trigger.hpp"
 
 #include <chrono>
@@ -65,6 +66,7 @@ private:
   // --- Publishers ---
   rclcpp::Publisher<crazyflie_interfaces::msg::FullState>::SharedPtr full_state_pub_;
   rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_legacy_pub_;
+  rclcpp::Publisher<std_msgs::msg::Empty>::SharedPtr takeoff_pub_; // one-shot: READY reached, lifting off
 
   // --- Service clients ---
   rclcpp::Client<crazyflie_interfaces::srv::Arm>::SharedPtr arm_client_;

@@ -5,6 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <memory>
+#include <mutex>
 #include <rclcpp/rclcpp.hpp>
 #include <thread>
 
@@ -39,26 +40,24 @@ namespace ctrl_manager
     void handleExecutingState();
     void handleSafetyHoveringState();
     void handleLandingState();
-    void hover(std::atomic<bool>& flag);
-    bool checkInsideMap(Eigen::Vector3d pos);
+    void hover(std::atomic<bool>& flag, double t_gov = 0.0, double t_mpc = 0.0);
     bool selectLocalGoal(const Eigen::Vector3d& current_pos, Eigen::Vector3d& local_goal,
                          std::vector<Eigen::Vector3d>& local_path_out);
     double normalizeYaw(double yaw);
     double wrapTargetYaw(double target_yaw, double current_yaw);
-    void checkLoopTiming(const std::chrono::time_point<std::chrono::steady_clock>& loop_start, double control_freq);
-    void printCurrentTime();
+    void checkLoopTiming(const std::chrono::time_point<std::chrono::steady_clock>& loop_start, double freq, const char* label, bool detailed = false);
+    void checkLatchRelease(utilities::PlanResult gp_result);
+    bool globalPathNeedsReplan();
+    void publishAndPlot();
     void plotTraj();
-    bool checkOccupancy(const Eigen::VectorXd& position, const std::string& caller = "");
-    bool isPriorLocalPathValid(const std::vector<Eigen::Vector3d>& path, double sample_resolution = 0.1) const;
-
-    void checkCollision();
+    bool isPriorPathValid(const std::vector<Eigen::Vector3d>& path,
+                          const std::shared_ptr<VoxelMap>& map,
+                          const Eigen::Vector3d& goal) const;
     Eigen::VectorXd getPosAndYaw(const Eigen::VectorXd& state);
     std::vector<Eigen::VectorXd> pathTo9D(
       const std::vector<Eigen::Vector3d>& path,
       const double yaw_start,
       const double yaw_target);
-
-    void visualizeSFC(const std::vector<utilities::SFCPolyhedron>& sfcPolysWithInterior, int ref_box_idx = -1);
 
   private:
     std::shared_ptr<rclcpp::Node> node_;
@@ -73,16 +72,17 @@ namespace ctrl_manager
     std::atomic<ctrl_manager::Status> current_status_{ctrl_manager::INIT};
     double agent_size_ = 0.0;
     Eigen::Vector4d init_hover_pos_and_yaw_;
-    Eigen::Vector4d next_pos_and_yaw_;             // (pos, yaw)
-    Eigen::VectorXd current_state_;                // (pos, pos_dot, roll, pitch, yaw)
-    Eigen::VectorXd ref_state_;                    // the equalibrium state at the reference
-    double s_ = 0.0;                               // how far ref_state_ is along the path
-    double prior_s_ = 0.0;                         // s at the previous iteration
-    Eigen::Vector4d ctrl_cmd_;                     // output of the controller for the first optimal control input
-    std::vector<Eigen::Vector3d> dyna_obstacles_;  // positions of dynamic obstacles
+    Eigen::Vector4d next_pos_and_yaw_;                   // (pos, yaw)
+    Eigen::VectorXd current_state_;                      // (pos, pos_dot, roll, pitch, yaw)
+    Eigen::VectorXd ref_state_;                          // the equalibrium state at the reference
+    double s_ = 0.0;                                     // how far ref_state_ is along the path
+    double prior_s_ = 0.0;                               // s at the previous iteration
+    double s_pct_ = 0.0;                                 // last published path-completion % (s/(N-1)*100)
+    Eigen::Vector4d ctrl_cmd_;                           // output of the controller for the first optimal control input
+    std::vector<Eigen::Vector3d> dyna_obstacles_shared_; // written by the map thread, guarded
+    std::mutex dyna_obstacles_mtx_;
+    std::vector<Eigen::Vector3d> dyna_obstacles_;  // control-thread snapshot, no locking needed
     std::vector<Eigen::Vector4d> predicted_poses_; // output of the controller for the predicted states
-    size_t current_index_ = 0;                     // current index into square_path_
-    size_t map_version_ = 0;                       // versioning for freshness checks
     std::vector<Eigen::Vector3d> global_path_;     // vector of positions
     std::vector<Eigen::Vector3d> local_path_;
     std::vector<Eigen::Vector3d> prior_global_path_;
@@ -92,12 +92,11 @@ namespace ctrl_manager
     std::vector<Eigen::Vector4d> travelled_traj_; // the traj that has been executed
     Eigen::VectorXd ref_state_hover_;
     Eigen::Vector4d prior_global_target_{Eigen::Vector4d::Zero()};
-    Eigen::Vector3d prior_local_target_{Eigen::Vector3d::Zero()};
+    Eigen::Vector3d local_target_{Eigen::Vector3d::Zero()};
     std::atomic<bool> global_map_flag_{false}; // whether map received successfully over ROS Service
     std::atomic<bool> local_map_flag_{false};  // whether map received successfully over ROS Service
     std::atomic<bool> use_local_map_{false};   // whether to use local map
     std::atomic<bool> global_path_flag_{false};
-    std::atomic<bool> local_path_flag_ = false;
     std::atomic<bool> global_replan_requested_{false};
     std::atomic<bool> need_replan_global_{true};
     std::atomic<bool> need_replan_local_{true};
@@ -108,19 +107,18 @@ namespace ctrl_manager
     std::atomic<bool> first_time_controller_fail_flag_{true};
     std::atomic<bool> current_pos_valid_flag_{true};
     std::atomic<bool> MPC_flag_{false}; // whether the last MPC optimization was successful
-    double global_planner_timer_ = 0.0;
-    double local_planner_timer_ = 0.0;
+
+    std::chrono::steady_clock::time_point loop_start_; // start of the current control cycle
     double sfc_timer_ = 0.0;
     double governor_timer_ = 0.0;
     double controller_timer_ = 0.0;
     int count_gazebo_ready_ = 0;
     int count_init_rotation_ = 0;
     double dist_to_obs_ = 0.0;
-    double MPC_safety_margin_after_init_ = 0.0; // MPC safety margin after rotational init for mapping the surrounding
-    double MPC_safety_margin_ = 0.0;            // safety margin for MPC (m)
-    double dyna_obs_clearance_radius_ = 0.30;   // dynamic obstacle clearance radius (m)
-    double repulsion_weight_after_init_ = 0.0;  // repulsion weight after rotational init for mapping the surrounding
-    double repulsion_weight_ = 0.0;             // repulsion weight for MPC obstacle repulsion cost
+    double static_safety_margin_ = 0.0;        // MPC safety margin after rotational init for mapping the surrounding
+    double MPC_safety_margin_ = 0.0;           // safety margin for MPC (m)
+    double repulsion_weight_after_init_ = 0.0; // repulsion weight after rotational init for mapping the surrounding
+    double repulsion_weight_ = 0.0;            // repulsion weight for MPC obstacle repulsion cost
     std::string global_planner_choice_;
     std::string local_planner_choice_; // which path planner to use: "rrt", "rrt_star", "astar", "potential_field", etc.
 
@@ -128,15 +126,19 @@ namespace ctrl_manager
     double global_map_update_freq_;
     double local_map_update_freq_;
     double global_plan_freq_;
-    std::chrono::steady_clock::time_point last_global_plan_time_;
-    double tolerance_ = 0.1;           // waypoint switching tolerance (unit: meter)
-    double timeout_global_planner_ms_; // per-component timeout thresholds (ms)
-    double timeout_local_planner_ms_;
-    double timeout_sfc_ms_;
-    double timeout_governor_ms_;
-    double timeout_controller_ms_;
+    std::chrono::steady_clock::time_point last_global_eval_time_;
+    double tolerance_ = 0.1;                   // waypoint switching tolerance (unit: meter)
+    double path_planner_goal_tolerance_ = 0.1; // how far a planned path may stop short of its goal (m)
     Eigen::IOFormat row_format_;               // format for row vectors
-    std::vector<Eigen::Vector4d> square_path_; // vector of (pos, yaw)
+    bool latch_target_until_reached_ = false;
+    Eigen::Vector4d latched_target_{Eigen::Vector4d::Zero()};
+    bool has_latched_target_ = false;
+    double latch_release_timeout_s_ = 0.0;
+    std::chrono::steady_clock::time_point last_global_success_time_;
+    double travelled_traj_plot_min_spacing_ = 0.05;
+    size_t travelled_traj_plot_max_points_ = 4000;
+    double travelled_traj_vis_freq_ = 2.0;
+    std::chrono::steady_clock::time_point last_travelled_traj_vis_time_;
 
     // pointers to other modules/data
     // TODO decide on whether to use shared_ptr or unique_ptr

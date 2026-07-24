@@ -14,21 +14,21 @@ PathFG::PathFG(const utilities::AllParams& params, const std::shared_ptr<VoxelMa
 {
 }
 
-std::tuple<utilities::SolveStatus, double, Eigen::VectorXd> PathFG::computePathFGRef(const std::vector<Eigen::VectorXd>& path, const Eigen::VectorXd& current_state, const double prior_s, const std::vector<Eigen::Vector3d>& dyna_obstacles)
+std::tuple<utilities::PlanResult, double, Eigen::VectorXd> PathFG::computePathFGRef(const std::vector<Eigen::VectorXd>& path, const Eigen::VectorXd& current_state, const double prior_s, const std::vector<Eigen::Vector3d>& dyna_obstacles)
 {
   double path_size = static_cast<double>(path.size());
   VectorXd ref_state = getRefState(path, path_size - 1); // the equilibrium state (position + yaw )at the reference
 
   // if the auxiliary reference is already the end of the path
   if (path_size - 1 - prior_s < 1e-2)
-    return {utilities::SolveStatus::SUCCESS, prior_s, ref_state};
+    return {utilities::PlanResult::Success, prior_s, ref_state};
 
   // if the end of the path is already feasible
   double DSM_val = dsm_ptr_->getDSM(current_state, ref_state, dyna_obstacles);
   int dsm_feasibility = checkDSMFeasibility(DSM_val);
 
   if (dsm_feasibility == 0 || dsm_feasibility == 1)
-    return {utilities::SolveStatus::SUCCESS, path_size - 1, ref_state};
+    return {utilities::PlanResult::Success, path_size - 1, ref_state};
 
   // interpolate the path to find a feasible auxiliary reference
   double lower_s = prior_s;
@@ -43,7 +43,7 @@ std::tuple<utilities::SolveStatus, double, Eigen::VectorXd> PathFG::computePathF
   while (dsm_feasibility != 0 && iter < max_iter_PathFG_) {
     if (std::chrono::steady_clock::now() >= deadline) {
       ref_state = getRefState(path, prior_s);
-      return {utilities::SolveStatus::TIMEOUT, prior_s, ref_state};
+      return {utilities::PlanResult::Timeout, prior_s, ref_state};
     }
 
     if (dsm_feasibility == -1)
@@ -57,7 +57,7 @@ std::tuple<utilities::SolveStatus, double, Eigen::VectorXd> PathFG::computePathF
     iter++;
   }
 
-  return {utilities::SolveStatus::SUCCESS, s, ref_state};
+  return {utilities::PlanResult::Success, s, ref_state};
 }
 
 int PathFG::checkDSMFeasibility(double DSM_val) const

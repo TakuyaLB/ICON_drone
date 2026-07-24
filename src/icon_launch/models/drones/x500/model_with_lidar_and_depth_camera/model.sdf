@@ -24,6 +24,7 @@
     </joint>
 
     <link name="lidar_link">
+      <pose relative_to="base_link">0 0 0.1 0 0 0</pose>
       <inertial>
         <mass>0.1</mass>
         <inertia>
@@ -80,7 +81,6 @@
     <joint name="lidar_joint" type="fixed">
       <parent>base_link</parent>
       <child>lidar_link</child>
-      <pose relative_to="base_link">0 0 0.3 0 0 0</pose>
     </joint>
 
   </model>

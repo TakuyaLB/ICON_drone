@@ -12,15 +12,16 @@ global_map_update_freq: 2.0 # global (full) map update frequency (Hz)
 local_map_update_freq: 10.0 # local map (centered around the agent) update frequency (Hz)
 global_plan_freq: 1.0 # global path planner frequency (Hz), independent of map update freq
 use_local_map: true # if false, skip local planning and use the global path directly
-target_reached_tolerance: 0.3 # if within the tolerance (unit: meter), the target is considered reached
+target_reached_tolerance: 0.1 # if within the tolerance (unit: meter), the target is considered reached
 use_high_level_control: false # true = high-level trajectory control (exploration→traj_server→Mellinger/PX4); false = controller_manager
-MPC_safety_margin: 0.05 # after the init stage
+static_safety_margin: 0.10 # unified static-obstacle clearance (m); agent radius is folded into sdf_map/obstacles_inflation.
 timeout_map_init: 1.0 # for initialization of map (s); the map update timeout is inverse of map_update_freq
-timeout_global_planner_ms: 15.0  # max allowed wall-clock time for global planner per control loop (ms)
-timeout_local_planner_ms: 5.0   # max allowed wall-clock time for local planner per control loop (ms)
-timeout_sfc_ms: 10.0             # max allowed wall-clock time for SFC generation per replan (ms)
+timeout_global_planner_ms: 10.0  # max allowed wall-clock time for global planner per control loop (ms)
+timeout_local_planner_ms: 2.0   # max allowed wall-clock time for local planner per control loop (ms)
+timeout_sfc_ms: 5.0             # max allowed wall-clock time for SFC generation per replan (ms)
 timeout_governor_ms: 2.0        # max allowed wall-clock time for governor per control loop (ms)
-timeout_controller_ms: 50.0      # max allowed wall-clock time for MPC controller per control loop (ms)
+timeout_controller_ms: 30.0      # max allowed wall-clock time for the MPC solve (ipopt max_wall_time) per control loop (ms)
+timeout_controller_build_ms: 30.0 # max allowed wall-clock time for the MPC solver rebuild (build) per control loop (ms)
 max_poll_failures: 5 # max consecutive poll failures before returning false (stale map warning)
 dynamic_obs_inflation: [0.3, 0.3, 1.15] # dynamic obstacle inflation radius for occupancy_buffer_inflate_[m]
 global_planner_choice: "rrt" # which path planner to use for global: "rrt", "rrt_star", "astar", "potential_field"
@@ -42,8 +43,8 @@ state_max: [7.5, 6.0, 3.0, 5.0, 5.0, 5.0, 0.5, 0.5, 20.0]
 
 # MPC parameters
 N: 10
-Q_MPC_diagonal: [1, 1, 1, 0.5, 0.5, 0.5, 1, 1, 1]
-R_MPC_diagonal: [0.5, 1, 1, 1]
+Q_MPC_diagonal: [3.0, 3.0, 3.0, 0.5, 0.5, 0.5, 1.0, 1.0, 1.0] # original [1, 1, 1, 0.5, 0.5, 0.5, 1, 1, 1]
+R_MPC_diagonal: [0.25, 0.25, 0.25, 0.25] # original [0.5, 1, 1, 1]
 repulsion_weight: 0.06       # weight for obstacle repulsion cost in the MPC objective
 repulsion_threshold: 0.6     # distance (m) below which the repulsion cost activates
 repulsion_alpha: 1.5         # exponential steepness (cost = weight*exp(alpha*(threshold-dist)))
@@ -70,17 +71,17 @@ astar_lambda_heu: 1000.0
 astar_max_search_time: 0.01
 astar_allocate_num: 10000000
 dyna_obs_clearance_radius: 0.30 # For dynamic obstacle: dynamic obstacle size + safety margin + agent size
-astar_safety_margin: 0.05 # safety margin (m)
 astar_clearance_weight: 2000.0
 astar_clearance_cap: 100000.0
 astar_clearance_decay_rate: 0.9
 
+# How far a planned path may stop short of the requested goal (m).
+path_planner_goal_tolerance: 0.1
+
 # RRT / RRT* parameters
 rrt_range: 1.0                # max extension step size (m)
 rrt_goal_bias: 0.05           # probability of sampling the goal [0,1]
-rrt_goal_radius: 0.1          # tolerance around the goal (m)
 rrt_resolution: 0.1           # collision-checking resolution (m)
-rrt_safety_margin: 0.05        # safety margin (m)
 rrt_simplify_path: true       # run OMPL path simplification (shortcut + smooth)
 
 # Geometric controller gains. kx: position [N/m], kv: velocity/damping [N·s/m],
@@ -145,7 +146,7 @@ sdf_map/p_occ: 0.80
 sdf_map/min_ray_length: 0.5
 sdf_map/max_ray_length: 4.5
 map_ros/depth_filter_maxdist: 5.0
-map_ros/depth_filter_mindist: 0.2
+map_ros/depth_filter_mindist: 0.4
 map_ros/visualization_truncate_height: 10.09
 map_ros/visualization_truncate_low: -2.0
 exploration/refined_radius: 5.0

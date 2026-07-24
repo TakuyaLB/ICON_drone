@@ -35,6 +35,19 @@ bool VoxelMap::isInMap(const Eigen::Vector3i& idx) const
   return true;
 }
 
+bool VoxelMap::isClear(const Eigen::Vector3d& pos, double margin,
+                       const std::vector<Eigen::Vector3d>& dyna_obstacles,
+                       double dyna_clearance_radius)
+{
+  if (!isInMap(pos)) return false;
+  if (getDistance(pos) <= margin + 1e-6) return false;
+
+  for (const auto& obs : dyna_obstacles)
+    if ((pos - obs).norm() < dyna_clearance_radius) return false;
+
+  return true;
+}
+
 // check if each element of idx is between the corresponding values in box_min and box_max
 bool VoxelMap::isInBox(const Eigen::Vector3i& idx) const
 {

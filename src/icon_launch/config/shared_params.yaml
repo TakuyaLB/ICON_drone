@@ -99,6 +99,25 @@ traj_server/time_forward:           1.5
 traj_server/pub_traj_id:            4
 
 
+# ------ controller_manager target-following behavior ------
+# true:  latch onto the exploration viewpoint and keep commanding it until reached (within target_reached_tolerance), then re-target to the latest viewpoint — gives stable flight while the map is still built.
+# false: always follow the latest viewpoint (original, constantly-changing).
+latch_target_until_reached:         true
+
+# Release the latch after this long with no successful global plan
+latch_release_timeout_s:            5.0
+
+# ------ travelled-trajectory visualization (blue trail) ------
+# Record a point only after moving this far (so hovering adds nothing), and cap the trail so it does not grow unbounded and get republished whole every loop.
+travelled_traj_plot_min_spacing:         0.05   # m between recorded points
+travelled_traj_plot_max_points:          4000   # ~200 m of trail at the above spacing
+travelled_traj_vis_freq:            2.0    # Hz
+
+# ------ data recording ------
+# true: auto-record /pathfg/debug to ~/.ros/bags/icon_<timestamp>, one directory per run.
+# Recording starts when exploration is triggered (the RViz nav goal), not at launch, so the initial hover is excluded.
+record_bag:                         false
+
 # ------ system / model-structure constants (drone-invariant) ------
 g: 9.81 # gravitational acceleration
 state_dim: 9

@@ -13,9 +13,11 @@ namespace og = ompl::geometric;
 
 RRTPlanner::RRTPlanner(const utilities::AllParams& params,
                        const std::shared_ptr<VoxelMap> map,
-                       const rclcpp::Logger& logger)
+                       const rclcpp::Logger& logger,
+                       const rclcpp::Clock::SharedPtr& clock)
 : map_(map),
-  logger_(logger)
+  logger_(logger),
+  clock_(clock)
 {
   // Suppress OMPL info/debug/warn output — only errors will be printed
   ompl::msg::setLogLevel(ompl::msg::LOG_ERROR);
@@ -25,45 +27,24 @@ RRTPlanner::RRTPlanner(const utilities::AllParams& params,
   const auto& pp = params.path_planner_params;
   range_ = pp.rrt_range;
   goal_bias_ = pp.rrt_goal_bias;
-  goal_radius_ = pp.rrt_goal_radius;
+  goal_radius_ = pp.path_planner_goal_tolerance;
   resolution_ = pp.rrt_resolution;
   max_solve_time_ = params.tunning_params.timeout_global_planner_ms / 1000.0; // convert ms → s
-  safety_margin_ = pp.rrt_safety_margin;
+  safety_margin_ = params.sys_params.static_safety_margin;                    // agent_size folded into obstacles_inflation
   simplify_path_ = pp.rrt_simplify_path;
   dyna_obs_clearance_radius_ = pp.dyna_obs_clearance_radius; // reuse the existing dynamic obstacle radius
-}
-
-// --------------------------------------------------------------------------
-// State validity
-// --------------------------------------------------------------------------
-bool RRTPlanner::isStateValid(const Eigen::Vector3d& pos) const
-{
-  // // static obstacles — use the inflated occupancy grid
-  // if (map_->getInflateOccupancy(pos) != 0)
-  //   return false; // 0 = free, anything else = occupied / unknown
-
-  // static obstacles — enforce additional safety margin via signed distance
-  if (map_->getDistance(pos) < safety_margin_ + agent_size_ - 1e-3)
-    return false;
-
-  // dynamic obstacles - dynamic obs size + agent size + safety margin
-  for (const auto& obs : dyna_obstacles_) {
-    if ((pos - obs).norm() < dyna_obs_clearance_radius_ - 1e-3)
-      return false;
-  }
-
-  return true;
+  log_throttle_ms_ = 1000.0 / params.tunning_params.ctrl_freq;
 }
 
 // --------------------------------------------------------------------------
 // Main search
 // --------------------------------------------------------------------------
-bool RRTPlanner::search(const Eigen::Vector3d& start_pt,
-                        const Eigen::Vector3d& end_pt,
-                        bool use_rrt_star,
-                        std::vector<Eigen::Vector3d>& path,
-                        const std::vector<Eigen::Vector3d>& dyna_obstacles,
-                        double max_solve_time_override)
+utilities::PlanResult RRTPlanner::search(const Eigen::Vector3d& start_pt,
+                                         const Eigen::Vector3d& end_pt,
+                                         bool use_rrt_star,
+                                         std::vector<Eigen::Vector3d>& path,
+                                         const std::vector<Eigen::Vector3d>& dyna_obstacles,
+                                         double max_solve_time_override)
 {
   path.clear();
   dyna_obstacles_ = dyna_obstacles;
@@ -71,22 +52,6 @@ bool RRTPlanner::search(const Eigen::Vector3d& start_pt,
 
   // Refresh map bounds (the local map's origin/size changes every update)
   map_->getRegion(origin_, map_size_3d_);
-
-  // Guard: if the map has zero extent (not yet populated), bail out
-  if (map_size_3d_.minCoeff() < 1e-6) {
-    RCLCPP_WARN(logger_, "[RRTPlanner] Map has zero extent (%.2f, %.2f, %.2f) – skipping planning",
-                map_size_3d_.x(), map_size_3d_.y(), map_size_3d_.z());
-    return false;
-  }
-
-  // Early-out: if the start position is invalid (occupied / unknown / out of
-  // bounds) OMPL will throw "no valid initial states" and may cause undefined
-  // behaviour.  Return gracefully instead.
-  if (!isStateValid(start_pt)) {
-    RCLCPP_WARN(logger_, "[RRTPlanner] Start position (%.2f, %.2f, %.2f) is not free – skipping planning",
-                start_pt.x(), start_pt.y(), start_pt.z());
-    return false;
-  }
 
   // ---- state space ----
   auto space = std::make_shared<ob::RealVectorStateSpace>(3);
@@ -105,7 +70,7 @@ bool RRTPlanner::search(const Eigen::Vector3d& start_pt,
     [this](const ob::State* state) -> bool {
       const auto* s = state->as<ob::RealVectorStateSpace::StateType>();
       Eigen::Vector3d pos((*s)[0], (*s)[1], (*s)[2]);
-      return isStateValid(pos);
+      return map_->isClear(pos, safety_margin_, dyna_obstacles_, dyna_obs_clearance_radius_);
     });
 
   ss.getSpaceInformation()->setStateValidityCheckingResolution(
@@ -143,12 +108,30 @@ bool RRTPlanner::search(const Eigen::Vector3d& start_pt,
   }
 
   // ---- solve ----
-  ob::PlannerStatus solved = ss.solve(solve_time);
+  const auto status = static_cast<ob::PlannerStatus::StatusType>(ss.solve(solve_time));
 
-  if (!solved) {
-    RCLCPP_WARN(logger_, "[RRTPlanner] %s failed to find a path (%.3fs budget)",
-                use_rrt_star ? "RRT*" : "RRT", solve_time);
-    return false;
+  switch (status) {
+  case ob::PlannerStatus::EXACT_SOLUTION:
+    break; // reaches the goal — continue to path extraction below
+
+  case ob::PlannerStatus::APPROXIMATE_SOLUTION:
+    // The budget ran out before the tree connected to the goal.
+    return utilities::PlanResult::Timeout;
+
+  case ob::PlannerStatus::INFEASIBLE:
+    return utilities::PlanResult::Unreachable;
+
+  case ob::PlannerStatus::INVALID_GOAL:
+    return utilities::PlanResult::InvalidGoal;
+
+  case ob::PlannerStatus::INVALID_START:
+    return utilities::PlanResult::InvalidStart;
+
+  case ob::PlannerStatus::TIMEOUT:
+    return utilities::PlanResult::Timeout;
+
+  default: // UNKNOWN, UNRECOGNIZED_GOAL_TYPE, CRASH, ABORT
+    return utilities::PlanResult::InternalError;
   }
 
   // optional path simplification (shortcutting + smoothing)
@@ -179,7 +162,5 @@ bool RRTPlanner::search(const Eigen::Vector3d& start_pt,
       std::reverse(path.begin(), path.end());
   }
 
-  RCLCPP_DEBUG(logger_, "[RRTPlanner] %s found path with %zu waypoints",
-               use_rrt_star ? "RRT*" : "RRT", path.size());
-  return true;
+  return utilities::PlanResult::Success;
 }

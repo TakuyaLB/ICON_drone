@@ -15,25 +15,24 @@ class RRTPlanner
 public:
   RRTPlanner(const utilities::AllParams& params,
              const std::shared_ptr<VoxelMap> map,
-             const rclcpp::Logger& logger);
+             const rclcpp::Logger& logger, const rclcpp::Clock::SharedPtr& clock);
 
   /// Plan a collision-free path from @p start_pt to @p end_pt.
   /// @param use_rrt_star  If true, use RRT*; otherwise use plain RRT.
   /// @param dyna_obstacles  Optional list of dynamic obstacle positions to treat as occupied.
   /// @param max_solve_time_override
-  /// @param[out] path  The resulting waypoint path (start → goal order).
-  /// @return true if a solution was found within the time limit.
-  bool search(const Eigen::Vector3d& start_pt,
-              const Eigen::Vector3d& end_pt,
-              bool use_rrt_star,
-              std::vector<Eigen::Vector3d>& path,
-              const std::vector<Eigen::Vector3d>& dyna_obstacles = {},
-              double max_solve_time_override = -1.0);
+  /// @param[out] path  The resulting waypoint path (start → goal order), only written on Success.
+  /// @return why the search ended
+  utilities::PlanResult search(const Eigen::Vector3d& start_pt,
+                               const Eigen::Vector3d& end_pt,
+                               bool use_rrt_star,
+                               std::vector<Eigen::Vector3d>& path,
+                               const std::vector<Eigen::Vector3d>& dyna_obstacles = {},
+                               double max_solve_time_override = -1.0);
 
 private:
   /// OMPL state-validity checker that queries both the voxel map and any
   /// dynamic obstacles that were passed to the latest `search()` call.
-  bool isStateValid(const Eigen::Vector3d& pos) const;
 
   // map
   std::shared_ptr<VoxelMap> map_;
@@ -55,4 +54,6 @@ private:
   double dyna_obs_clearance_radius_;
 
   rclcpp::Logger logger_;
+  rclcpp::Clock::SharedPtr clock_;
+  double log_throttle_ms_;
 };

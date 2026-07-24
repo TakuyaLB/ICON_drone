@@ -91,3 +91,5 @@ and the subtree now holds our own `controller_manager`/`utilities` too.
 ## 11. Fix problem with x500 Gazebo simulation needing manual arming
 
 ## 15. Make Crazyflies fly in Docker
+
+## 11. Clean up the architecture files inside each folder.

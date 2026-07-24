@@ -42,15 +42,11 @@ public:
 class Astar
 {
 public:
-  enum {
-    NO_PATH = 0,
-    REACH_END = 1
-  };
-
-  Astar(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> map, const rclcpp::Logger& logger);
+  Astar(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> map, const rclcpp::Logger& logger, const rclcpp::Clock::SharedPtr& clock);
   ~Astar();
   void reset();
-  int search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt, std::vector<Eigen::Vector3d> dyna_obstacles);
+
+  utilities::PlanResult search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt, std::vector<Eigen::Vector3d> dyna_obstacles, std::vector<Eigen::Vector3d>& path);
   void setResolution(const double& res);
   static double pathLength(const std::vector<Eigen::Vector3d>& path);
 
@@ -64,7 +60,6 @@ public:
 private:
   void backtrack(const NodePtr& end_node, const Eigen::Vector3d& end);
   void posToIndex(const Eigen::Vector3d& pt, Eigen::Vector3i& idx);
-  bool isPositionValid(const Eigen::Vector3d& pos);
   double clearanceCost(const Eigen::Vector3d& pos, std::vector<Eigen::Vector3d> dyna_obstacles);
   double getDiagHeu(const Eigen::Vector3d& x1, const Eigen::Vector3d& x2);
   double getManhHeu(const Eigen::Vector3d& x1, const Eigen::Vector3d& x2);
@@ -93,5 +88,7 @@ private:
   Eigen::Vector3d map_size_3d_, origin_;
   std::shared_ptr<VoxelMap> map_;
   rclcpp::Logger logger_;
+  rclcpp::Clock::SharedPtr clock_;
+  double log_throttle_ms_;
   int step_count = 0;
 };

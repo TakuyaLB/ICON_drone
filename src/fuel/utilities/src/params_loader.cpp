@@ -33,14 +33,19 @@ namespace utilities
     params.tunning_params.global_plan_freq = node->get_parameter("global_plan_freq").as_double();
     params.tunning_params.use_local_map = node->get_parameter("use_local_map").as_bool();
     params.tunning_params.target_reached_tolerance = node->get_parameter("target_reached_tolerance").as_double();
+    params.tunning_params.latch_target_until_reached = node->get_parameter("latch_target_until_reached").as_bool();
+    params.tunning_params.latch_release_timeout_s = node->get_parameter("latch_release_timeout_s").as_double();
+    params.tunning_params.travelled_traj_plot_min_spacing = node->get_parameter("travelled_traj_plot_min_spacing").as_double();
+    params.tunning_params.travelled_traj_plot_max_points = static_cast<int>(node->get_parameter("travelled_traj_plot_max_points").as_int());
+    params.tunning_params.travelled_traj_vis_freq = node->get_parameter("travelled_traj_vis_freq").as_double();
     params.tunning_params.use_high_level_control = node->get_parameter("use_high_level_control").as_bool();
-    params.tunning_params.MPC_safety_margin = node->get_parameter("MPC_safety_margin").as_double();
     params.tunning_params.timeout_map_init = node->get_parameter("timeout_map_init").as_double();
     params.tunning_params.timeout_global_planner_ms = node->get_parameter("timeout_global_planner_ms").as_double();
     params.tunning_params.timeout_local_planner_ms = node->get_parameter("timeout_local_planner_ms").as_double();
     params.tunning_params.timeout_sfc_ms = node->get_parameter("timeout_sfc_ms").as_double();
     params.tunning_params.timeout_governor_ms = node->get_parameter("timeout_governor_ms").as_double();
     params.tunning_params.timeout_controller_ms = node->get_parameter("timeout_controller_ms").as_double();
+    params.tunning_params.timeout_controller_build_ms = node->get_parameter("timeout_controller_build_ms").as_double();
     params.tunning_params.max_poll_failures = static_cast<int>(node->get_parameter("max_poll_failures").as_int());
     params.tunning_params.dynamic_obs_inflation = getVectorParam(node, "dynamic_obs_inflation");
     params.tunning_params.global_planner_choice = node->get_parameter("global_planner_choice").as_string();
@@ -63,6 +68,7 @@ namespace utilities
       params.sys_params.agent_mass = node->get_parameter("agent_mass").as_double();
     }
     params.sys_params.agent_size = node->get_parameter("agent_size").as_double();
+    params.sys_params.static_safety_margin = node->get_parameter("static_safety_margin").as_double();
     params.sys_params.max_thrust = node->get_parameter("max_thrust").as_double();
     params.sys_params.state_dim = static_cast<int>(node->get_parameter("state_dim").as_int());
     params.sys_params.ctrl_input_dim = static_cast<int>(node->get_parameter("ctrl_input_dim").as_int());
@@ -288,16 +294,15 @@ namespace utilities
     params.path_planner_params.astar_max_search_time = node->get_parameter("astar_max_search_time").as_double();
     params.path_planner_params.astar_allocate_num = static_cast<int>(node->get_parameter("astar_allocate_num").as_int());
     params.path_planner_params.dyna_obs_clearance_radius = node->get_parameter("dyna_obs_clearance_radius").as_double();
-    params.path_planner_params.astar_safety_margin = node->get_parameter("astar_safety_margin").as_double();
     params.path_planner_params.astar_clearance_weight = node->get_parameter("astar_clearance_weight").as_double();
     params.path_planner_params.astar_clearance_cap = node->get_parameter("astar_clearance_cap").as_double();
     params.path_planner_params.astar_clearance_decay_rate = node->get_parameter("astar_clearance_decay_rate").as_double();
 
+    params.path_planner_params.path_planner_goal_tolerance = node->get_parameter("path_planner_goal_tolerance").as_double();
+
     params.path_planner_params.rrt_range = node->get_parameter("rrt_range").as_double();
     params.path_planner_params.rrt_goal_bias = node->get_parameter("rrt_goal_bias").as_double();
-    params.path_planner_params.rrt_goal_radius = node->get_parameter("rrt_goal_radius").as_double();
     params.path_planner_params.rrt_resolution = node->get_parameter("rrt_resolution").as_double();
-    params.path_planner_params.rrt_safety_margin = node->get_parameter("rrt_safety_margin").as_double();
     params.path_planner_params.rrt_simplify_path = node->get_parameter("rrt_simplify_path").as_bool();
   }
 

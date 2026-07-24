@@ -11,8 +11,8 @@
 class PotentialField
 {
 public:
-  PotentialField(const std::shared_ptr<VoxelMap> mapInput, const rclcpp::Logger& logger, const utilities::AllParams& params);
-  bool calcNavField(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt, std::vector<Eigen::Vector3d>& path);
+  PotentialField(const std::shared_ptr<VoxelMap> mapInput, const rclcpp::Logger& logger, const utilities::AllParams& params, const rclcpp::Clock::SharedPtr& clock);
+  utilities::PlanResult calcNavField(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt, std::vector<Eigen::Vector3d>& path);
   Eigen::Vector3d calcRepConservative(const Eigen::Vector3d& cur_pt);
   Eigen::Vector3d calcRepNonConservative(const Eigen::Vector3d& cur_pt);
   Eigen::Vector3d calcAtt(const Eigen::Vector3d& cur_pt, const Eigen::Vector3d end_pt);
@@ -31,6 +31,8 @@ private:
   Eigen::Vector3d origin_;
   Eigen::Vector3d map_size_;
   rclcpp::Logger logger_;
+  rclcpp::Clock::SharedPtr clock_;
+  double log_throttle_ms_;
   std::vector<Eigen::Vector3d> path_;
 };
 #endif

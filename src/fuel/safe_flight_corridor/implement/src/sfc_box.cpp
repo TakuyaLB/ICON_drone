@@ -24,7 +24,7 @@ void SFCBox::initializeSFCBoxParams()
   sfc_box_params_.max_vel = params_.sfc_params.box_max_vel;
   sfc_box_params_.max_acc = params_.sfc_params.box_max_acc;
   sfc_box_params_.obstacle_distance_threshold =
-    params_.path_planner_params.rrt_safety_margin + params_.sys_params.agent_size;
+    params_.sys_params.static_safety_margin; // agent_size folded into obstacles_inflation
   sfc_box_params_.dyna_obs_clearance_radius = params_.path_planner_params.dyna_obs_clearance_radius;
 
   sfc_box_generator_ = std::make_unique<sfc_box::SFCBoxGenerator>(sfc_box_params_, map_, logger_);
@@ -42,7 +42,7 @@ void SFCBox::initializeSFCBoxParams()
                     : "all six permutations");
   RCLCPP_INFO(logger_, "  Max velocity: %.2f m/s", sfc_box_params_.max_vel);
   RCLCPP_INFO(logger_, "  Max acceleration: %.2f m/s^2", sfc_box_params_.max_acc);
-  RCLCPP_INFO(logger_, "  Obstacle distance threshold: %.3f m (rrt_safety_margin + agent_size)",
+  RCLCPP_INFO(logger_, "  Obstacle distance threshold: %.3f m (static_safety_margin)",
               sfc_box_params_.obstacle_distance_threshold);
 }
 
@@ -53,7 +53,7 @@ utilities::SolveStatus SFCBox::getSFC(std::vector<utilities::SFCPolyhedron>& sfc
   sfcPolys.clear();
 
   if (path.empty()) {
-    RCLCPP_WARN(logger_, "SFCBox generation failed - empty path provided");
+    RCLCPP_WARN(logger_, "[SFC] FAIL: SFCBox empty path provided");
     return utilities::SolveStatus::FAILURE;
   }
 
@@ -72,7 +72,7 @@ utilities::SolveStatus SFCBox::getSFC(std::vector<utilities::SFCPolyhedron>& sfc
   if (gen_status == utilities::SolveStatus::SUCCESS && valid_count > 0) {
     return utilities::SolveStatus::SUCCESS;
   } else {
-    RCLCPP_WARN(logger_, "=== SFCBox FAILED: polyhedra_count=%zu ===", valid_count);
+    RCLCPP_WARN(logger_, "[SFC] FAIL: SFCBox polyhedra_count=%zu", valid_count);
     return utilities::SolveStatus::FAILURE;
   }
 }

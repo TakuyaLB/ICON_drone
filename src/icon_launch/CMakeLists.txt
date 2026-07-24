@@ -13,6 +13,8 @@ install(DIRECTORY
 # Python adapter nodes — installed to lib/ so `ros2 run` / launch can exec them.
 install(PROGRAMS
   scripts/multiranger_scan_to_cloud.py
+  scripts/triggered_bag_recorder.py
+  scripts/plot_pathfg_debug.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

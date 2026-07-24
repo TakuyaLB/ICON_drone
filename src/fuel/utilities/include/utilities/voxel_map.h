@@ -56,6 +56,8 @@ public:
   bool isInMap(const Eigen::Vector3d& pos) const;
   bool isInMap(const Eigen::Vector3i& idx) const;
 
+  bool isClear(const Eigen::Vector3d& pos, double margin, const std::vector<Eigen::Vector3d>& dyna_obstacles = {}, double dyna_clearance_radius = 0.0);
+
   bool isInBox(const Eigen::Vector3i& idx) const;
   bool isInBox(const Eigen::Vector3d& pos) const;
 
@@ -67,6 +69,8 @@ public:
   void boundIndex(Eigen::Vector3i& id) const;
 
   void getRegion(Eigen::Vector3d& ori, Eigen::Vector3d& size) const;
+
+  double getResolution() const { return map_params_.resolution_; }
 
   int getOccupancy(const Eigen::Vector3i& idx) const;
   int getOccupancy(const Eigen::Vector3d& pos) const;

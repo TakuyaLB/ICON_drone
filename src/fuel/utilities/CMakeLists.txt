@@ -12,6 +12,7 @@ find_package(rclcpp REQUIRED)
 add_library(${PROJECT_NAME} SHARED
   src/params_loader.cpp
   src/voxel_map.cpp
+  src/common_functions.cpp
 )
 
 target_link_libraries(${PROJECT_NAME}

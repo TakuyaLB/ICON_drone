@@ -35,6 +35,8 @@ namespace ctrl_manager
     thrust_omega_pub_ = node_->create_publisher<quadrotor_msgs::msg::ThrustAndOmega>(
       "/ctrl_cmd/thrust_omega", rclcpp::QoS(10).reliable());
 
+    debug_pub_ = node_->create_publisher<std_msgs::msg::Float64MultiArray>("/pathfg/debug", rclcpp::QoS(10));
+
     traj_pub_.push_back(node_->create_publisher<visualization_msgs::msg::Marker>("/ctrl_cmd/agent", 10));
     traj_pub_.push_back(node_->create_publisher<visualization_msgs::msg::Marker>("/ctrl_cmd/travel_traj", 10));
     traj_pub_.push_back(node_->create_publisher<visualization_msgs::msg::Marker>("/ctrl_cmd/planned_path", 10));
@@ -46,6 +48,38 @@ namespace ctrl_manager
 
     // waypoint_pub_ = node_->create_publisher<quadrotor_msgs::msg::NextPosAndYaw>(
     //   "/waypoint_from_controller_manager", rclcpp::QoS(10).reliable());
+  }
+
+  // Packs one per-cycle record for offline plotting. Layout (28 doubles):
+  //   [0]   t (s)
+  //   [1]   e = ||x - x_ref||  (tracking error)
+  //   [2]   s  (governor progress)
+  //   [3..11]  x   = (px,py,pz, vx,vy,vz, roll,pitch,yaw)
+  //   [12..20] x_ref (same order)
+  //   [21]  thrust
+  //   [22..24] omega (x,y,z)
+  //   [25]  t_governor (ms)
+  //   [26]  t_mpc (ms)
+  //   [27]  t_total (ms, whole control cycle up to the viz section)
+  void TopicManager::publishDebug(const Eigen::VectorXd& state, const Eigen::VectorXd& ref_state,
+                                  double s, const Eigen::Vector4d& ctrl_cmd,
+                                  double t_governor_ms, double t_mpc_ms, double t_total_ms) const
+  {
+    std_msgs::msg::Float64MultiArray msg;
+    msg.data.reserve(28);
+    msg.data.push_back(node_->now().seconds());
+    msg.data.push_back((state - ref_state).norm());
+    msg.data.push_back(s);
+    for (int i = 0; i < state.size(); ++i)
+      msg.data.push_back(state(i));
+    for (int i = 0; i < ref_state.size(); ++i)
+      msg.data.push_back(ref_state(i));
+    for (int i = 0; i < ctrl_cmd.size(); ++i)
+      msg.data.push_back(ctrl_cmd(i));
+    msg.data.push_back(t_governor_ms);
+    msg.data.push_back(t_mpc_ms);
+    msg.data.push_back(t_total_ms);
+    debug_pub_->publish(msg);
   }
 
   void TopicManager::nextPosAndYawCallback(const quadrotor_msgs::msg::NextPosAndYaw::SharedPtr msg)
@@ -166,12 +200,13 @@ namespace ctrl_manager
     double resolution,
     const Eigen::Vector4d color,
     int id,
-    int pub_type)
+    int pub_type,
+    bool show_yaw)
   {
     // ===== Sphere list for trajectory points =====
     visualization_msgs::msg::Marker mk;
     mk.header.frame_id = "world";
-    mk.header.stamp = rclcpp::Clock(RCL_ROS_TIME).now();
+    mk.header.stamp = node_->now();
     mk.ns = "trajectory";
     mk.id = id;
     mk.type = visualization_msgs::msg::Marker::SPHERE_LIST;
@@ -186,6 +221,7 @@ namespace ctrl_manager
     mk.scale.z = resolution;
 
     geometry_msgs::msg::Point pt;
+    mk.points.reserve(path.size());
     for (auto& p : path) {
       pt.x = p(0);
       pt.y = p(1);
@@ -193,6 +229,8 @@ namespace ctrl_manager
       mk.points.push_back(pt);
     }
     traj_pub_[pub_type]->publish(mk);
+
+    if (!show_yaw) return;
 
     // ----- Stick (yaw direction) visualization -----
     visualization_msgs::msg::Marker dir_mk;
@@ -205,6 +243,7 @@ namespace ctrl_manager
     dir_mk.scale.x = resolution * 0.1; // line thickness
 
     dir_mk.points.clear();
+    dir_mk.points.reserve(path.size() * 2);
 
     double stick_len = resolution * 3.0; // length of the direction stick
 
@@ -224,8 +263,6 @@ namespace ctrl_manager
     }
 
     traj_pub_[pub_type]->publish(dir_mk);
-
-    rclcpp::sleep_for(std::chrono::milliseconds(1));
   }
 
 } // namespace ctrl_manager

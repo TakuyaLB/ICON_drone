@@ -38,7 +38,6 @@ namespace ctrl_manager
     bool pollLocalMapData(std::shared_ptr<VoxelMap> voxel_map_ptr);
 
     bool hasNewMap(std::uint64_t since_version) const;
-    std::uint64_t currentVersion() const;
     bool hasNewLocalMap(std::uint64_t since_version) const;
     std::uint64_t currentLocalVersion() const;
 

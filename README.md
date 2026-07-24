@@ -15,6 +15,18 @@ cd ICON
 ```
 > **Note** *The `--shallow-submodules` flag is used to avoid downloading the full history of Git submodules.*
 
+If submodules are not downloaded, run:
+```sh
+git submodule update --init --recursive
+```
+
+Download QGroundControl from Git Large File Storage (Git LFS):
+```sh
+sudo apt install git-lfs
+git lfs install
+git lfs pull
+```
+
 ### Installation with Docker
 
 1. Install [Docker Engine](https://docs.docker.com/engine/install). For Windows and macOS, either install a separate virtual machine such as WSL or use Docker Desktop.
@@ -285,22 +297,6 @@ gz_model: x500_depth_0    # Gazebo model instance name
 ```
 To add a custom world (e.g., `singleHouseWorld`): copy its `.sdf` into `PX4-Autopilot/Tools/simulation/gz/worlds/`, fix the mesh URIs inside it to your `.dae` files on disk (comments mark where), adjust `<scale>` if needed, then set `gz_world: singleHouseWorld`.
 
-### Backup of external sim files (`env/`)
-
-`env/` is a hand-maintained **backup** of the Gazebo model/world/airframe files that live *outside* this repo (in `PX4-Autopilot/` or the `CrazySim/` clone) — keep it in sync when you edit those live files. In-git assets (e.g. the `sim_crazyflie` vehicle at `src/icon_launch/models/crazyflie_crazysim/`) are **not** backed up. Sub-folders are grouped by simulator (`for_px4/` / `for_crazysim/`).
-
-With `$PX4` = your `PX4-Autopilot` path and `$CS` = your `CrazySim` path, copy each file to its destination:
-
-| Source (in `env/`) | Destination |
-|---|---|
-| `world_model/for_px4/baylands.sdf` | `$PX4/Tools/simulation/gz/worlds/baylands.sdf` |
-| `world_model/for_crazysim/baylands.sdf` | `$CS/crazyflie-firmware/tools/crazyflie-simulation/simulator_files/gazebo/worlds/baylands.sdf` |
-| `x500_model/model_with_lidar_and_depth_camera/model.sdf` | `$PX4/Tools/simulation/gz/models/x500_depth/model.sdf` (LiDAR + depth) |
-| `x500_model/model_with_depth_camera/model.sdf` | `$PX4/Tools/simulation/gz/models/x500_depth/model.sdf` (depth only) |
-| `crazyflie_model/for_px4/crazyflie/` (whole folder) | `$PX4/Tools/simulation/gz/models/crazyflie/` |
-| `crazyflie_model/for_px4/4022_gz_crazyflie` | `$PX4/ROMFS/px4fmu_common/init.d-posix/airframes/4022_gz_crazyflie` |
-
-`bitcraze_official/` is the unmodified upstream Crazyflie model, kept for reference/diffing — not deployed. The two X500 SDFs are alternative payload configs — copy whichever matches the `agent_mass` you set in `x500_depth.yaml`.
 
 
 ---
@@ -358,6 +354,48 @@ With `$PX4` = your `PX4-Autopilot` path and `$CS` = your `CrazySim` path, copy e
     Pick the next available ID (currently up to `4022_gz_crazyflie`). See existing airframe files for the required format (motor layout, EKF2 sensor params, etc.).
 9. `colcon build --symlink-install` and launch with `drone_model:=<new_drone>`.
 
+
+## Recording and Plotting a Run
+
+`/pathfg/debug` carries the tracking error, governor progress, state, reference, thrust, body rates, and per-component compute times. It is recorded automatically — no need to run `ros2 bag record` by hand.
+
+### Recording
+
+Turn it on in `src/icon_launch/config/shared_params.yaml`, or override it for one run with `record_bag:=true|false` on the launch command line:
+
+```yaml
+record_bag:                         true
+```
+
+Recording starts when the flight does, not at launch, so the pre-flight wait stays out of the bag:
+
+| Mode | Recording starts at |
+| --- | --- |
+| `hardware_crazyflie` | the **`icon_takeoff` service call** — the drone is grounded until then, so the climb and hover are captured as real controller performance |
+| all other modes | the **2D Nav Goal** in RViz — the drone is already hovering by then, so the hover is excluded |
+
+Each run writes its own folder, `~/.ros/bags/icon_<timestamp>/`. Timestamps come from Gazebo's `/clock` in simulation and the wall clock on hardware.
+
+Stop the run with **Ctrl+C** and let it exit — `metadata.yaml` is only written on a clean shutdown. If the process is killed hard, recover the bag with `ros2 bag reindex <bag_dir>`.
+
+### Plotting
+
+```bash
+ros2 run icon_launch plot_pathfg_debug.py
+```
+
+With no arguments this plots the **most recent** bag in `~/.ros/bags` (printing which one it picked) and writes `pathfg_gazebo_fig.pdf` and `.png` to the current directory. Three options change that, and they combine freely:
+
+- **A specific bag** — pass the folder, not the `.db3` file, as the first argument. 
+- **`--range START END`** — plots only a window of the flight, as fractions of the whole: `--range 0.1 0.4` covers 10% to 40%, Default is `0.0 1.0`, the whole run. The x-axis stays absolute flight time, so a window starts at its real elapsed time rather than at zero.
+- **`--out`** — names the figure; both a `.pdf` and a `.png` are written.
+
+```bash
+# the 10%–40% window of an older run, written to a named file
+ros2 run icon_launch plot_pathfg_debug.py ~/.ros/bags/icon_2026-07-11-22-27-25 --range 0.1 0.4 --out fig_gazebo.pdf
+```
+
+Constraint lines and drone mass are read from `config/x500_depth.yaml`; use `--config <yaml>` for a different drone, or `--help` for all options.
 
 ## Debug
 

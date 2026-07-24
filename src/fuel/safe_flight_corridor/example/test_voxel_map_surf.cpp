@@ -186,7 +186,6 @@ int main(int argc, char** argv)
     tunning_params.target_reached_tolerance = 0.1;
     tunning_params.use_FUEL_flag = false;
     tunning_params.MPC_max_time = 0.1;
-    tunning_params.MPC_safety_margin = 0.2;
     tunning_params.timeout_map_init = 1.0;
     tunning_params.use_FUEL = false;
     tunning_params.print_time_flag = false;

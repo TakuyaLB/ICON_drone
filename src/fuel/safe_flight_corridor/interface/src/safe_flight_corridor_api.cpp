@@ -18,7 +18,7 @@ utilities::SolveStatus SafeFlightCorridor::getSFC(std::vector<utilities::SFCPoly
   sfcPolys.clear();
 
   if (path.empty()) {
-    RCLCPP_WARN(logger_, "SFC generation failed - empty path provided");
+    RCLCPP_WARN(logger_, "[SFC] FAIL: empty path provided");
     return utilities::SolveStatus::FAILURE;
   }
 

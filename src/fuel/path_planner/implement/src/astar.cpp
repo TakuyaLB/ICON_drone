@@ -4,8 +4,8 @@
 using namespace std;
 using namespace Eigen;
 
-Astar::Astar(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> map, const rclcpp::Logger& logger)
-: logger_(logger)
+Astar::Astar(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> map, const rclcpp::Logger& logger, const rclcpp::Clock::SharedPtr& clock)
+: logger_(logger), clock_(clock)
 {
   RCLCPP_INFO(logger_, "A* initialized");
   map_ = map;
@@ -15,10 +15,11 @@ Astar::Astar(const utilities::AllParams& params, const std::shared_ptr<VoxelMap>
   max_search_time_ = params.path_planner_params.astar_max_search_time;
   allocate_num_ = params.path_planner_params.astar_allocate_num;
   dyna_obs_clearance_radius_ = params.path_planner_params.dyna_obs_clearance_radius;
-  safety_margin_ = params.path_planner_params.astar_safety_margin;
+  safety_margin_ = params.sys_params.static_safety_margin; // agent_size folded into obstacles_inflation
   astar_clearance_weight_ = params.path_planner_params.astar_clearance_weight;
   astar_clearance_cap_ = params.path_planner_params.astar_clearance_cap;
   astar_clearance_decay_rate_ = params.path_planner_params.astar_clearance_decay_rate;
+  log_throttle_ms_ = 1000.0 / params.tunning_params.ctrl_freq;
 
   tie_breaker_ = 1.0 + 1.0 / 1000;
 
@@ -49,30 +50,13 @@ void Astar::setResolution(const double& res)
   this->inv_resolution_ = 1.0 / resolution_;
 }
 
-int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt, std::vector<Eigen::Vector3d> dyna_obstacles)
+utilities::PlanResult Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt, std::vector<Eigen::Vector3d> dyna_obstacles, std::vector<Eigen::Vector3d>& path)
 {
+  reset();
+  path.clear();
+
   // Refresh map bounds (the local map's origin/size changes every update)
   map_->getRegion(origin_, map_size_3d_);
-
-  // Guard: if the map has zero extent (not yet populated), bail out
-  if (map_size_3d_.minCoeff() < 1e-6) {
-    RCLCPP_WARN(logger_, "[Astar] Map has zero extent (%.2f, %.2f, %.2f) – skipping planning",
-                map_size_3d_.x(), map_size_3d_.y(), map_size_3d_.z());
-    return NO_PATH;
-  }
-
-  // TODO: Check the dist before calling Astar.
-  double dist = map_->getDistance(start_pt);
-  if (dist < safety_margin_ + agent_size_ - 1e-6) {
-    RCLCPP_INFO(logger_, "Astar fails - current position too close to obstacle: %.2f", dist);
-    // return NO_PATH;
-  }
-
-  dist = map_->getDistance(end_pt);
-  if (dist < safety_margin_ + agent_size_ - 1e-6) {
-    RCLCPP_INFO(logger_, "Astar fails - target too close to obstacle: %.2f", dist);
-    // return NO_PATH;
-  }
 
   NodePtr cur_node = path_node_pool_[0];
   cur_node->parent = NULL;
@@ -97,15 +81,14 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
                      abs(cur_node->index(1) - end_index(1)) <= 1 && abs(cur_node->index(2) - end_index(2)) <= 1;
     if (reach_end) {
       backtrack(cur_node, end_pt);
-      // RCLCPP_INFO(logger_, "Astar success, path size: %d", static_cast<int>(path_nodes_.size()));
-      return REACH_END;
+      path = getPath();
+      return utilities::PlanResult::Success;
     }
 
     // Early termination if time up
     if ((rclcpp::Clock(RCL_ROS_TIME).now() - t1).seconds() > max_search_time_) {
       early_terminate_cost_ = cur_node->g_score + getDiagHeu(cur_node->position, end_pt);
-      RCLCPP_INFO(logger_, "Astar failed, time up");
-      return NO_PATH;
+      return utilities::PlanResult::Timeout;
     }
 
     open_set_.pop();
@@ -125,7 +108,7 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
             continue;
           nbr_pos = cur_pos + step;
           // Check safety using distance-based validation
-          if (!isPositionValid(nbr_pos))
+          if (!map_->isClear(nbr_pos, safety_margin_))
             continue;
 
           bool safe = true;
@@ -134,7 +117,7 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
           dir.normalize();
           for (double l = 0.1; l < len; l += 0.1) {
             Vector3d ckpt = cur_pos + l * dir;
-            if (!isPositionValid(ckpt)) {
+            if (!map_->isClear(ckpt, safety_margin_)) {
               safe = false;
               break;
             }
@@ -155,8 +138,7 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
             neighbor = path_node_pool_[use_node_num_];
             use_node_num_ += 1;
             if (use_node_num_ == allocate_num_) {
-              RCLCPP_INFO(logger_, "Astar failed, run out of node pool");
-              return NO_PATH;
+              return utilities::PlanResult::InternalError;
             }
             neighbor->index = nbr_idx;
             neighbor->position = nbr_pos;
@@ -172,11 +154,7 @@ int Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt
           open_set_map_[nbr_idx] = neighbor;
         }
   }
-  // cout << "open set empty, no path!" << endl;
-  // cout << "use node num: " << use_node_num_ << endl;
-  // cout << "iter num: " << iter_num_ << endl;
-  RCLCPP_INFO(logger_, "Astar failed, no path found");
-  return NO_PATH;
+  return utilities::PlanResult::Unreachable;
 }
 
 double Astar::getEarlyTerminateCost()
@@ -296,16 +274,3 @@ void Astar::posToIndex(const Eigen::Vector3d& pt, Eigen::Vector3i& idx)
   idx = ((pt - origin_) * inv_resolution_).array().floor().cast<int>();
 }
 
-bool Astar::isPositionValid(const Eigen::Vector3d& pos)
-{
-  // Check if position is within map bounds
-  if (!map_->isInBox(pos))
-    return false;
-
-  double dist = map_->getDistance(pos);
-  if (dist < safety_margin_ + agent_size_ + 1e-6) {
-    return false;
-  } else {
-    return true;
-  }
-}

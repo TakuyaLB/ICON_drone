@@ -4,9 +4,11 @@
 [submodule "PX4-Autopilot"]
 	path = third_party/PX4-Autopilot
 	url = https://github.com/PX4/PX4-Autopilot.git
+	ignore = dirty
 [submodule "px4_msgs"]
 	path = third_party/px4_msgs
 	url = https://github.com/PX4/px4_msgs.git
 [submodule "VINS-Fusion-ROS2"]
 	path = third_party/VINS-Fusion-ROS2
 	url = https://github.com/harryzhangzhx/VINS-Fusion-ROS2.git
+	ignore = dirty
