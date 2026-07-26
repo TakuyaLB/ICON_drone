@@ -3,6 +3,8 @@
 
 #include <Eigen/Eigen>
 #include <bspline/msg/bspline.hpp>
+#include <plan_env/map_ros.h>
+#include <plan_env/sdf_map.h>
 #include <vector>
 
 using Eigen::Vector3d;
@@ -56,8 +58,9 @@ namespace fast_planner
     // vector<Vector4d> views_;
     vector<Vector3d> views_vis1_, views_vis2_;
     vector<Vector3d> centers_, scales_;
+    // Predicted trajectories for dynamic obstacles
+    fast_planner::SDFMap::KFData dynamic_obs_trajs_;
   };
-
   struct ExplorationParam {
     // params
     bool refine_local_;

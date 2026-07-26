@@ -15,6 +15,7 @@ install(PROGRAMS
   scripts/multiranger_scan_to_cloud.py
   scripts/triggered_bag_recorder.py
   scripts/plot_pathfg_debug.py
+  scripts/move_person.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

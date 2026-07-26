@@ -104,8 +104,11 @@ traj_server/pub_traj_id:            4
 # false: always follow the latest viewpoint (original, constantly-changing).
 latch_target_until_reached:         true
 
-# Release the latch after this long with no successful global plan
+# Release the latch after this long with no PROGRESS toward the latched target
 latch_release_timeout_s:            5.0
+# How much the agent must close on the latched target to count as progress
+latch_progress_epsilon_m:           0.05
+latch_progress_epsilon_rad:         0.05
 
 # ------ travelled-trajectory visualization (blue trail) ------
 # Record a point only after moving this far (so hovering adds nothing), and cap the trail so it does not grow unbounded and get republished whole every loop.

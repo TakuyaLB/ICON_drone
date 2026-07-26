@@ -68,6 +68,8 @@ namespace fast_planner
     bspline_pub_ = node->create_publisher<bspline::msg::Bspline>("/planning/bspline", 10);
 
     next_pos_and_yaw_pub_ = node->create_publisher<quadrotor_msgs::msg::NextPosAndYaw>("/planning/next_pos_and_yaw", 10);
+
+    exploration_finished_pub_ = node->create_publisher<std_msgs::msg::Empty>("/exploration/finished", 10);
   }
 
   void FastExplorationFSM::FSMCallback()
@@ -106,6 +108,7 @@ namespace fast_planner
 
     case FINISH: {
       RCLCPP_INFO_THROTTLE(node->get_logger(), *node->get_clock(), 1000, "finish exploration.");
+      exploration_finished_pub_->publish(std_msgs::msg::Empty());
       break;
     }
     case PLAN_TRAJ: {

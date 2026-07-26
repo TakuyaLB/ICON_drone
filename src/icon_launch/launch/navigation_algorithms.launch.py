@@ -44,6 +44,7 @@ _LAUNCH_KEYS = {
 def launch_setup(context):
     yaml_path = LaunchConfiguration("yaml_path").perform(context)
     mode = LaunchConfiguration("mode").perform(context)
+    log_level = LaunchConfiguration("log_level").perform(context)
     is_hw_crazyflie = mode == "hardware_crazyflie"
     config_dir = os.path.dirname(yaml_path)
 
@@ -117,7 +118,7 @@ def launch_setup(context):
             parameters=[ros_params],
             # prefix="gdbserver localhost:3000",
             # prefix="gnome-terminal -- gdb --args",
-            arguments=["--ros-args", "--log-level", "info"],
+            arguments=["--ros-args", "--log-level", log_level],
         ),
         TimerAction(
             period=15.0,
@@ -260,6 +261,12 @@ def generate_launch_description():
                 default_value="sim_px4",
                 description="Launch mode (sim_px4 | sim_crazyflie | hardware_px4 | hardware_crazyflie) — "
                 "selects hardware vs sim connectivity parameters",
+            ),
+            DeclareLaunchArgument(
+                "log_level",
+                default_value="info",
+                description="debug | info | warn | error | fatal. "
+                "debug add per-cycle diagnostics; info is the normal level.",
             ),
             OpaqueFunction(function=launch_setup),
         ]

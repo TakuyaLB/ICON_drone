@@ -24,6 +24,7 @@ add_library(plan_env SHARED
   src/edt_environment.cpp
   src/raycast.cpp
   src/map_ros.cpp
+  src/extended_kalman.cpp
 )
 
 target_include_directories(plan_env

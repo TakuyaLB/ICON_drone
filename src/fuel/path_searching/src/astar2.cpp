@@ -1,6 +1,8 @@
 #include <path_searching/astar2.h>
 #include <plan_env/sdf_map.h>
+#include <rclcpp/rclcpp.hpp>
 #include <sstream>
+#include <tuple>
 
 using namespace std;
 using namespace Eigen;
@@ -25,6 +27,9 @@ namespace fast_planner
     nh->get_parameter("astar/lambda_heu", lambda_heu_);
     nh->get_parameter("astar/max_search_time", max_search_time_);
     nh->get_parameter("astar/allocate_num", allocate_num_);
+    nh->get_parameter("max_vel", max_vel_);
+    nh->get_parameter("map_ros/time_step", time_step_);
+    nh->get_parameter_or("exploration_safety_margin", exploration_safety_margin_, 0.0);
 
     tie_breaker_ = 1.0 + 1.0 / 1000;
 
@@ -107,7 +112,7 @@ namespace fast_planner
             if (!edt_env_->sdf_map_->isInBox(nbr_pos))
               continue;
             if (edt_env_->sdf_map_->getInflateOccupancy(nbr_pos) == 1 ||
-                edt_env_->sdf_map_->getOccupancy(nbr_pos) == SDFMap::UNKNOWN)
+                edt_env_->sdf_map_->getOccupancy(nbr_pos) == SDFMap::UNKNOWN || edt_env_->sdf_map_->getDistance(nbr_pos) <= exploration_safety_margin_)
               continue;
 
             bool safe = true;
@@ -117,7 +122,7 @@ namespace fast_planner
             for (double l = 0.1; l < len; l += 0.1) {
               Vector3d ckpt = cur_pos + l * dir;
               if (edt_env_->sdf_map_->getInflateOccupancy(ckpt) == 1 ||
-                  edt_env_->sdf_map_->getOccupancy(ckpt) == SDFMap::UNKNOWN) {
+                  edt_env_->sdf_map_->getOccupancy(ckpt) == SDFMap::UNKNOWN || edt_env_->sdf_map_->getDistance(ckpt) <= exploration_safety_margin_) {
                 safe = false;
                 break;
               }
@@ -257,4 +262,168 @@ namespace fast_planner
     idx = ((pt - origin_) * inv_resolution_).array().floor().cast<int>();
   }
 
+  int Astar::search_dyn(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt)
+  {
+    NodePtr cur_node = path_node_pool_[0];
+    cur_node->parent = NULL;
+    cur_node->position = start_pt;
+    posToIndex(start_pt, cur_node->index);
+    cur_node->g_score = 0.0;
+    cur_node->distance = 0.0;
+    cur_node->f_score = lambda_heu_ * getDiagHeu(cur_node->position, end_pt);
+
+    Eigen::Vector3i end_index;
+    posToIndex(end_pt, end_index);
+
+    open_set_.push(cur_node);
+    open_set_map_.insert(make_pair(cur_node->index, cur_node));
+    use_node_num_ += 1;
+
+    const auto t1 = rclcpp::Clock(RCL_ROS_TIME).now();
+
+    const double avg_drone_speed = max_vel_;
+    const double dt = time_step_;
+
+    /* ---------- search loop ---------- */
+    while (!open_set_.empty()) {
+      cur_node = open_set_.top();
+      open_set_.pop();
+
+      if (close_set_map_.find(cur_node->index) != close_set_map_.end()) {
+        continue;
+      }
+
+      open_set_map_.erase(cur_node->index);
+      close_set_map_.insert(make_pair(cur_node->index, 1));
+      iter_num_ += 1;
+
+      bool reach_end = abs(cur_node->index(0) - end_index(0)) <= 1 &&
+                       abs(cur_node->index(1) - end_index(1)) <= 1 &&
+                       abs(cur_node->index(2) - end_index(2)) <= 1;
+      if (reach_end) {
+        backtrack(cur_node, end_pt);
+        return REACH_END;
+      }
+
+      if (iter_num_ % 500 == 0) {
+        if ((rclcpp::Clock(RCL_ROS_TIME).now() - t1).seconds() > max_search_time_) {
+          early_terminate_cost_ = cur_node->g_score + getDiagHeu(cur_node->position, end_pt);
+          return NO_PATH;
+        }
+      }
+
+      Eigen::Vector3d cur_pos = cur_node->position;
+      Eigen::Vector3d nbr_pos;
+      Eigen::Vector3d step;
+
+      for (double dx = -resolution_; dx <= resolution_ + 1e-3; dx += resolution_)
+        for (double dy = -resolution_; dy <= resolution_ + 1e-3; dy += resolution_)
+          for (double dz = -resolution_; dz <= resolution_ + 1e-3; dz += resolution_) {
+            step << dx, dy, dz;
+            double step_dist = step.norm();
+            if (step_dist < 1e-3)
+              continue;
+
+            nbr_pos = cur_pos + step;
+
+            if (!edt_env_->sdf_map_->isInBox(nbr_pos))
+              continue;
+            if (edt_env_->sdf_map_->getInflateOccupancy(nbr_pos) == 1 ||
+                edt_env_->sdf_map_->getOccupancy(nbr_pos) == SDFMap::UNKNOWN || edt_env_->sdf_map_->getDistance(nbr_pos) <= exploration_safety_margin_)
+              continue;
+
+            bool safe = true;
+            Vector3d dir = step / step_dist;
+            for (double l = 0.1; l < step_dist; l += 0.1) {
+              Vector3d ckpt = cur_pos + l * dir;
+              if (edt_env_->sdf_map_->getInflateOccupancy(ckpt) == 1 ||
+                  edt_env_->sdf_map_->getOccupancy(ckpt) == SDFMap::UNKNOWN || edt_env_->sdf_map_->getDistance(ckpt) <= exploration_safety_margin_) {
+                safe = false;
+                break;
+              }
+            }
+            if (!safe)
+              continue;
+
+            Eigen::Vector3i nbr_idx;
+            posToIndex(nbr_pos, nbr_idx);
+            if (close_set_map_.find(nbr_idx) != close_set_map_.end())
+              continue;
+
+            // =======================================================
+            // NEW: Evaluate Dynamic Human Obstacle (Cylinder Model)
+            // =======================================================
+
+            double pure_distance = cur_node->distance + step_dist;
+            double t_arrive = pure_distance / avg_drone_speed;
+            int pred_idx = std::floor(t_arrive / dt);
+
+            double dynamic_penalty = 0.0;
+
+            for (const auto& obs_pair : edt_env_->sdf_map_->getPredictedBearings()) {
+              const auto& traj = obs_pair.first;
+              const auto& covs = obs_pair.second;
+
+              const auto& x_traj = std::get<0>(traj);
+              const auto& y_traj = std::get<1>(traj);
+
+              int num_steps = x_traj.size();
+              if (pred_idx < num_steps) {
+                double obs_x = x_traj[pred_idx];
+                double obs_y = y_traj[pred_idx];
+
+                // Calculate strictly 2D Euclidean distance on the XY plane
+                double dist_2d = std::hypot(nbr_pos(0) - obs_x, nbr_pos(1) - obs_y);
+
+                // Use only X and Y variances
+                double var_x = covs[pred_idx](0, 0);
+                double var_y = covs[pred_idx](1, 1);
+                double uncertainty_radius_2d = std::sqrt(var_x + var_y);
+
+                // You may want to replace '0.0' with '~0.4' to represent physical human shoulder width
+                double danger_radius_2d = 0.2 + 1 * uncertainty_radius_2d;
+
+                if (dist_2d < danger_radius_2d) {
+                  double penalty_factor = std::exp(-dist_2d / danger_radius_2d) - std::exp(-1.0);
+                  if (penalty_factor > 0) {
+                    double penalty_weight = 50.0;
+                    // Scale penalty by step distance to prevent diagonal movement exploits
+                    dynamic_penalty += step_dist * penalty_weight * penalty_factor;
+                  }
+                }
+              }
+            }
+            // =======================================================
+
+            double tmp_g_score = cur_node->g_score + step_dist + dynamic_penalty;
+
+            NodePtr neighbor;
+            auto node_iter = open_set_map_.find(nbr_idx);
+
+            if (node_iter == open_set_map_.end()) {
+              neighbor = path_node_pool_[use_node_num_];
+              use_node_num_ += 1;
+              if (use_node_num_ == allocate_num_) {
+                cout << "run out of node pool." << endl;
+                return NO_PATH;
+              }
+              neighbor->index = nbr_idx;
+              neighbor->position = nbr_pos;
+            } else if (tmp_g_score < node_iter->second->g_score) {
+              neighbor = node_iter->second;
+            } else {
+              continue;
+            }
+
+            neighbor->parent = cur_node;
+            neighbor->g_score = tmp_g_score;
+            neighbor->distance = pure_distance;
+            neighbor->f_score = tmp_g_score + lambda_heu_ * getDiagHeu(nbr_pos, end_pt);
+
+            open_set_.push(neighbor);
+            open_set_map_[nbr_idx] = neighbor;
+          }
+    }
+    return NO_PATH;
+  }
 } // namespace fast_planner

@@ -72,3 +72,8 @@ temp/
 .history/
 *.pdf
 *.png
+
+# custom settings
+**/px4_msgs/
+**/px4_msgs_old/
+**/src/translation_node/

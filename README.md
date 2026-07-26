@@ -153,6 +153,14 @@ ros2 launch icon_launch bringup.launch.py drone_model:=crazyflie mode:=hardware_
 
 `mode` values: `sim_px4` | `sim_crazyflie` | `hardware_px4` | `hardware_crazyflie`. Leave `mode` unset to auto-pick the simulation mode for the drone — `crazyflie` → `sim_crazyflie`, every other drone → `sim_px4`; pass `mode:=` to override (hardware, or Crazyflie via PX4 SITL). The clock source is selected automatically from the mode — Gazebo's `/clock` in the `sim_*` modes, the wall clock on both hardware modes.
 
+### Logging
+
+`log_level` sets: `debug` | `info` | `warn` | `error` | `fatal`. Default is `info`.
+
+```sh
+ros2 launch icon_launch bringup.launch.py log_level:=debug   # debugging
+```
+
 ### What happens at launch (PX4 simulation — `sim_px4`)
 
 The launch system brings everything up automatically, in roughly this order:
@@ -354,6 +362,39 @@ To add a custom world (e.g., `singleHouseWorld`): copy its `.sdf` into `PX4-Auto
     Pick the next available ID (currently up to `4022_gz_crazyflie`). See existing airframe files for the required format (motor layout, EKF2 sensor params, etc.).
 9. `colcon build --symlink-install` and launch with `drone_model:=<new_drone>`.
 
+---
+
+## Dynamic Obstacle Awareness
+
+The navigation system is aware of dynamic obstacles and incorporates their predicted motion into its exploration planning. This feature relies on a dedicated package for tracking and an EKF for motion prediction.
+
+### **Obstacle Tracking (`icon_gz_plugins`)**
+
+`ActorTrackerBearingPlugin`, in the `icon_gz_plugins` package, tracks dynamic actors within the Gazebo simulation. It publishes the following information:
+- Position and velocity of dynamic obstacles in the world coordinate frame.
+- Bearing of the dynamic obstacles relative to the drone's local coordinate frame.
+
+### **Driving an Actor Manually (`move_person.py`)**
+
+```sh
+ros2 run icon_launch move_person.py
+```
+
+### **EKF Motion Prediction**
+
+The system uses an Extended Kalman Filter (EKF) to predict the future trajectories of dynamic obstacles based on the tracking data. The prediction generates a series of future positions along with their corresponding covariance matrices, representing the uncertainty in the XY plane. This uncertainty grows as the prediction extends further into the future.
+
+The prediction behavior is controlled by two ROS parameters:
+- `map_ros/time_step`: The time interval between predicted points (e.g., `0.2` seconds).
+- `map_ros/KFiterations`: The total number of prediction steps.
+
+For example, with a `time_step` of 0.2s and `KFiterations` of 10, the system will predict the obstacle's path for the next 2 seconds.
+
+### **Frontier Selection**
+
+The predicted obstacle paths are integrated into the global frontier selection process. The planner evaluates the risk associated with each potential frontier and prioritizes viewpoints that are clear of predicted obstacle trajectories, leading to safer and more robust exploration in dynamic environments.
+
+---
 
 ## Recording and Plotting a Run
 

@@ -1,5 +1,6 @@
 #include "rrt_planner.h"
 
+#include <algorithm>
 #include <ompl/base/SpaceInformation.h>
 #include <ompl/base/objectives/PathLengthOptimizationObjective.h>
 #include <ompl/base/spaces/RealVectorStateSpace.h>
@@ -30,7 +31,7 @@ RRTPlanner::RRTPlanner(const utilities::AllParams& params,
   goal_radius_ = pp.path_planner_goal_tolerance;
   resolution_ = pp.rrt_resolution;
   max_solve_time_ = params.tunning_params.timeout_global_planner_ms / 1000.0; // convert ms → s
-  safety_margin_ = params.sys_params.static_safety_margin;                    // agent_size folded into obstacles_inflation
+  safety_margin_ = params.sys_params.escape_margin;
   simplify_path_ = pp.rrt_simplify_path;
   dyna_obs_clearance_radius_ = pp.dyna_obs_clearance_radius; // reuse the existing dynamic obstacle radius
   log_throttle_ms_ = 1000.0 / params.tunning_params.ctrl_freq;
@@ -44,11 +45,13 @@ utilities::PlanResult RRTPlanner::search(const Eigen::Vector3d& start_pt,
                                          bool use_rrt_star,
                                          std::vector<Eigen::Vector3d>& path,
                                          const std::vector<Eigen::Vector3d>& dyna_obstacles,
-                                         double max_solve_time_override)
+                                         double max_solve_time_override,
+                                         double margin_override)
 {
   path.clear();
   dyna_obstacles_ = dyna_obstacles;
   const double solve_time = (max_solve_time_override > 0.0) ? max_solve_time_override : max_solve_time_;
+  const double margin = (margin_override >= 0.0) ? margin_override : safety_margin_;
 
   // Refresh map bounds (the local map's origin/size changes every update)
   map_->getRegion(origin_, map_size_3d_);
@@ -65,12 +68,13 @@ utilities::PlanResult RRTPlanner::search(const Eigen::Vector3d& start_pt,
   // ---- simple setup ----
   og::SimpleSetup ss(space);
 
-  // collision checker
+  // Collision checker with the margin ramped in from the start state.
   ss.setStateValidityChecker(
-    [this](const ob::State* state) -> bool {
+    [this, margin, start_pt](const ob::State* state) -> bool {
       const auto* s = state->as<ob::RealVectorStateSpace::StateType>();
       Eigen::Vector3d pos((*s)[0], (*s)[1], (*s)[2]);
-      return map_->isClear(pos, safety_margin_, dyna_obstacles_, dyna_obs_clearance_radius_);
+      const double travelled = (pos - start_pt).norm();
+      return map_->isClear(pos, std::min(margin, travelled), dyna_obstacles_, std::min(dyna_obs_clearance_radius_, travelled));
     });
 
   ss.getSpaceInformation()->setStateValidityCheckingResolution(
@@ -160,6 +164,18 @@ utilities::PlanResult RRTPlanner::search(const Eigen::Vector3d& start_pt,
   if (path.size() > 1) {
     if ((path.front() - end_pt).norm() < (path.front() - start_pt).norm())
       std::reverse(path.begin(), path.end());
+  }
+
+  // Finish AT the goal, not near it.
+  if (!path.empty() && (path.back() - end_pt).norm() > 1e-6) {
+    const Eigen::Vector3d from = path.back();
+    const Eigen::Vector3d seg = end_pt - from;
+    const int n = std::max(1, static_cast<int>(std::ceil(seg.norm() / resolution_)));
+    bool clear = true;
+    for (int k = 1; k <= n && clear; ++k)
+      clear = map_->isClear(from + (static_cast<double>(k) / n) * seg, margin,
+                            dyna_obstacles_, dyna_obs_clearance_radius_);
+    if (clear) path.push_back(end_pt);
   }
 
   return utilities::PlanResult::Success;

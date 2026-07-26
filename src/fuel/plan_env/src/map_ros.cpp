@@ -5,12 +5,14 @@
 #include <cmath>
 #include <cv_bridge/cv_bridge.h>
 #include <fstream>
+#include <geometry_msgs/msg/pose.hpp>
 #include <message_filters/sync_policies/approximate_time.h>
 #include <opencv2/opencv.hpp>
-#include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
 #include <rclcpp/rclcpp.hpp>
+#include <rmw/qos_profiles.h>
 #include <sensor_msgs/msg/point_cloud2.hpp>
+#include <std_msgs/msg/float64.hpp>
 #include <visualization_msgs/msg/marker.hpp>
 
 namespace fast_planner
@@ -19,6 +21,8 @@ namespace fast_planner
     sensor_msgs::msg::Image, nav_msgs::msg::Odometry>;
   using ApproxSyncPolicyCloudPose = message_filters::sync_policies::ApproximateTime<
     sensor_msgs::msg::PointCloud2, nav_msgs::msg::Odometry>;
+  using SyncPolicyFused = message_filters::sync_policies::ApproximateTime<
+    sensor_msgs::msg::Image, sensor_msgs::msg::PointCloud2, nav_msgs::msg::Odometry>;
 
   MapROS::MapROS()
   {
@@ -123,22 +127,29 @@ namespace fast_planner
     // map_ros/sensor_mode: "depth" | "lidar" | "both"
     std::string sensor_mode;
     node_->get_parameter_or("map_ros/sensor_mode", sensor_mode, std::string("both"));
-    const bool use_depth = (sensor_mode == "depth" || sensor_mode == "both");
-    const bool use_lidar = (sensor_mode == "lidar" || sensor_mode == "both");
-    RCLCPP_INFO(node_->get_logger(), "map_ros sensor mode: %s (depth=%d lidar=%d)",
-                sensor_mode.c_str(), use_depth, use_lidar);
+    RCLCPP_INFO(node_->get_logger(), "map_ros sensor mode: %s", sensor_mode.c_str());
 
-    pose_sub_ = std::make_shared<message_filters::Subscriber<nav_msgs::msg::Odometry>>(node_, "/map_ros/pose");
+    pose_sub_ = std::make_shared<message_filters::Subscriber<nav_msgs::msg::Odometry>>(
+      node_, "/map_ros/pose", rmw_qos_profile_sensor_data);
 
-    if (use_depth) {
-      depth_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::msg::Image>>(node_, "/map_ros/depth");
+    if (sensor_mode == "both") {
+      RCLCPP_INFO(node_->get_logger(), "Using fused sensor callback for depth image and point cloud.");
+      depth_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::msg::Image>>(node_, "/map_ros/depth", rmw_qos_profile_sensor_data);
+      cloud_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::msg::PointCloud2>>(node_, "/map_ros/cloud", rmw_qos_profile_sensor_data);
+
+      sync_fused_pose_ = std::make_shared<message_filters::Synchronizer<SyncPolicyFused>>(
+        SyncPolicyFused(100), *depth_sub_, *cloud_sub_, *pose_sub_);
+      sync_fused_pose_->registerCallback(std::bind(&MapROS::fusedSensorPoseCallback, this, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3));
+      sync_fused_pose_->setMaxIntervalDuration(rclcpp::Duration::from_seconds(0.2));
+    } else if (sensor_mode == "depth") {
+      RCLCPP_INFO(node_->get_logger(), "Using depth-only callback.");
+      depth_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::msg::Image>>(node_, "/map_ros/depth", rmw_qos_profile_sensor_data);
       sync_image_pose_ = std::make_shared<message_filters::Synchronizer<ApproxSyncPolicyImagePose>>(
         ApproxSyncPolicyImagePose(100), *depth_sub_, *pose_sub_);
       sync_image_pose_->registerCallback(std::bind(&MapROS::depthPoseCallback, this, std::placeholders::_1, std::placeholders::_2));
       sync_image_pose_->setMaxIntervalDuration(rclcpp::Duration::from_seconds(0.2));
-    }
-
-    if (use_lidar) {
+    } else if (sensor_mode == "lidar") {
+      RCLCPP_INFO(node_->get_logger(), "Using lidar-only callback.");
       cloud_sub_ = std::make_shared<message_filters::Subscriber<sensor_msgs::msg::PointCloud2>>(node_, "/map_ros/cloud", rmw_qos_profile_sensor_data);
       sync_cloud_pose_ = std::make_shared<message_filters::Synchronizer<ApproxSyncPolicyCloudPose>>(
         ApproxSyncPolicyCloudPose(100), *cloud_sub_, *pose_sub_);
@@ -147,6 +158,55 @@ namespace fast_planner
     }
 
     map_start_time_ = node_->now();
+
+    // Subscribers for dynamic obstacles
+    std::vector<std::string> actor_topics;
+    node_->get_parameter_or("map_ros/actor_topics", actor_topics, std::vector<std::string>());
+
+    for (size_t i = 0; i < actor_topics.size(); ++i) {
+      // Actor IDs are 1-based in the callback
+      int actor_id = i + 1;
+      auto sub = node_->create_subscription<nav_msgs::msg::Odometry>(
+        actor_topics[i], 10,
+        [this, actor_id](const nav_msgs::msg::Odometry::SharedPtr msg) { this->actorPoseCallback(msg, actor_id); });
+      actor_subs_.push_back(sub);
+    }
+
+    std::vector<std::string> bearing_topics;
+    node_->get_parameter_or("map_ros/bearing_topics", bearing_topics, std::vector<std::string>());
+
+    for (size_t i = 0; i < bearing_topics.size(); ++i) {
+      int actor_id = i + 1;
+      auto sub = node_->create_subscription<std_msgs::msg::Float64>(
+        bearing_topics[i], 10,
+        [this, actor_id](const std_msgs::msg::Float64::SharedPtr msg) {
+          this->bearingCallback(msg, actor_id);
+        });
+      bearing_subs_.push_back(sub);
+    }
+  }
+
+  void MapROS::actorPoseCallback(const nav_msgs::msg::Odometry::SharedPtr& msg, int actor_id)
+  {
+    std::string model_name = "actor_" + std::to_string(actor_id);
+    geometry_msgs::msg::Pose person_pose = msg->pose.pose;
+    geometry_msgs::msg::Twist person_twist = msg->twist.twist;
+
+    map_->updateDynamicObject(model_name, person_pose, person_twist);
+  }
+
+  void MapROS::bearingCallback(const std_msgs::msg::Float64::SharedPtr& msg, int actor_id)
+  {
+    // The bearing is in the drone's local frame. Convert it to the world frame.
+    double local_bearing = msg->data;
+    // Get yaw from the Eigen quaternion representing the drone's orientation
+    double drone_yaw = camera_q_.toRotationMatrix().eulerAngles(2, 1, 0)[0];
+    double world_bearing = local_bearing + drone_yaw;
+
+    // Pass the world bearing and the drone's current 2D position to the map
+    map_->updateBearing(actor_id, world_bearing,
+                        Eigen::Vector2d(camera_pos_.x(), camera_pos_.y()),
+                        Eigen::Vector2d(camera_vel_.x(), camera_vel_.y()));
   }
 
   void MapROS::visCallback()
@@ -211,6 +271,9 @@ namespace fast_planner
     camera_pos_(0) = pose->pose.pose.position.x;
     camera_pos_(1) = pose->pose.pose.position.y;
     camera_pos_(2) = pose->pose.pose.position.z;
+    camera_vel_(0) = pose->twist.twist.linear.x;
+    camera_vel_(1) = pose->twist.twist.linear.y;
+    camera_vel_(2) = pose->twist.twist.linear.z;
 
     if (!map_->isInMap(camera_pos_)) // exceed mapped region
       return;
@@ -427,6 +490,9 @@ namespace fast_planner
     camera_pos_(0) = pose->pose.pose.position.x;
     camera_pos_(1) = pose->pose.pose.position.y;
     camera_pos_(2) = pose->pose.pose.position.z;
+    camera_vel_(0) = pose->twist.twist.linear.x;
+    camera_vel_(1) = pose->twist.twist.linear.y;
+    camera_vel_(2) = pose->twist.twist.linear.z;
 
     if (!map_->isInMap(camera_pos_))
       return;
@@ -505,6 +571,123 @@ namespace fast_planner
     }
   }
 
+  void MapROS::fusedSensorPoseCallback(
+    const sensor_msgs::msg::Image::ConstSharedPtr& img,
+    const sensor_msgs::msg::PointCloud2::ConstSharedPtr& cloud_msg,
+    const nav_msgs::msg::Odometry::ConstSharedPtr& pose)
+  {
+    // 1. Update State (Done once for both sensors)
+    camera_pos_(0) = pose->pose.pose.position.x;
+    camera_pos_(1) = pose->pose.pose.position.y;
+    camera_pos_(2) = pose->pose.pose.position.z;
+    camera_vel_(0) = pose->twist.twist.linear.x;
+    camera_vel_(1) = pose->twist.twist.linear.y;
+    camera_vel_(2) = pose->twist.twist.linear.z;
+
+    if (!map_->isInMap(camera_pos_)) // exceed mapped region
+      return;
+
+    camera_q_ = Eigen::Quaterniond(pose->pose.pose.orientation.w, pose->pose.pose.orientation.x,
+                                   pose->pose.pose.orientation.y, pose->pose.pose.orientation.z);
+    Eigen::Matrix3d camera_r = camera_q_.toRotationMatrix();
+
+    auto t1 = node_->now();
+
+    // ---------------------------------------------------------
+    // 2. Process Depth Image
+    // ---------------------------------------------------------
+    cv_bridge::CvImagePtr cv_ptr = cv_bridge::toCvCopy(img, img->encoding);
+    if (img->encoding == sensor_msgs::image_encodings::TYPE_32FC1) {
+      (cv_ptr->image).convertTo(cv_ptr->image, CV_16UC1, k_depth_scaling_factor_);
+    }
+    cv_ptr->image.copyTo(*depth_image_);
+
+    // This populates point_cloud_ up to proj_points_cnt
+    proessDepthImage();
+
+    // Resize point_cloud_ to actual number of depth points to avoid carrying over old data
+    point_cloud_.points.resize(proj_points_cnt);
+
+    // ---------------------------------------------------------
+    // 3. Process LiDAR Pointcloud
+    // ---------------------------------------------------------
+    pcl::PointCloud<pcl::PointXYZ>::Ptr raw_cloud(new pcl::PointCloud<pcl::PointXYZ>);
+    pcl::fromROSMsg(*cloud_msg, *raw_cloud);
+
+    pcl::PointCloud<pcl::PointXYZ> cloud_world;
+    cloud_world.points.reserve(20000);
+
+    std::vector<double> beam_az, beam_hit_range;
+    if (clear_beam_misses_) {
+      buildBeamRays(raw_cloud, camera_r, cloud_world, beam_az, beam_hit_range);
+    } else {
+      for (size_t i = 0; i < raw_cloud->points.size(); i += 4) {
+        const auto& pt = raw_cloud->points[i];
+
+        if (!std::isfinite(pt.x) || !std::isfinite(pt.y) || !std::isfinite(pt.z))
+          continue;
+
+        Eigen::Vector3d pt_cur(pt.x, pt.y, pt.z);
+        double dist = pt_cur.norm();
+
+        if (dist < depth_filter_mindist_ || dist > depth_filter_maxdist_)
+          continue;
+
+        Eigen::Vector3d pt_world = camera_r * pt_cur + camera_pos_;
+
+        if (map_->isInMap(pt_world)) {
+          cloud_world.push_back(pcl::PointXYZ(pt_world(0), pt_world(1), pt_world(2)));
+        }
+      }
+    }
+
+    if (cloud_vis_pub_->get_subscription_count() > 0) {
+      sensor_msgs::msg::PointCloud2 cloud_vis_msg;
+      cloud_world.header.frame_id = frame_id_;
+      pcl::toROSMsg(cloud_world, cloud_vis_msg);
+      cloud_vis_msg.header.stamp = node_->now();
+      cloud_vis_pub_->publish(cloud_vis_msg);
+    }
+
+    // ---------------------------------------------------------
+    // 4. Merge Clouds & Update Map
+    // ---------------------------------------------------------
+    // Append LiDAR points to the (now correctly-sized) depth point cloud
+    point_cloud_.points.insert(
+      point_cloud_.points.end(),
+      cloud_world.points.begin(),
+      cloud_world.points.end());
+
+    // Single unified map update
+    map_->inputPointCloud(point_cloud_, point_cloud_.size(), camera_pos_);
+
+    // ---------------------------------------------------------
+    // 5. Post-Processing & Inflating
+    // ---------------------------------------------------------
+    if (clear_beam_misses_ && !beam_az.empty()) {
+      propagateZColumns(beam_az, beam_hit_range, camera_r);
+    }
+
+    if (local_updated_) {
+      map_->clearAndInflateLocalMap();
+      esdf_need_update_ = true;
+      local_updated_ = false;
+    }
+
+    auto t2 = node_->now();
+    double duration = (t2 - t1).seconds();
+
+    fuse_time_ += duration;
+    max_fuse_time_ = std::max(max_fuse_time_, duration);
+    fuse_num_ += 1;
+
+    if (show_occ_time_) {
+      RCLCPP_WARN(node_->get_logger(),
+                  "Fused Sensor t: cur: %lf, avg: %lf, max: %lf, Total Points: %zu",
+                  duration, fuse_time_ / fuse_num_, max_fuse_time_, point_cloud_.size());
+    }
+  }
+
   void MapROS::proessDepthImage()
   {
     proj_points_cnt = 0;
@@ -574,6 +757,7 @@ namespace fast_planner
     cloud1.is_dense = true;
     cloud1.header.frame_id = frame_id_;
     sensor_msgs::msg::PointCloud2 cloud_msg;
+    cloud_msg.header.stamp = node_->now();
     pcl::toROSMsg(cloud1, cloud_msg);
     map_all_pub_->publish(cloud_msg);
 
@@ -618,6 +802,7 @@ namespace fast_planner
     cloud1.is_dense = true;
     cloud1.header.frame_id = frame_id_;
     sensor_msgs::msg::PointCloud2 cloud_msg;
+    cloud_msg.header.stamp = node_->now();
     pcl::toROSMsg(cloud1, cloud_msg);
     map_dist_pub_->publish(cloud_msg);
   }
@@ -669,33 +854,36 @@ namespace fast_planner
   void MapROS::publishLocalMapCubeOcc()
   {
     // Visualise the local map region centred on the agent
-    if (!map_ || map_->md_->occupancy_buffer_local_.empty()) return;
-
-    const Eigen::Vector3d half_size = map_->mp_->local_map_size_ * 0.5;
-    Eigen::Vector3d local_min_d = camera_pos_ - half_size;
-    Eigen::Vector3d local_max_d = camera_pos_ + half_size;
-    Eigen::Vector3i local_min_i, local_max_i;
-    map_->posToIndex(local_min_d, local_min_i);
-    map_->posToIndex(local_max_d, local_max_i);
-    map_->boundIndex(local_min_i);
-    map_->boundIndex(local_max_i);
+    if (!map_ || map_->md_->occupancy_buffer_local_.empty())
+      return;
 
     pcl::PointXYZ pt;
     pcl::PointCloud<pcl::PointXYZ> cloud;
 
-    for (int x = local_min_i(0); x <= local_max_i(0); ++x)
-      for (int y = local_min_i(1); y <= local_max_i(1); ++y)
-        for (int z = local_min_i(2); z <= local_max_i(2); ++z)
-          if (map_->md_->occupancy_buffer_local_[map_->toAddress(x, y, z)] > map_->mp_->min_occupancy_log_) {
-            Eigen::Vector3d pos;
-            map_->indexToPos(Eigen::Vector3i(x, y, z), pos);
-            if (pos(2) > visualization_truncate_height_ || pos(2) < visualization_truncate_low_)
+    const Eigen::Vector3d local_map_origin = camera_pos_ - (map_->mp_->local_map_size_ * 0.5);
+    const Eigen::Vector3i& local_dims = map_->mp_->local_map_voxel_num_;
+    const double res = map_->mp_->resolution_;
+
+    for (int x = 0; x < local_dims(0); ++x) {
+      for (int y = 0; y < local_dims(1); ++y) {
+        for (int z = 0; z < local_dims(2); ++z) {
+          Eigen::Vector3i local_idx(x, y, z);
+          int local_adr = map_->toLocalAddress(local_idx);
+
+          if (map_->md_->occupancy_buffer_local_[local_adr] > map_->mp_->min_occupancy_log_) {
+            Eigen::Vector3d pos = local_map_origin + (local_idx.cast<double>() + 0.5 * Eigen::Vector3d::Ones()) * res;
+
+            if (pos.z() > visualization_truncate_height_ || pos.z() < visualization_truncate_low_)
               continue;
-            pt.x = pos(0);
-            pt.y = pos(1);
-            pt.z = pos(2);
+
+            pt.x = pos.x();
+            pt.y = pos.y();
+            pt.z = pos.z();
             cloud.push_back(pt);
           }
+        }
+      }
+    }
 
     cloud.width = cloud.points.size();
     cloud.height = 1;
@@ -712,33 +900,36 @@ namespace fast_planner
 
   void MapROS::publishLocalMapCubeDist()
   {
-    if (!map_ || map_->md_->distance_buffer_local_.empty()) return;
-
-    const Eigen::Vector3d half_size = map_->mp_->local_map_size_ * 0.5;
-    Eigen::Vector3d local_min_d = camera_pos_ - half_size;
-    Eigen::Vector3d local_max_d = camera_pos_ + half_size;
-    Eigen::Vector3i local_min_i, local_max_i;
-    map_->posToIndex(local_min_d, local_min_i);
-    map_->posToIndex(local_max_d, local_max_i);
-    map_->boundIndex(local_min_i);
-    map_->boundIndex(local_max_i);
+    if (!map_ || map_->md_->distance_buffer_local_.empty())
+      return;
 
     pcl::PointXYZ pt;
     pcl::PointCloud<pcl::PointXYZ> cloud;
 
-    for (int x = local_min_i(0); x <= local_max_i(0); ++x)
-      for (int y = local_min_i(1); y <= local_max_i(1); ++y)
-        for (int z = local_min_i(2); z <= local_max_i(2); ++z)
-          if (map_->md_->distance_buffer_local_[map_->toAddress(x, y, z)] < 0.30) {
-            Eigen::Vector3d pos;
-            map_->indexToPos(Eigen::Vector3i(x, y, z), pos);
-            if (pos(2) > visualization_truncate_height_ || pos(2) < visualization_truncate_low_)
+    const Eigen::Vector3d local_map_origin = camera_pos_ - (map_->mp_->local_map_size_ * 0.5);
+    const Eigen::Vector3i& local_dims = map_->mp_->local_map_voxel_num_;
+    const double res = map_->mp_->resolution_;
+
+    for (int x = 0; x < local_dims(0); ++x) {
+      for (int y = 0; y < local_dims(1); ++y) {
+        for (int z = 0; z < local_dims(2); ++z) {
+          Eigen::Vector3i local_idx(x, y, z);
+          int local_adr = map_->toLocalAddress(local_idx);
+
+          if (map_->md_->distance_buffer_local_[local_adr] < 0.30) {
+            Eigen::Vector3d pos = local_map_origin + (local_idx.cast<double>() + 0.5 * Eigen::Vector3d::Ones()) * res;
+
+            if (pos.z() > visualization_truncate_height_ || pos.z() < visualization_truncate_low_)
               continue;
-            pt.x = pos(0);
-            pt.y = pos(1);
-            pt.z = pos(2);
+
+            pt.x = pos.x();
+            pt.y = pos.y();
+            pt.z = pos.z();
             cloud.push_back(pt);
           }
+        }
+      }
+    }
 
     cloud.width = cloud.points.size();
     cloud.height = 1;

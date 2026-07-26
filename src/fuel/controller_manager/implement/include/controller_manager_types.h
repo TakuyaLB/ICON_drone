@@ -1,6 +1,8 @@
 #pragma once
 
 // convenience
+#define RCLCPP_DEBUG_NODE(...) \
+  RCLCPP_DEBUG(node_->get_logger(), __VA_ARGS__)
 #define RCLCPP_INFO_NODE(...) \
   RCLCPP_INFO(node_->get_logger(), __VA_ARGS__)
 #define RCLCPP_INFO_STREAM_NODE(...) \
@@ -20,7 +22,7 @@ namespace ctrl_manager
     IDLE,
     NEW_TARGET,
     EXECUTING,
-    SAFETY_HOVERING,
+    TASK_COMPLETE,
     LANDING
   };
 

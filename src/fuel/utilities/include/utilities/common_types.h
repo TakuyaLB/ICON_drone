@@ -22,12 +22,11 @@ namespace utilities
   };
 
   struct SysParams {
-    double g;          // gravitational acceleration
-    double agent_mass; // [kg]
-    double agent_size; // [m]
-    // The agent radius is folded into sdf_map/obstacles_inflation, so every static collision check uses getDistance(p) > static_safety_margin
-    double static_safety_margin; // [m]
-    double max_thrust;           // [N]
+    double g;             // gravitational acceleration
+    double agent_mass;    // [kg]
+    double agent_size;    // [m]
+    double escape_margin; // [m]
+    double max_thrust;    // [N]
     int state_dim;
     int ctrl_input_dim;
     int state_ctrl_input_dim; // state_dim + ctrl_input_dim
@@ -63,6 +62,8 @@ namespace utilities
     Eigen::VectorXd decision_var_init; // initial decision varaible for the first time step
     Eigen::MatrixXd Q_matrix;          // stage cost for the state
     Eigen::MatrixXd R_matrix;          // stage cost for the control input
+    Eigen::MatrixXd Q_LQR;
+    Eigen::MatrixXd R_LQR;
     // K_matrices are the LQR gain matrices (one for each equilibrium yaw we choose)
     // and K_matrix is just K_matrices[0];
     // P_matrices and P_matrix are similar, except they are terminal cost matrices
@@ -130,7 +131,9 @@ namespace utilities
     bool use_local_map;                     // if false, skip local planning and use global path directly
     double target_reached_tolerance;        // if within the tolerance, the target is considered reached
     bool latch_target_until_reached;        // true: hold a viewpoint until reached, then re-target to the latest; false: always follow the latest viewpoint
-    double latch_release_timeout_s;         // release a latched target after this long with no successful global plan (s)
+    double latch_release_timeout_s;         // release a latched target after this long with no progress toward it (s)
+    double latch_progress_epsilon_m;        // min closing distance that counts as progress (m)
+    double latch_progress_epsilon_rad;      // min heading closure that counts as progress (rad)
     double travelled_traj_plot_min_spacing; // min distance between recorded travelled-trajectory points (m)
     int travelled_traj_plot_max_points;     // cap on travelled-trajectory length (points)
     double travelled_traj_vis_freq;         // how often the whole trail is republished (Hz)

@@ -15,7 +15,7 @@ Astar::Astar(const utilities::AllParams& params, const std::shared_ptr<VoxelMap>
   max_search_time_ = params.path_planner_params.astar_max_search_time;
   allocate_num_ = params.path_planner_params.astar_allocate_num;
   dyna_obs_clearance_radius_ = params.path_planner_params.dyna_obs_clearance_radius;
-  safety_margin_ = params.sys_params.static_safety_margin; // agent_size folded into obstacles_inflation
+  safety_margin_ = params.sys_params.escape_margin;
   astar_clearance_weight_ = params.path_planner_params.astar_clearance_weight;
   astar_clearance_cap_ = params.path_planner_params.astar_clearance_cap;
   astar_clearance_decay_rate_ = params.path_planner_params.astar_clearance_decay_rate;
@@ -50,8 +50,10 @@ void Astar::setResolution(const double& res)
   this->inv_resolution_ = 1.0 / resolution_;
 }
 
-utilities::PlanResult Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt, std::vector<Eigen::Vector3d> dyna_obstacles, std::vector<Eigen::Vector3d>& path)
+utilities::PlanResult Astar::search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt, std::vector<Eigen::Vector3d> dyna_obstacles, std::vector<Eigen::Vector3d>& path, double margin_override, double stop_at_clearance)
 {
+  const bool escape_mode = stop_at_clearance >= 0.0;
+  const double margin = (margin_override >= 0.0) ? margin_override : safety_margin_;
   reset();
   path.clear();
 
@@ -77,12 +79,22 @@ utilities::PlanResult Astar::search(const Eigen::Vector3d& start_pt, const Eigen
   /* ---------- search loop ---------- */
   while (!open_set_.empty()) {
     cur_node = open_set_.top();
-    bool reach_end = abs(cur_node->index(0) - end_index(0)) <= 1 &&
-                     abs(cur_node->index(1) - end_index(1)) <= 1 && abs(cur_node->index(2) - end_index(2)) <= 1;
-    if (reach_end) {
-      backtrack(cur_node, end_pt);
-      path = getPath();
-      return utilities::PlanResult::Success;
+
+    // Escape mode: any node clear enough will do, so stop at the first one popped.
+    if (escape_mode) {
+      if (cur_node->parent != NULL && map_->getDistance(cur_node->position) > stop_at_clearance) {
+        backtrack(cur_node->parent, cur_node->position);
+        path = getPath();
+        return utilities::PlanResult::Success;
+      }
+    } else {
+      bool reach_end = abs(cur_node->index(0) - end_index(0)) <= 1 &&
+                       abs(cur_node->index(1) - end_index(1)) <= 1 && abs(cur_node->index(2) - end_index(2)) <= 1;
+      if (reach_end) {
+        backtrack(cur_node, end_pt);
+        path = getPath();
+        return utilities::PlanResult::Success;
+      }
     }
 
     // Early termination if time up
@@ -108,7 +120,7 @@ utilities::PlanResult Astar::search(const Eigen::Vector3d& start_pt, const Eigen
             continue;
           nbr_pos = cur_pos + step;
           // Check safety using distance-based validation
-          if (!map_->isClear(nbr_pos, safety_margin_))
+          if (!map_->isClear(nbr_pos, margin))
             continue;
 
           bool safe = true;
@@ -117,7 +129,7 @@ utilities::PlanResult Astar::search(const Eigen::Vector3d& start_pt, const Eigen
           dir.normalize();
           for (double l = 0.1; l < len; l += 0.1) {
             Vector3d ckpt = cur_pos + l * dir;
-            if (!map_->isClear(ckpt, safety_margin_)) {
+            if (!map_->isClear(ckpt, margin)) {
               safe = false;
               break;
             }
@@ -273,4 +285,3 @@ void Astar::posToIndex(const Eigen::Vector3d& pt, Eigen::Vector3i& idx)
 {
   idx = ((pt - origin_) * inv_resolution_).array().floor().cast<int>();
 }
-

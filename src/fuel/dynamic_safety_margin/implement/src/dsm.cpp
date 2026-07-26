@@ -13,12 +13,31 @@ DSM::DSM(const utilities::AllParams& params, const std::shared_ptr<VoxelMap> vox
   scale_factor_thrust_(params.governor_params.scale_factor_thrust),
   scale_factor_obstacle_(params.governor_params.scale_factor_obstacle),
   scale_factor_angular_rate_(params.governor_params.scale_factor_angular_rate),
+  K_matrices_(params.MPC_params.K_matrices),
+  P_matrices_(params.MPC_params.P_matrices),
+  equilib_yaw_interval_(params.sys_params.equilib_yaw_interval),
   K_matrix_(params.MPC_params.K_matrix),
   P_matrix_(params.MPC_params.P_matrix),
   dynamic_obstacle_size_(params.tunning_params.dynamic_obs_inflation[0]),
   voxel_map_ptr_(voxel_map_ptr),
   logger_(logger)
 {
+  P_matrices_inv_.reserve(P_matrices_.size());
+  for (const auto& P : P_matrices_)
+    P_matrices_inv_.push_back(P.inverse());
+  selectGains(0.0);
+}
+
+// Mirrors MPCCasadi::selectSystemMatrices so both pick the same bin for a given yaw.
+void DSM::selectGains(double yaw)
+{
+  if (P_matrices_.empty()) return; // fall back to the constructor-provided bin 0
+  if (yaw < 0) yaw += 2 * M_PI;
+  size_t idx = std::lround(yaw / equilib_yaw_interval_);
+  if (idx >= P_matrices_.size()) idx = 0;
+  K_matrix_ = K_matrices_[idx];
+  P_matrix_ = P_matrices_[idx];
+  P_matrix_inv_ = P_matrices_inv_[idx];
 }
 
 /**
@@ -35,6 +54,7 @@ double DSM::getDSM(const Eigen::VectorXd& current_state,
 
   current_state_ = current_state;
   ref_state_ = ref_state;
+  selectGains(ref_state(8));
 
   // RCLCPP_INFO(logger_, "Current state: %.3f, %.3f, %0.3f, %0.3f, %.3f, %0.3f, %0.3f, %.3f, %0.3f ", current_state(0), current_state(1), current_state(2), current_state(3), current_state(4), current_state(5), current_state(6), current_state(7), current_state(8));
   // RCLCPP_INFO(logger_, "Reference state: %.3f, %.3f, %0.3f, %0.3f, %.3f, %0.3f, %0.3f, %.3f, %0.3f ", ref_state(0), ref_state(1), ref_state(2), ref_state(3), ref_state(4), ref_state(5), ref_state(6), ref_state(7), ref_state(8));
@@ -68,6 +88,7 @@ double DSM::getLyapunovThreshold(const Eigen::VectorXd& current_state,
 {
   current_state_ = current_state;
   ref_state_ = ref_state;
+  selectGains(ref_state(8));
   double DSM_thrust = scale_factor_thrust_ * thrustThreshold();
   std::vector<Eigen::Vector3d> dynamic_obstacles(0);
   double DSM_obstacle = scale_factor_obstacle_ * obstacleThreshold(dynamic_obstacles);
@@ -256,8 +277,8 @@ double DSM::sfcThreshold() const
 
   if (best_idx < 0) {
     static rclcpp::Clock steady_clock(RCL_STEADY_TIME);
-    RCLCPP_WARN_THROTTLE(logger_, steady_clock, 2000,
-                         "[DSM] ref_pos not inside any SFC box, governor stop");
+    RCLCPP_DEBUG_THROTTLE(logger_, steady_clock, 2000,
+                          "[DSM] ref_pos not inside any SFC box (result discarded by getDSM)");
     return 0.0;
   }
 
@@ -340,6 +361,6 @@ std::vector<std::pair<Eigen::VectorXd, double>> DSM::buildBoxPolyhedral(const Ei
 double DSM::lyapunovThreshold(const double& d, const Eigen::VectorXd& c) const
 {
   double numerator = std::pow(-c.transpose() * ref_state_ + d, 2);
-  double denominator = c.transpose() * P_matrix_.inverse() * c;
+  double denominator = c.transpose() * P_matrix_inv_ * c;
   return numerator / denominator;
 }

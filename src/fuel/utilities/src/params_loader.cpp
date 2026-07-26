@@ -35,6 +35,8 @@ namespace utilities
     params.tunning_params.target_reached_tolerance = node->get_parameter("target_reached_tolerance").as_double();
     params.tunning_params.latch_target_until_reached = node->get_parameter("latch_target_until_reached").as_bool();
     params.tunning_params.latch_release_timeout_s = node->get_parameter("latch_release_timeout_s").as_double();
+    params.tunning_params.latch_progress_epsilon_m = node->get_parameter("latch_progress_epsilon_m").as_double();
+    params.tunning_params.latch_progress_epsilon_rad = node->get_parameter("latch_progress_epsilon_rad").as_double();
     params.tunning_params.travelled_traj_plot_min_spacing = node->get_parameter("travelled_traj_plot_min_spacing").as_double();
     params.tunning_params.travelled_traj_plot_max_points = static_cast<int>(node->get_parameter("travelled_traj_plot_max_points").as_int());
     params.tunning_params.travelled_traj_vis_freq = node->get_parameter("travelled_traj_vis_freq").as_double();
@@ -68,7 +70,7 @@ namespace utilities
       params.sys_params.agent_mass = node->get_parameter("agent_mass").as_double();
     }
     params.sys_params.agent_size = node->get_parameter("agent_size").as_double();
-    params.sys_params.static_safety_margin = node->get_parameter("static_safety_margin").as_double();
+    params.sys_params.escape_margin = node->get_parameter("escape_margin").as_double();
     params.sys_params.max_thrust = node->get_parameter("max_thrust").as_double();
     params.sys_params.state_dim = static_cast<int>(node->get_parameter("state_dim").as_int());
     params.sys_params.ctrl_input_dim = static_cast<int>(node->get_parameter("ctrl_input_dim").as_int());
@@ -149,6 +151,8 @@ namespace utilities
   {
     params.MPC_params.Q_matrix = getVectorParam(node, "Q_MPC_diagonal").asDiagonal();
     params.MPC_params.R_matrix = getVectorParam(node, "R_MPC_diagonal").asDiagonal();
+    params.MPC_params.Q_LQR = getVectorParam(node, "Q_LQR_diagonal").asDiagonal();
+    params.MPC_params.R_LQR = getVectorParam(node, "R_LQR_diagonal").asDiagonal();
     params.MPC_params.repulsion_weight = node->get_parameter("repulsion_weight").as_double();
     params.MPC_params.repulsion_threshold = node->get_parameter("repulsion_threshold").as_double();
     params.MPC_params.repulsion_alpha = node->get_parameter("repulsion_alpha").as_double();
@@ -169,8 +173,8 @@ namespace utilities
       std::tie(params.MPC_params.P_matrices[i], params.MPC_params.K_matrices[i]) =
         solveLQR(params.sys_params.A_matrices[i],
                  params.sys_params.B_matrices[i],
-                 params.MPC_params.Q_matrix,
-                 params.MPC_params.R_matrix,
+                 params.MPC_params.Q_LQR,
+                 params.MPC_params.R_LQR,
                  state_dim);
     }
     params.MPC_params.P_matrix = params.MPC_params.P_matrices[0];

@@ -21,7 +21,7 @@ namespace fast_planner
   public:
     Eigen::Vector3i index;
     Eigen::Vector3d position;
-    double g_score, f_score;
+    double g_score, f_score, distance;
     Node* parent;
 
     /* -------------------- */
@@ -29,7 +29,7 @@ namespace fast_planner
     {
       parent = NULL;
     }
-    ~Node(){};
+    ~Node() {};
   };
   typedef Node* NodePtr;
 
@@ -56,6 +56,8 @@ namespace fast_planner
     void init(const std::shared_ptr<rclcpp::Node>& nh, const EDTEnvironment::Ptr& env);
     void reset();
     int search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt);
+    int search_dyn(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt);
+
     void setResolution(const double& res);
     static double pathLength(const std::vector<Eigen::Vector3d>& path);
 
@@ -86,7 +88,10 @@ namespace fast_planner
 
     // parameter
     double margin_;
+    double exploration_safety_margin_ = 0.0;
     int allocate_num_;
+    double max_vel_;
+    double time_step_;
     double tie_breaker_;
     double resolution_, inv_resolution_;
     Eigen::Vector3d map_size_3d_, origin_;

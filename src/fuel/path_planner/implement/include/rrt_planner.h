@@ -21,6 +21,7 @@ public:
   /// @param use_rrt_star  If true, use RRT*; otherwise use plain RRT.
   /// @param dyna_obstacles  Optional list of dynamic obstacle positions to treat as occupied.
   /// @param max_solve_time_override
+  /// @param margin_override  If >= 0, the static-obstacle clearance to use instead of safety_margin_ for this call (escape mode passes 0).
   /// @param[out] path  The resulting waypoint path (start → goal order), only written on Success.
   /// @return why the search ended
   utilities::PlanResult search(const Eigen::Vector3d& start_pt,
@@ -28,7 +29,8 @@ public:
                                bool use_rrt_star,
                                std::vector<Eigen::Vector3d>& path,
                                const std::vector<Eigen::Vector3d>& dyna_obstacles = {},
-                               double max_solve_time_override = -1.0);
+                               double max_solve_time_override = -1.0,
+                               double margin_override = -1.0);
 
 private:
   /// OMPL state-validity checker that queries both the voxel map and any

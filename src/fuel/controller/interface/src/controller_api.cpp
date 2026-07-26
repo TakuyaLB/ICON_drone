@@ -35,10 +35,21 @@ Controller::getMPCCommand(const Eigen::VectorXd& current_state,
   const bool build_over = build_ms > build_budget_ms_;
   const bool ipopt_over = ipopt_ms > timeout_ms_;
 
-  if (result != utilities::PlanResult::Success || build_over || ipopt_over) {
-    const char* reason = (result == utilities::PlanResult::Success)
-                           ? "timeout"
-                           : utilities::toString(result);
+  // if (result != utilities::PlanResult::Success || build_over || ipopt_over) // also check for build timeout
+  if (result != utilities::PlanResult::Success || ipopt_over) {
+    const bool solve_over = ipopt_over || result == utilities::PlanResult::Timeout;
+
+    const char* reason;
+    if (result == utilities::PlanResult::InternalError && !solve_over)
+      reason = MPCCasadi_ptr_->lastStatus().c_str();
+    else if (result != utilities::PlanResult::Success && !solve_over)
+      reason = utilities::toString(result);
+    else if (solve_over && build_over)
+      reason = "build+ipopt timeout";
+    else if (solve_over)
+      reason = "ipopt timeout";
+    else if (build_over)
+      reason = "build timeout";
     RCLCPP_WARN_THROTTLE(logger_, *clock_, log_throttle_ms_,
                          "[Controller] FAIL: mpc %s | build %.1f/%.1f, ipopt %.1f/%.1f",
                          reason, build_ms, build_budget_ms_, ipopt_ms, timeout_ms_);
