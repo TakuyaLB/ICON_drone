@@ -47,7 +47,7 @@ namespace utilities
     params.tunning_params.timeout_sfc_ms = node->get_parameter("timeout_sfc_ms").as_double();
     params.tunning_params.timeout_governor_ms = node->get_parameter("timeout_governor_ms").as_double();
     params.tunning_params.timeout_controller_ms = node->get_parameter("timeout_controller_ms").as_double();
-    params.tunning_params.timeout_controller_build_ms = node->get_parameter("timeout_controller_build_ms").as_double();
+    params.tunning_params.timeout_controller_total_ms = node->get_parameter("timeout_controller_total_ms").as_double();
     params.tunning_params.max_poll_failures = static_cast<int>(node->get_parameter("max_poll_failures").as_int());
     params.tunning_params.dynamic_obs_inflation = getVectorParam(node, "dynamic_obs_inflation");
     params.tunning_params.global_planner_choice = node->get_parameter("global_planner_choice").as_string();

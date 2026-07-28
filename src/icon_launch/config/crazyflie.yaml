@@ -36,7 +36,7 @@ timeout_local_planner_ms: 5.0
 timeout_sfc_ms: 2.0                     # [CF] 10.0 → 2.0 (smaller map)
 timeout_governor_ms: 2.0
 timeout_controller_ms: 30.0            # MPC solve (ipopt max_wall_time) budget (ms)
-timeout_controller_build_ms: 30.0      # MPC solver rebuild (build) budget (ms)
+timeout_controller_total_ms: 40.0
 max_poll_failures: 5
 dynamic_obs_inflation: [0.15, 0.15, 0.5]  # [CF] smaller drone: 0.3 → 0.15
 global_planner_choice: "rrt"

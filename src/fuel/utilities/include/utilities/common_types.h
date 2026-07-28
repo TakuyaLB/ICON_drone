@@ -144,7 +144,7 @@ namespace utilities
     double timeout_sfc_ms;                  // max wall-clock budget for SFC generation per replan (ms)
     double timeout_governor_ms;             // max wall-clock budget for governor per control loop (ms)
     double timeout_controller_ms;           // max wall-clock budget for the MPC solve (ipopt max_wall_time) per control loop (ms)
-    double timeout_controller_build_ms;     // max wall-clock budget for the MPC solver rebuild (build) per control loop (ms)
+    double timeout_controller_total_ms;
     int max_poll_failures;                  // max consecutive poll failures before reporting stale map
     bool use_FUEL;                          // whether to use FUEL high level command for PX4 (next_viewpoint)
     Eigen::VectorXd dynamic_obs_inflation;  // dynamic obstacle inflation radius [m]

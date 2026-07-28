@@ -1,5 +1,6 @@
 #include "mpc_casadi.h"
 #include <chrono>
+#include <cmath>
 
 // kind of ironic that the constructor is the largest function in this class;
 // trivia: did you know that the first OOP language was called Simula?
@@ -16,8 +17,6 @@ MPCCasadi::MPCCasadi(const utilities::AllParams& params,
   decision_var_dim_(params.MPC_params.decision_var_dim),
   num_constraints_(params.constraints.num_constraints),
   constraint_vec_size_(N_ + 3),
-  SSC_start_idx_(N_ + 1 + state_dim_), // SSC stands for state-space constraint
-  TSC_idx_(N_),                        // TSC stands for terminal set constraint
   zero_threshold_(params.tunning_params.zero_threshold),
   equilib_yaw_interval_(params.sys_params.equilib_yaw_interval),
   agent_size_(params.sys_params.agent_size),
@@ -32,13 +31,10 @@ MPCCasadi::MPCCasadi(const utilities::AllParams& params,
   predicted_ctrl_inputs_(casadi::SX::sym("mu", ctrl_input_dim_, N_)),
   prev_optimal_solution_(eigenToCasadi(params.MPC_params.decision_var_init))
 {
-  casadi::SX current_state = casadi::SX::sym("x", state_dim_);
-  casadi::SX ref_state = casadi::SX::sym("xr", state_dim_);
-
   initSys(params);
-  initConstr(current_state, ref_state);
   initSolverArgs(params);
-  initNLPAndSolverOptions(current_state, ref_state, params.tunning_params.timeout_controller_ms / 1000.0);
+  initSolverOptions(params.tunning_params.timeout_controller_ms / 1000.0);
+  buildSolverFromMapParams();
 }
 
 // outputs the control input, the predicted trajectory, and the solve status
@@ -55,15 +51,20 @@ MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
   // TODO get the Lyapunov threshold computation to work
 
   // --- OPTIMIZATIONS FOR EFFICIENCY ---
-  // TODO try using FATROP as the solver; you can do this by simply changing "ipopt" to "fatrop"
+  // TODO try using FATROP as the solver; NOTE: fatrop is NOT compiled into the CasADi at
+  // /usr/local, so swapping "ipopt" for "fatrop" throws at runtime until CasADi is rebuilt
+  // TODO try sqpmethod + qrqp: measured ~2x faster than ipopt on this NLP, and it satisfies
+  // the constraints to machine precision instead of to a barrier tolerance
   // TODO try using casadi::MX for the symbolics instead of casadi::SX; NOTE: the decision variable
   // it as being "not purely symbolic"
   // TODO try removing the terminal state, and instead use A * xi_{N-1} + B * mu_{N-1} as a replacement
   // TODO try removing the current state from the decision variable, which would reduce 9 dimensions
   // from the optimization problem and potentially increase performance
-  // TODO replace local variables with member variables to reduce memory allocation overhead
+  // TODO warm start from the previous solution (POSS below) plus lam_g0/lam_x0; now that the
+  // solver persists across cycles this is finally possible
 
-  const auto t_build_start = std::chrono::steady_clock::now();
+  const auto t_prep_start = std::chrono::steady_clock::now();
+  last_build_ms_ = 0.0;
 
   MPC_safety_margin_ = safety_margin;
   repulsion_weight_ = repulsion_weight; // updated at runtime (0 during init, configured value after init)
@@ -71,18 +72,28 @@ MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
   casadi::DM current_state_casadi = eigenToCasadi(current_state);
   const size_t terminal_idx = selectSystemMatrices(ref_state(8));
 
-  casadi::Function SDF = getSDFMap();
-  setObstacleAvoidanceConstr(SDF);
-  setStateSpaceConstr(current_state, ref_state);
-  setTerminalConstr(current_state, ref_state, ref_state_casadi, terminal_idx);
+  // refreshes the sliding-window origin; the solver itself was built in the constructor, so this only ever rebuilds if the map parameters were missing back then
+  if (!ensureSolver()) {
+    last_prep_ms_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_prep_start).count() * 1000.0 - last_build_ms_;
+    last_solve_ms_ = 0.0;
+    last_status_ = "No_Map";
+    return {Eigen::VectorXd::Zero(ctrl_input_dim_), {}, utilities::PlanResult::InternalError};
+  }
 
-  // update the constraints, cost and solver
-  MPC_NLP_["g"] = constraints_;
-  MPC_NLP_["f"] = stage_cost_ + getTerminalCost(terminal_idx) + getRepulsionCost(SDF);
-  casadi::Function solver = casadi::nlpsol("solver", "ipopt", MPC_NLP_, solver_options_);
+  std::vector<double> SDF_coeffs;
+  if (!voxel_map_ptr_->rowMajorToColumnMajor(SDF_coeffs) || static_cast<int>(SDF_coeffs.size()) != SDF_coeff_count_) {
+    RCLCPP_WARN_THROTTLE(logger_, clock_, 1000,
+                         "[MPC] SDF buffer is %zu values but the solver expects %d, using a zero "
+                         "SDF for this cycle",
+                         SDF_coeffs.size(), SDF_coeff_count_);
+    SDF_coeffs.assign(SDF_coeff_count_, 0.0);
+  }
 
-  // pass the current state and reference state along and compute the initial guess
-  solver_args_["p"] = casadi::DM::vertcat({current_state_casadi, ref_state_casadi});
+  const double lyapunov_threshold = DSM_ptr_->getLyapunovThreshold(current_state, ref_state);
+  solver_args_["p"] = packParams(current_state, ref_state, current_state_casadi, ref_state_casadi,
+                                 lyapunov_threshold, terminal_idx, SDF_coeffs);
+
+  // compute the initial guess
   // solver_args_["x0"] = POSS(current_state_casadi, ref_state_casadi); // !!! NOT POSS
   std::vector<casadi::DM> init_guess_vec;
   init_guess_vec.reserve(2 * N_ + 1);
@@ -95,9 +106,10 @@ MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
 
   // OPTIMIZATION!
   const auto t_solve_start = std::chrono::steady_clock::now();
-  casadi::DMDict solver_output = solver(solver_args_);
+  casadi::DMDict solver_output = solver_(solver_args_);
   const auto t_solve_end = std::chrono::steady_clock::now();
-  last_build_ms_ = std::chrono::duration<double>(t_solve_start - t_build_start).count() * 1000.0;
+  last_prep_ms_ =
+    std::chrono::duration<double>(t_solve_start - t_prep_start).count() * 1000.0 - last_build_ms_;
   last_solve_ms_ = std::chrono::duration<double>(t_solve_end - t_solve_start).count() * 1000.0;
   casadi::DM optimal_solution = solver_output["x"];
   prev_optimal_solution_ = optimal_solution; // store the result for next time
@@ -114,7 +126,7 @@ MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
     predicted_traj.push_back(casadiToEigen(pos_and_yaw));
   }
 
-  casadi::Dict stats = solver.stats();
+  casadi::Dict stats = solver_.stats();
   const std::string return_status = stats["return_status"].get_str();
   last_status_ = return_status;
   utilities::PlanResult status;
@@ -171,35 +183,6 @@ void MPCCasadi::initSys(const utilities::AllParams& params)
                              ") does not match A/B count (" + std::to_string(A_.size()) + ")");
 }
 
-// initialize constraints;
-// format: [SDF/obstacles, terminal set, initial condition, state-space model]
-void MPCCasadi::initConstr(const casadi::SX& current_state, const casadi::SX& ref_state)
-{
-  std::vector<casadi::SX> constraint_vec;
-  constraint_vec.reserve(constraint_vec_size_);
-
-  // placeholder for the obstacle avoidance constraints;
-  // using the parametric version casadi::interpolant makes the program run slower than a rock
-  constraint_vec.push_back(casadi::SX::zeros(N_));
-
-  // placeholder for the terminal set constraint
-  constraint_vec.push_back(0.0);
-
-  // initial condition
-  casadi::SX initial_state = predicted_states_(casadi::Slice(), 0);
-  constraint_vec.push_back(initial_state - current_state);
-
-  // placeholder for state-space model constraints
-  for (int i = 0; i < N_; i++) {
-    casadi::SX next_predicted_state =
-      casadi::SX::mtimes(A_[0], predicted_states_(casadi::Slice(), i)) +
-      casadi::SX::mtimes(B_[0], predicted_ctrl_inputs_(casadi::Slice(), i));
-    constraint_vec.push_back(predicted_states_(casadi::Slice(), i + 1) - next_predicted_state);
-  }
-
-  constraints_ = casadi::SX::vertcat(constraint_vec);
-}
-
 // initialize solver_args_, which is really just specifying the upper
 // and lower bounds of the decision variable and the constraints
 void MPCCasadi::initSolverArgs(const utilities::AllParams& params)
@@ -229,20 +212,201 @@ void MPCCasadi::initSolverArgs(const utilities::AllParams& params)
   solver_args_["ubg"] = constraints_upper_bound;
 }
 
-// initialize MPC_NLP_ and solver_options_
-void MPCCasadi::initNLPAndSolverOptions(const casadi::SX& current_state,
-                                        const casadi::SX& ref_state,
-                                        double MPC_max_time)
+void MPCCasadi::initSolverOptions(double MPC_max_time)
 {
-  // the NLP and solver options
-  MPC_NLP_["x"] = getDecisionVar();
-  ref_state_sym_ = ref_state;
-  stage_cost_ = getStageCost(ref_state);
-  MPC_NLP_["f"] = stage_cost_ + getTerminalCost(0); // replaced every cycle in getMPCCommand
-  MPC_NLP_["p"] = casadi::SX::vertcat({current_state, ref_state});
   solver_options_["ipopt.print_level"] = 2; // IPOPT-specific option
   solver_options_["ipopt.max_wall_time"] = MPC_max_time;
   solver_options_["print_time"] = false;
+}
+
+void MPCCasadi::buildSolverFromMapParams()
+{
+  SDF_resolution_ = voxel_map_ptr_->getResolution();
+  const Eigen::Vector3d local_map_size = voxel_map_ptr_->getLocalMapSize();
+  if (SDF_resolution_ <= 0.0 || local_map_size.minCoeff() <= 0.0) {
+    RCLCPP_WARN(logger_,
+                "[MPC] Local map parameters unavailable at construction (resolution %.3f, size "
+                "%.2fx%.2fx%.2f) — deferring the solver build to the first control cycle, which "
+                "will overrun the control period once",
+                SDF_resolution_, local_map_size(0), local_map_size(1), local_map_size(2));
+    return;
+  }
+
+  // must match SDFMap's local_map_voxel_num_ = ceil(local_map_size_ / resolution_)
+  std::vector<int> dims(3);
+  for (int dim = 0; dim < 3; dim++)
+    dims[dim] = static_cast<int>(std::ceil(local_map_size(dim) / SDF_resolution_));
+  buildSolver(dims);
+}
+
+// refreshes the sliding-window origin and makes sure a solver exists for the current dimensions
+bool MPCCasadi::ensureSolver()
+{
+  if (!voxel_map_ptr_->getSDFGridLayout(SDF_layout_)) {
+    RCLCPP_WARN_THROTTLE(logger_, clock_, 1000, "[MPC] Local map unavailable, no SDF grid layout");
+    return false;
+  }
+  for (int dim = 0; dim < 3; dim++)
+    SDF_origin_(dim) = SDF_layout_[dim].front();
+  SDF_resolution_ = voxel_map_ptr_->getResolution();
+  if (SDF_resolution_ <= 0.0) {
+    RCLCPP_ERROR_THROTTLE(logger_, clock_, 1000,
+                          "[MPC] Non-positive map resolution (%f), cannot map positions to the SDF grid",
+                          SDF_resolution_);
+    return false;
+  }
+
+  std::vector<int> dims(3);
+  for (int dim = 0; dim < 3; dim++)
+    dims[dim] = static_cast<int>(SDF_layout_[dim].size());
+
+  if (!solver_built_) {
+    buildSolver(dims);
+  } else if (dims != SDF_dims_) {
+    RCLCPP_WARN(logger_, "[MPC] Local map dimensions changed %dx%dx%d -> %dx%dx%d, rebuilding solver",
+                SDF_dims_[0], SDF_dims_[1], SDF_dims_[2], dims[0], dims[1], dims[2]);
+    buildSolver(dims);
+  }
+  return true;
+}
+
+void MPCCasadi::buildSolver(const std::vector<int>& SDF_dims)
+{
+  const auto t_start = std::chrono::steady_clock::now();
+
+  SDF_dims_ = SDF_dims;
+  SDF_coeff_count_ = SDF_dims[0] * SDF_dims[1] * SDF_dims[2];
+
+  casadi::SX current_state_sym = casadi::SX::sym("x", state_dim_);
+  casadi::SX ref_state_sym = casadi::SX::sym("xr", state_dim_);
+  casadi::SX safety_margin_sym = casadi::SX::sym("margin");
+  casadi::SX lyapunov_threshold_sym = casadi::SX::sym("lyap_thr");
+  casadi::SX repulsion_weight_sym = casadi::SX::sym("w_rep");
+  casadi::SX SDF_origin_sym = casadi::SX::sym("sdf_origin", 3);
+  casadi::SX A_sym = casadi::SX::sym("A", state_dim_, state_dim_ * N_);
+  casadi::SX B_sym = casadi::SX::sym("B", state_dim_, ctrl_input_dim_ * N_);
+  casadi::SX P_sym = casadi::SX::sym("P", state_dim_, state_dim_);
+  casadi::SX SDF_coeffs_sym = casadi::SX::sym("sdf", SDF_coeff_count_);
+
+  std::vector<std::vector<double>> index_grid(3);
+  for (int dim = 0; dim < 3; dim++) {
+    index_grid[dim].resize(SDF_dims[dim]);
+    for (int i = 0; i < SDF_dims[dim]; i++)
+      index_grid[dim][i] = i;
+  }
+  casadi::Dict interp_options;
+  interp_options["lookup_mode"] = std::vector<std::string>{"exact", "exact", "exact"};
+  casadi::Function SDF = // parametric version of casadi::interpolant
+    casadi::interpolant("SDF_repulsion", "linear", index_grid, 1, interp_options);
+
+  // one SDF evaluation per predicted node, shared by the obstacle constraint and the repulsion cost
+  std::vector<casadi::SX> SDF_at_node(N_ + 1);
+  for (int i = 0; i <= N_; i++) {
+    casadi::SX grid_coord =
+      (predicted_states_(casadi::Slice(0, 3), i) - SDF_origin_sym) / SDF_resolution_;
+    SDF_at_node[i] = SDF(std::vector<casadi::SX>{grid_coord, SDF_coeffs_sym})[0];
+  }
+
+  // --- constraints: [SDF/obstacles, terminal set, initial condition, state-space model] ---
+  std::vector<casadi::SX> constraint_vec;
+  constraint_vec.reserve(constraint_vec_size_);
+
+  casadi::SX obstacle_constr = casadi::SX::zeros(N_);
+  for (int i = 0; i < N_; i++)
+    obstacle_constr(i) = SDF_at_node[i] - safety_margin_sym; // agent_size folded into obstacles_inflation
+  constraint_vec.push_back(obstacle_constr);
+
+  casadi::SX terminal_state_err = predicted_states_(casadi::Slice(), N_) - ref_state_sym;
+  casadi::SX lyapunov_value =
+    casadi::SX::mtimes({terminal_state_err.T(), P_sym, terminal_state_err});
+  constraint_vec.push_back(lyapunov_threshold_sym - lyapunov_value);
+
+  constraint_vec.push_back(predicted_states_(casadi::Slice(), 0) - current_state_sym);
+
+  // the per-timestep A/B are selected by yaw in packParams and arrive here as parameters,
+  // so yaw scheduling costs a rebuild no longer
+  for (int i = 0; i < N_; i++) {
+    casadi::SX A_i = A_sym(casadi::Slice(), casadi::Slice(state_dim_ * i, state_dim_ * (i + 1)));
+    casadi::SX B_i =
+      B_sym(casadi::Slice(), casadi::Slice(ctrl_input_dim_ * i, ctrl_input_dim_ * (i + 1)));
+    constraint_vec.push_back(predicted_states_(casadi::Slice(), i + 1) -
+                             casadi::SX::mtimes(A_i, predicted_states_(casadi::Slice(), i)) -
+                             casadi::SX::mtimes(B_i, predicted_ctrl_inputs_(casadi::Slice(), i)));
+  }
+
+  // --- cost: stage + terminal + repulsion ---
+  casadi::SX cost = getStageCost(ref_state_sym);
+  cost += casadi::SX::mtimes({terminal_state_err.T(), P_sym, terminal_state_err});
+  for (int i = 0; i <= N_; i++) {
+    casadi::SX diff = repulsion_threshold_ - SDF_at_node[i];
+    cost += casadi::SX::if_else(
+      diff > 0, repulsion_weight_sym * casadi::SX::exp(repulsion_alpha_ * diff), 0.0);
+  }
+
+  // p layout: [current state, ref state, safety margin, Lyapunov threshold, repulsion weight,
+  // SDF_origin(3), A_0 ... A_{N-1}, B_0 ... B_{N-1}, P, SDF coeffs]
+  casadi::SXDict MPC_NLP;
+  MPC_NLP["x"] = getDecisionVar();
+  MPC_NLP["f"] = cost;
+  MPC_NLP["g"] = casadi::SX::vertcat(constraint_vec);
+  MPC_NLP["p"] = casadi::SX::vertcat(
+    {current_state_sym, ref_state_sym, safety_margin_sym, lyapunov_threshold_sym,
+     repulsion_weight_sym, SDF_origin_sym,
+     casadi::SX::reshape(A_sym, state_dim_ * state_dim_ * N_, 1),
+     casadi::SX::reshape(B_sym, state_dim_ * ctrl_input_dim_ * N_, 1),
+     casadi::SX::reshape(P_sym, state_dim_ * state_dim_, 1), SDF_coeffs_sym});
+
+  solver_ = casadi::nlpsol("solver", "ipopt", MPC_NLP, solver_options_);
+  solver_built_ = true;
+  solver_build_count_++;
+  last_build_ms_ =
+    std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count() * 1000.0;
+  RCLCPP_INFO(logger_, "[MPC] Built solver #%d for a %dx%dx%d SDF (%d coeffs) in %.1f ms",
+              solver_build_count_, SDF_dims[0], SDF_dims[1], SDF_dims[2], SDF_coeff_count_,
+              last_build_ms_);
+}
+
+// assembles "p" for one cycle; the layout must mirror buildSolver's
+casadi::DM MPCCasadi::packParams(const Eigen::VectorXd& current_state,
+                                 const Eigen::VectorXd& ref_state,
+                                 const casadi::DM& current_state_casadi,
+                                 const casadi::DM& ref_state_casadi,
+                                 double lyapunov_threshold,
+                                 size_t terminal_idx,
+                                 const std::vector<double>& SDF_coeffs)
+{
+  // same per-timestep yaw schedule the state-space constraint used to be rebuilt with: interpolate the equilibrium yaw across the horizon and pick A/B for each timestep. NOTE: the yaws come from the Eigen states, not the CasADi ones, because eigenToCasadi drops anything below zero_threshold_ to a structural zero
+  const double equilib_yaw_diff = (ref_state(8) - current_state(8)) / (N_ - 1);
+  double current_equilib_yaw = current_state(8);
+  std::vector<casadi::DM> A_vec, B_vec;
+  A_vec.reserve(N_);
+  B_vec.reserve(N_);
+  for (int i = 0; i < N_; i++) {
+    const size_t sys_matrix_idx = selectSystemMatrices(current_equilib_yaw);
+    A_vec.push_back(A_[sys_matrix_idx]);
+    B_vec.push_back(B_[sys_matrix_idx]);
+    current_equilib_yaw += equilib_yaw_diff;
+  }
+
+  casadi::DM SDF_origin_casadi = casadi::DM::zeros(3);
+  for (int dim = 0; dim < 3; dim++)
+    SDF_origin_casadi(dim) = SDF_origin_(dim);
+
+  casadi::DM params = casadi::DM::densify(casadi::DM::vertcat(
+    {current_state_casadi, ref_state_casadi, MPC_safety_margin_, lyapunov_threshold,
+     repulsion_weight_, SDF_origin_casadi,
+     casadi::DM::reshape(casadi::DM::horzcat(A_vec), state_dim_ * state_dim_ * N_, 1),
+     casadi::DM::reshape(casadi::DM::horzcat(B_vec), state_dim_ * ctrl_input_dim_ * N_, 1),
+     casadi::DM::reshape(P_[terminal_idx], state_dim_ * state_dim_, 1),
+     casadi::DM(SDF_coeffs)}));
+
+  // guards against this function and buildSolver drifting out of sync
+  const casadi_int expected = solver_.size1_in("p");
+  if (params.numel() != expected)
+    throw std::runtime_error("MPCCasadi::packParams: built p of size " +
+                             std::to_string(params.numel()) + " but the solver expects " +
+                             std::to_string(expected) + " — the p layout is out of sync");
+  return params;
 }
 
 // decision variable
@@ -261,7 +425,7 @@ casadi::SX MPCCasadi::getDecisionVar()
   return decision_var;
 }
 
-// stage cost only; Q_ and R_ do not depend on the equilibrium yaw, so this is built once. The terminal cost is split out into getTerminalCost because P does depend on it.
+// stage cost only; the terminal cost is added in buildSolver because it needs the P parameter
 casadi::SX MPCCasadi::getStageCost(const casadi::SX& ref_state)
 {
   casadi::SX cost = 0.0;
@@ -273,93 +437,6 @@ casadi::SX MPCCasadi::getStageCost(const casadi::SX& ref_state)
             casadi::SX::mtimes({ctrl_input_err.T(), R_, ctrl_input_err});
   }
   return cost;
-}
-
-// terminal cost, scheduled on the same yaw bin as the terminal state's dynamics
-casadi::SX MPCCasadi::getTerminalCost(size_t sys_matrix_idx)
-{
-  casadi::SX terminal_state = predicted_states_(casadi::Slice(), N_);
-  casadi::SX terminal_state_err = terminal_state - ref_state_sym_;
-  return casadi::SX::mtimes({terminal_state_err.T(), P_[sys_matrix_idx], terminal_state_err});
-}
-
-casadi::Function MPCCasadi::getSDFMap()
-{
-  // Rebuild SDF_layout_ every call because the sliding-window local map origin/size changes after construction.
-  if (!voxel_map_ptr_->getSDFGridLayout(SDF_layout_)) {
-    casadi::SX pos = casadi::SX::sym("pos", 3);
-    return casadi::Function("SDF_repulsion", {pos}, {casadi::SX::zeros(1)});
-  }
-
-  std::vector<double> col_major_distances;
-  if (!voxel_map_ptr_->rowMajorToColumnMajor(col_major_distances)) {
-    casadi::SX pos = casadi::SX::sym("pos", 3);
-    return casadi::Function("SDF_repulsion", {pos}, {casadi::SX::zeros(1)});
-  }
-
-  return casadi::interpolant("SDF_repulsion", "linear", SDF_layout_, col_major_distances);
-}
-
-// penalizes predicted positions that are too close to obstacles
-casadi::SX MPCCasadi::getRepulsionCost(casadi::Function SDF)
-{
-  casadi::SX repulsion_cost = 0.0;
-  for (int i = 0; i <= N_; i++) {
-    casadi::SX pos = predicted_states_(casadi::Slice(0, 3), i);
-    casadi::SX dist = SDF(pos)[0];
-    casadi::SX diff = repulsion_threshold_ - dist;
-    repulsion_cost += casadi::SX::if_else(diff > 0,
-                                          repulsion_weight_ * casadi::SX::exp(repulsion_alpha_ * diff),
-                                          0.0);
-  }
-  return repulsion_cost;
-}
-
-// obstacle avoidance constraints via an SDF;
-// casadi::interpolant takes its arguments by value and not by reference
-void MPCCasadi::setObstacleAvoidanceConstr(casadi::Function SDF)
-{
-  for (int i = 0; i < N_; i++) {
-    casadi::SX pos = predicted_states_(casadi::Slice(0, 3), i);
-    constraints_(i) = SDF(pos)[0] - MPC_safety_margin_; // agent_size folded into obstacles_inflation; SDF(pos) returns a std::vector<casadi::SX>
-  }
-}
-
-// state-space model constraints;
-// we interpolate the yaw angles of current_state and ref_state to get an equilibrium yaw for
-// every predicted state; then we pick the best A and B matrices from A_matrices_ and B_matrices_
-// for each predicted timstep, and use that for the state-space model constraint of that timestep;
-// note that this function appears in getMPCCommand and not the constructor;
-// update: we are no longer interpolating the yaw
-void MPCCasadi::setStateSpaceConstr(const Eigen::VectorXd& current_state,
-                                    const Eigen::VectorXd& ref_state)
-{
-  // this is the difference in yaw between predicted timesteps,
-  // which will get added to current_equilib_yaw every loop iteration
-  double equilib_yaw_diff = (ref_state(8) - current_state(8)) / (N_ - 1);
-
-  // main loop
-  double current_equilib_yaw = current_state(8); // the yaw of the current predicted timestep
-  for (int i = 0; i < N_; i++) {
-    size_t sys_matrix_idx = selectSystemMatrices(current_equilib_yaw);
-    constraints_(casadi::Slice(SSC_start_idx_ + state_dim_ * i, SSC_start_idx_ + state_dim_ * (i + 1))) =
-      predicted_states_(casadi::Slice(), i + 1) -
-      casadi::SX::mtimes(A_[sys_matrix_idx], predicted_states_(casadi::Slice(), i)) -
-      casadi::SX::mtimes(B_[sys_matrix_idx], predicted_ctrl_inputs_(casadi::Slice(), i));
-    current_equilib_yaw += equilib_yaw_diff;
-  }
-}
-
-void MPCCasadi::setTerminalConstr(const Eigen::VectorXd& current_state,
-                                  const Eigen::VectorXd& ref_state,
-                                  const casadi::DM& ref_state_casadi,
-                                  size_t sys_matrix_idx)
-{
-  double lyapunov_threshold = DSM_ptr_->getLyapunovThreshold(current_state, ref_state); // TODO this is currently erroring
-  casadi::SX terminal_state = predicted_states_(casadi::Slice(), N_);
-  casadi::SX terminal_state_err = terminal_state - casadi::SX(ref_state_casadi);
-  casadi::SX lyapunov_value = casadi::SX::mtimes({terminal_state_err.T(), P_[sys_matrix_idx], terminal_state_err});
-  constraints_(TSC_idx_) = lyapunov_threshold - lyapunov_value;
 }
 
 // the output is based on the equilibrium yaw angle given to it

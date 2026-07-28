@@ -34,5 +34,11 @@ private:
   rclcpp::Clock::SharedPtr clock_;
   double log_throttle_ms_;
   double timeout_ms_;
-  double build_budget_ms_;
+  double total_budget_ms_;
+  unsigned long long timing_samples_ = 0;
+  double sum_total_ms_ = 0.0;
+  double sum_build_ms_ = 0.0;
+  double sum_prep_ms_ = 0.0;
+  double sum_solve_ms_ = 0.0;
+  double sum_post_ms_ = 0.0;
 };

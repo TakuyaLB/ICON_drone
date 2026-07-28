@@ -71,6 +71,7 @@ public:
   void getRegion(Eigen::Vector3d& ori, Eigen::Vector3d& size) const;
 
   double getResolution() const { return map_params_.resolution_; }
+  Eigen::Vector3d getLocalMapSize() const { return map_params_.local_map_size_; }
 
   int getOccupancy(const Eigen::Vector3i& idx) const;
   int getOccupancy(const Eigen::Vector3d& pos) const;
