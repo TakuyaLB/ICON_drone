@@ -64,11 +64,33 @@ namespace fast_planner
     return 1000;
   }
 
+  double ViewNode::searchPath_dyn(const Vector3d& p1, const Vector3d& p2, vector<Vector3d>& path)
+  {
+    // Search a path using decreasing resolution
+    vector<double> res = {0.4};
+    for (int k = 0; k < res.size(); ++k) {
+      astar_->reset();
+      astar_->setResolution(res[k]);
+      if (astar_->search_dyn(p1, p2) == Astar::REACH_END) {
+        path = astar_->getPath();
+        return astar_->pathLength(path);
+      }
+    }
+    // Use Astar early termination cost as an estimate
+    path = {p1, p2};
+    return 1000;
+  }
+
   double ViewNode::computeCost(const Vector3d& p1, const Vector3d& p2, const double& y1, const double& y2,
-                               const Vector3d& v1, const double& yd1, vector<Vector3d>& path)
+                               const Vector3d& v1, const double& yd1, vector<Vector3d>& path, bool dyn_search)
   {
     // Cost of position change
-    double pos_cost = ViewNode::searchPath(p1, p2, path) / vm_;
+    double pos_cost;
+    if (dyn_search) {
+      pos_cost = ViewNode::searchPath_dyn(p1, p2, path) / vm_;
+    } else {
+      pos_cost = ViewNode::searchPath(p1, p2, path) / vm_;
+    }
 
     // Consider velocity change
     if (v1.norm() > 1e-3) {

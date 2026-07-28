@@ -46,7 +46,9 @@ public:
   ~Astar();
   void reset();
 
-  utilities::PlanResult search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt, std::vector<Eigen::Vector3d> dyna_obstacles, std::vector<Eigen::Vector3d>& path);
+  /// @param margin_override  If >= 0, clearance to use instead of safety_margin_ (escape mode passes 0).
+  /// @param stop_at_clearance  If >= 0, stop at the first expanded node whose ESDF clearance exceeds this instead of at end_pt, which then acts as a direction hint only.
+  utilities::PlanResult search(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& end_pt, std::vector<Eigen::Vector3d> dyna_obstacles, std::vector<Eigen::Vector3d>& path, double margin_override = -1.0, double stop_at_clearance = -1.0);
   void setResolution(const double& res);
   static double pathLength(const std::vector<Eigen::Vector3d>& path);
 

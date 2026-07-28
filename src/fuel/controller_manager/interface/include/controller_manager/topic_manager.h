@@ -16,6 +16,7 @@
 #include "quadrotor_msgs/msg/next_pos_and_yaw.hpp"
 #include "quadrotor_msgs/msg/thrust_and_omega.hpp"
 #include "rclcpp/rclcpp.hpp"
+#include "std_msgs/msg/empty.hpp"
 #include "std_msgs/msg/float64_multi_array.hpp"
 #include "visualization_msgs/msg/marker.hpp"
 
@@ -38,6 +39,7 @@ namespace ctrl_manager
     TopicManager(std::shared_ptr<rclcpp::Node> node);
 
     bool getNewTargetFlag() const;
+    bool isExplorationFinished() const;
     void setNewTargetFlag(const bool& new_target_flag);
     Eigen::Vector4d getNewTarget() const;
     Eigen::VectorXd getOdom() const;
@@ -58,6 +60,7 @@ namespace ctrl_manager
 
     std::shared_ptr<rclcpp::Node> node_;
     rclcpp::Subscription<quadrotor_msgs::msg::NextPosAndYaw>::SharedPtr next_pos_and_yaw_sub_;
+    rclcpp::Subscription<std_msgs::msg::Empty>::SharedPtr exploration_finished_sub_;
     rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr px4_odom_sub_;
     rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr gazebo_odom_sub_;
     rclcpp::Publisher<quadrotor_msgs::msg::ThrustAndOmega>::SharedPtr thrust_omega_pub_;
@@ -67,6 +70,7 @@ namespace ctrl_manager
 
     bool controller_use_gazebo_odom_{false};
     std::atomic<bool> new_target_flag_{false};
+    std::atomic<bool> exploration_finished_{false};
     mutable std::mutex task_mutex_;
     Eigen::Vector4d next_pos_and_yaw_;
     ctrl_manager::OdomWorld px4_odom_;

@@ -18,11 +18,13 @@
 
 #include <exploration_manager/expl_data.h>
 
+#include <Eigen/Eigenvalues>
 #include <geometry_msgs/msg/point.hpp>
 #include <geometry_msgs/msg/point_stamped.hpp>
 #include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
 #include <visualization_msgs/msg/marker.hpp>
+#include <visualization_msgs/msg/marker_array.hpp>
 
 using namespace Eigen;
 
@@ -89,7 +91,7 @@ namespace fast_planner
     node->get_parameter("exploration/refined_radius", ep_->refined_radius_);
     node->get_parameter("exploration/top_view_num", ep_->top_view_num_);
     node->get_parameter("exploration/max_decay", ep_->max_decay_);
-    node->get_parameter("exploration/tsp_dir", ep_->tsp_dir_);
+    ep_->tsp_dir_ = "/tmp";
     node->get_parameter("exploration/relax_time", ep_->relax_time_);
     node->get_parameter("max_vel", ViewNode::vm_);
     node->get_parameter("max_acc", ViewNode::am_);
@@ -111,6 +113,8 @@ namespace fast_planner
                                                                                std::bind(&FastExplorationManager::mapParamCallback, this,
                                                                                          std::placeholders::_1, std::placeholders::_2));
 
+    predicted_paths_pub_ = node->create_publisher<visualization_msgs::msg::MarkerArray>("/predicted_paths", 10);
+
     // cmu_pose_pub_ = nh.advertise<geometry_msgs::PointStamped>("/way_point", 10);
     cmu_pose_pub_ = node->create_publisher<geometry_msgs::msg::PointStamped>("/way_point", 10);
     ViewNode::astar_.reset(new Astar);
@@ -127,7 +131,7 @@ namespace fast_planner
     // planner_manager_->path_finder_->max_search_time_ = 0.05;
     planner_manager_->path_finder_->max_search_time_ = 1.0;
 
-    // Initialize TSP par file
+    // Initialize TSP paredt_environment_ file
 
     ofstream par_file(ep_->tsp_dir_ + "/single.par");
     par_file << "PROBLEM_FILE = " << ep_->tsp_dir_ << "/single.tsp\n";
@@ -152,6 +156,121 @@ namespace fast_planner
     std::cout << "start pos: " << pos.transpose() << ", vel: " << vel.transpose()
               << ", acc: " << acc.transpose() << std::endl;
 
+    // Get predicted trajectories of dynamic obstacles
+    sdf_map_->updatePredictedBearings();
+    ed_->dynamic_obs_trajs_ = sdf_map_->getPredictedBearings();
+    std::cout << "KFpredictBearings returned " << ed_->dynamic_obs_trajs_.size() << " trajectories." << std::endl;
+
+    visualization_msgs::msg::MarkerArray marker_array;
+
+    // Clear old markers
+    visualization_msgs::msg::Marker delete_marker;
+    delete_marker.action = visualization_msgs::msg::Marker::DELETEALL;
+    marker_array.markers.push_back(delete_marker);
+
+    int marker_id = 0;
+
+    for (const auto& traj_pair : ed_->dynamic_obs_trajs_) {
+      // ---------------------------------------------------------
+      // 1. VISUALIZE MEAN TRAJECTORY (The Dots)
+      // ---------------------------------------------------------
+      visualization_msgs::msg::Marker traj_marker;
+      traj_marker.header.frame_id = "world";
+      traj_marker.header.stamp.sec = 0;
+      traj_marker.header.stamp.nanosec = 0;
+      traj_marker.ns = "predicted_obstacle_points";
+      traj_marker.id = marker_id++;
+      traj_marker.type = visualization_msgs::msg::Marker::SPHERE_LIST;
+      traj_marker.action = visualization_msgs::msg::Marker::ADD;
+      traj_marker.pose.orientation.w = 1.0;
+      traj_marker.scale.x = 0.15;
+      traj_marker.scale.y = 0.15;
+      traj_marker.scale.z = 0.15;
+
+      const auto& obs_x = std::get<0>(traj_pair.first);
+      const auto& obs_y = std::get<1>(traj_pair.first);
+      const auto& obs_z = std::get<2>(traj_pair.first);
+      const auto& cov_matrices = traj_pair.second; // The covariance matrices
+
+      size_t num_steps = obs_x.size();
+
+      for (size_t i = 0; i < num_steps; ++i) {
+        // --- Calculate color for this specific time step ---
+        double ratio = static_cast<double>(i) / static_cast<double>(num_steps > 1 ? num_steps - 1 : 1);
+        std_msgs::msg::ColorRGBA color;
+        color.r = ratio;
+        color.g = 1.0 - ratio;
+        color.b = 0.0;
+        color.a = 1.0;
+
+        // --- Add Trajectory Point ---
+        geometry_msgs::msg::Point p;
+        p.x = obs_x[i];
+        p.y = obs_y[i];
+        p.z = obs_z[i];
+        traj_marker.points.push_back(p);
+        traj_marker.colors.push_back(color);
+
+        // ---------------------------------------------------------
+        // 2. VISUALIZE UNCERTAINTY COVARIANCE (The Ellipses)
+        // ---------------------------------------------------------
+
+        // Extract 2x2 X-Y Position Covariance Block
+        Eigen::Matrix2d cov2d = cov_matrices[i].block<2, 2>(0, 0);
+
+        // Calculate Eigenvalues and Eigenvectors to find Ellipse dimensions & rotation
+        Eigen::SelfAdjointEigenSolver<Eigen::Matrix2d> eig_solver(cov2d);
+
+        // Eigenvalues define the squared axes lengths (variance)
+        double min_var = std::max(0.0, eig_solver.eigenvalues()(0));
+        double max_var = std::max(0.0, eig_solver.eigenvalues()(1));
+
+        // The eigenvector of the largest eigenvalue defines the major axis direction
+        Eigen::Vector2d major_axis = eig_solver.eigenvectors().col(1);
+        double yaw = std::atan2(major_axis(1), major_axis(0));
+
+        visualization_msgs::msg::Marker cov_marker;
+        cov_marker.header = traj_marker.header;
+        cov_marker.ns = "predicted_obstacle_covariance";
+        cov_marker.id = marker_id++;
+        cov_marker.type = visualization_msgs::msg::Marker::CYLINDER;
+        cov_marker.action = visualization_msgs::msg::Marker::ADD;
+
+        // Place ellipse at the predicted point
+        cov_marker.pose.position.x = obs_x[i];
+        cov_marker.pose.position.y = obs_y[i];
+        cov_marker.pose.position.z = obs_z[i] - 0.05; // slightly below point
+
+        // Convert yaw to quaternion manually (no tf2 dependency needed)
+        cov_marker.pose.orientation.w = std::cos(yaw / 2.0);
+        cov_marker.pose.orientation.x = 0.0;
+        cov_marker.pose.orientation.y = 0.0;
+        cov_marker.pose.orientation.z = std::sin(yaw / 2.0);
+
+        // Scale by 2 standard deviations (~86% confidence interval bounds)
+        // Diameter = 2 * (2 * std_dev)
+        double sigma_multiplier = 0.2;
+        cov_marker.scale.x = 2.0 * sigma_multiplier * std::sqrt(max_var);
+        cov_marker.scale.y = 2.0 * sigma_multiplier * std::sqrt(min_var);
+        cov_marker.scale.z = 0.05; // Thin flat disk
+
+        // Match the time-gradient color but make it highly transparent
+        cov_marker.color.r = color.r;
+        cov_marker.color.g = color.g;
+        cov_marker.color.b = color.b;
+        cov_marker.color.a = 0.15; // 15% opacity so we can see overlapping steps
+
+        marker_array.markers.push_back(cov_marker);
+      }
+
+      marker_array.markers.push_back(traj_marker);
+    }
+
+    // 4. Publish to RViz
+    if (this->predicted_paths_pub_) {
+      this->predicted_paths_pub_->publish(marker_array);
+    }
+
     // Search frontiers and group them into clusters
     frontier_finder_->searchFrontiers();
 
@@ -169,7 +288,7 @@ namespace fast_planner
       return NO_FRONTIER;
     }
     frontier_finder_->getTopViewpointsInfo(pos, ed_->points_, ed_->yaws_, ed_->averages_);
-    for (int i = 0; i < ed_->points_.size(); ++i)
+    for (size_t i = 0; i < ed_->points_.size(); ++i)
       ed_->views_.push_back(
         ed_->points_[i] + 2.0 * Vector3d(cos(ed_->yaws_[i]), sin(ed_->yaws_[i]), 0));
 
@@ -604,76 +723,114 @@ namespace fast_planner
     // response->checksum = computeMD5(edt_environment_->sdf_map_->md_->distance_buffer_);
   }
 
+  // void FastExplorationManager::localMapDataCallback(
+  //   const std::shared_ptr<quadrotor_msgs::srv::GetLocalMapData::Request> request,
+  //   std::shared_ptr<quadrotor_msgs::srv::GetLocalMapData::Response> response)
+  // {
+  //   Eigen::Vector3d center = edt_environment_->sdf_map_->getCameraPos();
+
+  //   auto& mp = edt_environment_->sdf_map_->mp_;
+  //   auto& md = edt_environment_->sdf_map_->md_;
+
+  //   const Eigen::Vector3d half_size = mp->local_map_size_ * 0.5;
+  //   const double res = mp->resolution_;
+
+  //   // Compute the local map boundaries (clamped to global map)
+  //   Eigen::Vector3d local_min_d = center - half_size;
+  //   Eigen::Vector3d local_max_d = center + half_size;
+  //   for (int i = 0; i < 3; ++i) {
+  //     local_min_d(i) = std::max(local_min_d(i), mp->map_min_boundary_(i));
+  //     local_max_d(i) = std::min(local_max_d(i), mp->map_max_boundary_(i));
+  //   }
+
+  //   // Convert to global voxel indices
+  //   Eigen::Vector3i global_min_idx, global_max_idx;
+  //   edt_environment_->sdf_map_->posToIndex(local_min_d, global_min_idx);
+  //   edt_environment_->sdf_map_->posToIndex(local_max_d, global_max_idx);
+  //   edt_environment_->sdf_map_->boundIndex(global_min_idx);
+  //   edt_environment_->sdf_map_->boundIndex(global_max_idx);
+
+  //   // Actual voxel counts (may be smaller near boundaries)
+  //   Eigen::Vector3i actual_num;
+  //   for (int i = 0; i < 3; ++i)
+  //     actual_num(i) = global_max_idx(i) - global_min_idx(i) + 1;
+
+  //   int local_buf_size = actual_num(0) * actual_num(1) * actual_num(2);
+
+  //   // Extract the local map region from the full-size buffers
+  //   std::vector<double> occ_buf(local_buf_size);
+  //   std::vector<int8_t> occ_inflate_buf(local_buf_size);
+  //   std::vector<double> dist_buf(local_buf_size);
+  //   std::vector<double> dist_neg_buf(local_buf_size);
+
+  //   int local_idx = 0;
+  //   for (int x = global_min_idx(0); x <= global_max_idx(0); ++x) {
+  //     for (int y = global_min_idx(1); y <= global_max_idx(1); ++y) {
+  //       for (int z = global_min_idx(2); z <= global_max_idx(2); ++z) {
+  //         int global_adr = edt_environment_->sdf_map_->toAddress(x, y, z);
+
+  //         // occ_buf[local_idx] = md->occupancy_buffer_local_[global_adr];
+  //         // occ_inflate_buf[local_idx] = static_cast<int8_t>(md->occupancy_buffer_local_inflate_[global_adr]);
+  //         // dist_buf[local_idx] = md->distance_buffer_local_[global_adr];
+  //         // dist_neg_buf[local_idx] = md->distance_buffer_local_neg_[global_adr];
+
+  //         occ_buf[local_idx] = md->occupancy_buffer_[global_adr];
+  //         occ_inflate_buf[local_idx] = static_cast<int8_t>(md->occupancy_buffer_inflate_[global_adr]);
+  //         dist_buf[local_idx] = md->distance_buffer_[global_adr];
+  //         dist_neg_buf[local_idx] = md->distance_buffer_neg_[global_adr];
+
+  //         ++local_idx;
+  //       }
+  //     }
+  //   }
+
+  //   response->occupancy_buffer = std::move(occ_buf);
+  //   response->occupancy_buffer_inflate = std::move(occ_inflate_buf);
+  //   response->distance_buffer = std::move(dist_buf);
+  //   response->distance_buffer_neg = std::move(dist_neg_buf);
+
+  //   // Metadata so the client can build its local VoxelMap
+  //   Eigen::Vector3d actual_origin; // min voxel of local map
+  //   edt_environment_->sdf_map_->indexToPos(global_min_idx, actual_origin);
+  //   actual_origin -= 0.5 * res * Eigen::Vector3d::Ones(); // shift to voxel corner
+
+  //   response->local_origin.x = actual_origin(0);
+  //   response->local_origin.y = actual_origin(1);
+  //   response->local_origin.z = actual_origin(2);
+  //   response->local_voxel_num[0] = actual_num(0);
+  //   response->local_voxel_num[1] = actual_num(1);
+  //   response->local_voxel_num[2] = actual_num(2);
+  // }
+
   void FastExplorationManager::localMapDataCallback(
     const std::shared_ptr<quadrotor_msgs::srv::GetLocalMapData::Request> request,
     std::shared_ptr<quadrotor_msgs::srv::GetLocalMapData::Response> response)
   {
-    Eigen::Vector3d center = edt_environment_->sdf_map_->getCameraPos();
 
+    // Get map parameters and data buffers
     auto& mp = edt_environment_->sdf_map_->mp_;
     auto& md = edt_environment_->sdf_map_->md_;
 
-    const Eigen::Vector3d half_size = mp->local_map_size_ * 0.5;
-    const double res = mp->resolution_;
+    // Directly copy the contents of the dedicated local map buffers.
+    // These buffers are already drone-centered and have the correct size.
+    response->occupancy_buffer = md->occupancy_buffer_local_;
+    response->occupancy_buffer_inflate.assign(
+      md->occupancy_buffer_local_inflate_.begin(), md->occupancy_buffer_local_inflate_.end());
+    response->distance_buffer = md->distance_buffer_local_;
+    response->distance_buffer_neg = md->distance_buffer_local_neg_;
 
-    // Compute the local map boundaries (clamped to global map)
-    Eigen::Vector3d local_min_d = center - half_size;
-    Eigen::Vector3d local_max_d = center + half_size;
-    for (int i = 0; i < 3; ++i) {
-      local_min_d(i) = std::max(local_min_d(i), mp->map_min_boundary_(i));
-      local_max_d(i) = std::min(local_max_d(i), mp->map_max_boundary_(i));
-    }
+    // Set the metadata for the local map.
+    // The origin is the drone's position minus half the local map size.
+    Eigen::Vector3d center = edt_environment_->sdf_map_->getCameraPos();
+    Eigen::Vector3d local_map_origin = center - (mp->local_map_size_ * 0.5);
 
-    // Convert to global voxel indices
-    Eigen::Vector3i global_min_idx, global_max_idx;
-    edt_environment_->sdf_map_->posToIndex(local_min_d, global_min_idx);
-    edt_environment_->sdf_map_->posToIndex(local_max_d, global_max_idx);
-    edt_environment_->sdf_map_->boundIndex(global_min_idx);
-    edt_environment_->sdf_map_->boundIndex(global_max_idx);
+    response->local_origin.x = local_map_origin.x();
+    response->local_origin.y = local_map_origin.y();
+    response->local_origin.z = local_map_origin.z();
 
-    // Actual voxel counts (may be smaller near boundaries)
-    Eigen::Vector3i actual_num;
-    for (int i = 0; i < 3; ++i)
-      actual_num(i) = global_max_idx(i) - global_min_idx(i) + 1;
-
-    int local_buf_size = actual_num(0) * actual_num(1) * actual_num(2);
-
-    // Extract the local map region from the full-size buffers
-    std::vector<double> occ_buf(local_buf_size);
-    std::vector<int8_t> occ_inflate_buf(local_buf_size);
-    std::vector<double> dist_buf(local_buf_size);
-    std::vector<double> dist_neg_buf(local_buf_size);
-
-    int local_idx = 0;
-    for (int x = global_min_idx(0); x <= global_max_idx(0); ++x) {
-      for (int y = global_min_idx(1); y <= global_max_idx(1); ++y) {
-        for (int z = global_min_idx(2); z <= global_max_idx(2); ++z) {
-          int global_adr = edt_environment_->sdf_map_->toAddress(x, y, z);
-          occ_buf[local_idx] = md->occupancy_buffer_local_[global_adr];
-          occ_inflate_buf[local_idx] = static_cast<int8_t>(md->occupancy_buffer_local_inflate_[global_adr]);
-          dist_buf[local_idx] = md->distance_buffer_local_[global_adr];
-          dist_neg_buf[local_idx] = md->distance_buffer_local_neg_[global_adr];
-          ++local_idx;
-        }
-      }
-    }
-
-    response->occupancy_buffer = std::move(occ_buf);
-    response->occupancy_buffer_inflate = std::move(occ_inflate_buf);
-    response->distance_buffer = std::move(dist_buf);
-    response->distance_buffer_neg = std::move(dist_neg_buf);
-
-    // Metadata so the client can build its local VoxelMap
-    Eigen::Vector3d actual_origin; // min voxel of local map
-    edt_environment_->sdf_map_->indexToPos(global_min_idx, actual_origin);
-    actual_origin -= 0.5 * res * Eigen::Vector3d::Ones(); // shift to voxel corner
-
-    response->local_origin.x = actual_origin(0);
-    response->local_origin.y = actual_origin(1);
-    response->local_origin.z = actual_origin(2);
-    response->local_voxel_num[0] = actual_num(0);
-    response->local_voxel_num[1] = actual_num(1);
-    response->local_voxel_num[2] = actual_num(2);
+    response->local_voxel_num[0] = mp->local_map_voxel_num_(0);
+    response->local_voxel_num[1] = mp->local_map_voxel_num_(1);
+    response->local_voxel_num[2] = mp->local_map_voxel_num_(2);
   }
 
   std::string FastExplorationManager::computeMD5(const std::vector<double>& data)

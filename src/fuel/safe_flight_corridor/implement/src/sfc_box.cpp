@@ -24,7 +24,7 @@ void SFCBox::initializeSFCBoxParams()
   sfc_box_params_.max_vel = params_.sfc_params.box_max_vel;
   sfc_box_params_.max_acc = params_.sfc_params.box_max_acc;
   sfc_box_params_.obstacle_distance_threshold =
-    params_.sys_params.static_safety_margin; // agent_size folded into obstacles_inflation
+    params_.sys_params.escape_margin; // agent_size folded into obstacles_inflation
   sfc_box_params_.dyna_obs_clearance_radius = params_.path_planner_params.dyna_obs_clearance_radius;
 
   sfc_box_generator_ = std::make_unique<sfc_box::SFCBoxGenerator>(sfc_box_params_, map_, logger_);
@@ -42,7 +42,7 @@ void SFCBox::initializeSFCBoxParams()
                     : "all six permutations");
   RCLCPP_INFO(logger_, "  Max velocity: %.2f m/s", sfc_box_params_.max_vel);
   RCLCPP_INFO(logger_, "  Max acceleration: %.2f m/s^2", sfc_box_params_.max_acc);
-  RCLCPP_INFO(logger_, "  Obstacle distance threshold: %.3f m (static_safety_margin)",
+  RCLCPP_INFO(logger_, "  Obstacle distance threshold: %.3f m (escape_margin)",
               sfc_box_params_.obstacle_distance_threshold);
 }
 

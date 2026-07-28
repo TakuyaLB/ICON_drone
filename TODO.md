@@ -93,3 +93,7 @@ and the subtree now holds our own `controller_manager`/`utilities` too.
 ## 15. Make Crazyflies fly in Docker
 
 ## 11. Clean up the architecture files inside each folder.
+
+---
+
+## 16. Local map treats unknown as free, should it be occupied?

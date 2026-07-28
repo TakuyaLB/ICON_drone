@@ -38,6 +38,7 @@ namespace fast_planner
     nh->get_parameter("frontier/min_candidate_dist", min_candidate_dist_);
 
     nh->get_parameter("frontier/min_candidate_clearance", min_candidate_clearance_);
+    nh->get_parameter_or("exploration_safety_margin", exploration_safety_margin_, 0.0);
 
     nh->get_parameter("frontier/candidate_dphi", candidate_dphi_);
 
@@ -632,7 +633,7 @@ namespace fast_planner
         Viewpoint vj = ftr.viewpoints_.front();
         vector<Vector3d> path;
         mat(0, j++) =
-          ViewNode::computeCost(cur_pos, vj.pos_, cur_yaw[0], vj.yaw_, cur_vel, cur_yaw[1], path);
+          ViewNode::computeCost(cur_pos, vj.pos_, cur_yaw[0], vj.yaw_, cur_vel, cur_yaw[1], path, true);
       }
       // //std::cout << "" << std::endl;
     }
@@ -642,7 +643,8 @@ namespace fast_planner
     const Vector3d& sample, const Vector3d& ftr_avg, vector<Viewpoint>& vps)
   {
     if (!edt_env_->sdf_map_->isInBox(sample) ||
-        edt_env_->sdf_map_->getInflateOccupancy(sample) == 1 || isNearUnknown(sample))
+        edt_env_->sdf_map_->getInflateOccupancy(sample) == 1 || isNearUnknown(sample) ||
+        edt_env_->sdf_map_->getDistance(sample) <= exploration_safety_margin_)
       return;
 
     double left_angle_, right_angle_, vertical_angle_, ray_length_;
@@ -719,7 +721,8 @@ namespace fast_planner
 
         // Qualified viewpoint is in bounding box and in safe region
         if (!edt_env_->sdf_map_->isInBox(sample_pos) ||
-            edt_env_->sdf_map_->getInflateOccupancy(sample_pos) == 1 || isNearUnknown(sample_pos))
+            edt_env_->sdf_map_->getInflateOccupancy(sample_pos) == 1 || isNearUnknown(sample_pos) ||
+            edt_env_->sdf_map_->getDistance(sample_pos) <= exploration_safety_margin_)
           continue;
 
         // Compute average yaw

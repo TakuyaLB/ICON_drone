@@ -6,6 +6,7 @@ Usage:
   ros2 launch icon_launch bringup.launch.py                                                      # X500 in Gazebo
   ros2 launch icon_launch bringup.launch.py drone_model:=crazyflie                               # Crazyflie in Gazebo
   ros2 launch icon_launch bringup.launch.py drone_model:=crazyflie mode:=hardware_crazyflie      # Crazyflie on real hardware
+  ros2 launch icon_launch bringup.launch.py log_level:=debug                                     # verbose per-cycle diagnostics
 """
 
 from launch import LaunchDescription
@@ -57,7 +58,11 @@ def launch_setup(context, *args, **kwargs):
             PythonLaunchDescriptionSource(
                 os.path.join(launch_dir, "navigation_algorithms.launch.py")
             ),
-            launch_arguments={"yaml_path": yaml_path, "mode": mode}.items(),
+            launch_arguments={
+                "yaml_path": yaml_path,
+                "mode": mode,
+                "log_level": LaunchConfiguration("log_level"),
+            }.items(),
         ),
     ]
 
@@ -75,6 +80,12 @@ def generate_launch_description():
                 default_value="",
                 description="Launch mode: sim_px4 | sim_crazyflie | hardware_px4 | hardware_crazyflie. "
                 "Leave unset to auto-pick the sim mode for the drone (crazyflie → sim_crazyflie, else sim_px4).",
+            ),
+            DeclareLaunchArgument(
+                "log_level",
+                default_value="info",
+                description="debug | info | warn | error | fatal. "
+                "debug adds per-cycle diagnostics; info is the normal level.",
             ),
             OpaqueFunction(function=launch_setup),
         ]

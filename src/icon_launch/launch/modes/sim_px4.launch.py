@@ -74,6 +74,8 @@ def launch_setup(context, *args, **kwargs):
     in_docker = os.path.exists("/.dockerenv")
     qgc_path = os.path.join(workspace_dir, "third_party/QGroundControl-x86_64.AppImage")
 
+    gz_plugin_dir = os.path.join(workspace_dir, "install/icon_gz_plugins/lib")
+
     # copy models into the PX4-Autopilot/Tools/simulation/gz directory
     model_dir = os.path.normpath(os.path.join(os.path.dirname(yaml_path), "../models"))
     px4_gz_dir = os.path.join(
@@ -122,6 +124,7 @@ def launch_setup(context, *args, **kwargs):
         # PX4 SITL — source workspace so Gazebo libs are on LD_LIBRARY_PATH
         _terminal(
             f"source {setup_bash} && sleep 2 && cd {px4_dir} && "
+            f"GZ_SIM_SYSTEM_PLUGIN_PATH={gz_plugin_dir}:$GZ_SIM_SYSTEM_PLUGIN_PATH "
             f"PX4_GZ_WORLD={gz_world} PX4_GZ_MODEL_POSE='{gz_model_pose}' "
             f"PX4_SIM_SPEED_FACTOR=1.0 HEADLESS={gz_headless} "
             f"make px4_sitl gz_{gz_airframe}"

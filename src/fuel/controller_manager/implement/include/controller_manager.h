@@ -4,9 +4,11 @@
 #include <Eigen/Geometry>
 #include <atomic>
 #include <chrono>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <rclcpp/rclcpp.hpp>
+#include <string>
 #include <thread>
 
 #include "actor_trajectory.h"
@@ -38,15 +40,17 @@ namespace ctrl_manager
     void handleInitState();
     bool handleNewTargetState();
     void handleExecutingState();
-    void handleSafetyHoveringState();
+    void handleTaskCompleteState();
     void handleLandingState();
     void hover(std::atomic<bool>& flag, double t_gov = 0.0, double t_mpc = 0.0);
-    bool selectLocalGoal(const Eigen::Vector3d& current_pos, Eigen::Vector3d& local_goal,
-                         std::vector<Eigen::Vector3d>& local_path_out);
+    bool selectLocalGoal(const Eigen::Vector3d& current_pos, Eigen::Vector3d& local_goal, std::vector<Eigen::Vector3d>& local_path_out);
+    void updateEscapeState(const Eigen::Vector3d& current_pos);
+    bool selectEscapeGoal(const Eigen::Vector3d& current_pos, Eigen::Vector3d& local_goal, std::vector<Eigen::Vector3d>& local_path_out);
     double normalizeYaw(double yaw);
     double wrapTargetYaw(double target_yaw, double current_yaw);
     void checkLoopTiming(const std::chrono::time_point<std::chrono::steady_clock>& loop_start, double freq, const char* label, bool detailed = false);
     void checkLatchRelease(utilities::PlanResult gp_result);
+    void checkLatchTimeout();
     bool globalPathNeedsReplan();
     void publishAndPlot();
     void plotTraj();
@@ -105,6 +109,7 @@ namespace ctrl_manager
     std::atomic<bool> first_time_global_planner_fail_flag_{true};
     std::atomic<bool> first_time_local_planner_fail_flag_{true};
     std::atomic<bool> first_time_controller_fail_flag_{true};
+    std::atomic<bool> first_time_task_complete_flag_{true};
     std::atomic<bool> current_pos_valid_flag_{true};
     std::atomic<bool> MPC_flag_{false}; // whether the last MPC optimization was successful
 
@@ -115,8 +120,10 @@ namespace ctrl_manager
     int count_gazebo_ready_ = 0;
     int count_init_rotation_ = 0;
     double dist_to_obs_ = 0.0;
-    double static_safety_margin_ = 0.0;        // MPC safety margin after rotational init for mapping the surrounding
-    double MPC_safety_margin_ = 0.0;           // safety margin for MPC (m)
+    double escape_margin_ = 0.0;
+    double MPC_safety_margin_ = 0.0;
+    size_t last_local_target_idx_ = 0;
+    bool escaping_ = false;
     double repulsion_weight_after_init_ = 0.0; // repulsion weight after rotational init for mapping the surrounding
     double repulsion_weight_ = 0.0;            // repulsion weight for MPC obstacle repulsion cost
     std::string global_planner_choice_;
@@ -127,6 +134,7 @@ namespace ctrl_manager
     double local_map_update_freq_;
     double global_plan_freq_;
     std::chrono::steady_clock::time_point last_global_eval_time_;
+    std::string last_global_replan_reason_;
     double tolerance_ = 0.1;                   // waypoint switching tolerance (unit: meter)
     double path_planner_goal_tolerance_ = 0.1; // how far a planned path may stop short of its goal (m)
     Eigen::IOFormat row_format_;               // format for row vectors
@@ -134,7 +142,11 @@ namespace ctrl_manager
     Eigen::Vector4d latched_target_{Eigen::Vector4d::Zero()};
     bool has_latched_target_ = false;
     double latch_release_timeout_s_ = 0.0;
-    std::chrono::steady_clock::time_point last_global_success_time_;
+    double latch_progress_epsilon_m_ = 0.0;
+    double latch_progress_epsilon_rad_ = 0.0;
+    std::chrono::steady_clock::time_point last_progress_time_;
+    double best_dist_to_target_ = std::numeric_limits<double>::max();
+    double best_yaw_err_to_target_ = std::numeric_limits<double>::max();
     double travelled_traj_plot_min_spacing_ = 0.05;
     size_t travelled_traj_plot_max_points_ = 4000;
     double travelled_traj_vis_freq_ = 2.0;

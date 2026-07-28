@@ -14,14 +14,17 @@ global_plan_freq: 1.0 # global path planner frequency (Hz), independent of map u
 use_local_map: true # if false, skip local planning and use the global path directly
 target_reached_tolerance: 0.1 # if within the tolerance (unit: meter), the target is considered reached
 use_high_level_control: false # true = high-level trajectory control (exploration→traj_server→Mellinger/PX4); false = controller_manager
-static_safety_margin: 0.10 # unified static-obstacle clearance (m); agent radius is folded into sdf_map/obstacles_inflation.
+# Controller-side clearance (m)
+escape_margin: 0.45
+# Exploration-side clearance (m)
+exploration_safety_margin: 0.60
 timeout_map_init: 1.0 # for initialization of map (s); the map update timeout is inverse of map_update_freq
 timeout_global_planner_ms: 10.0  # max allowed wall-clock time for global planner per control loop (ms)
 timeout_local_planner_ms: 2.0   # max allowed wall-clock time for local planner per control loop (ms)
 timeout_sfc_ms: 5.0             # max allowed wall-clock time for SFC generation per replan (ms)
 timeout_governor_ms: 2.0        # max allowed wall-clock time for governor per control loop (ms)
 timeout_controller_ms: 30.0      # max allowed wall-clock time for the MPC solve (ipopt max_wall_time) per control loop (ms)
-timeout_controller_build_ms: 30.0 # max allowed wall-clock time for the MPC solver rebuild (build) per control loop (ms)
+timeout_controller_total_ms: 40.0
 max_poll_failures: 5 # max consecutive poll failures before returning false (stale map warning)
 dynamic_obs_inflation: [0.3, 0.3, 1.15] # dynamic obstacle inflation radius for occupancy_buffer_inflate_[m]
 global_planner_choice: "rrt" # which path planner to use for global: "rrt", "rrt_star", "astar", "potential_field"
@@ -43,8 +46,10 @@ state_max: [7.5, 6.0, 3.0, 5.0, 5.0, 5.0, 0.5, 0.5, 20.0]
 
 # MPC parameters
 N: 10
-Q_MPC_diagonal: [3.0, 3.0, 3.0, 0.5, 0.5, 0.5, 1.0, 1.0, 1.0] # original [1, 1, 1, 0.5, 0.5, 0.5, 1, 1, 1]
-R_MPC_diagonal: [0.25, 0.25, 0.25, 0.25] # original [0.5, 1, 1, 1]
+Q_MPC_diagonal: [1.0, 1.0, 1.0, 1.5, 1.5, 1.5, 2.0, 2.0, 1.0]
+R_MPC_diagonal: [0.5, 2.0, 2.0, 1.0]
+Q_LQR_diagonal:  [1.0, 1.0, 1.0, 0.5, 0.5, 0.5, 1.0, 1.0, 1.0]
+R_LQR_diagonal: [0.25, 0.25, 0.25, 0.25]
 repulsion_weight: 0.06       # weight for obstacle repulsion cost in the MPC objective
 repulsion_threshold: 0.6     # distance (m) below which the repulsion cost activates
 repulsion_alpha: 1.5         # exponential steepness (cost = weight*exp(alpha*(threshold-dist)))
@@ -66,17 +71,17 @@ pot_field_static_safety_margin: 0.2 # influence margin and static safety margin 
 pot_field_circulation_gain: 0.4 # cannot be negative
 pot_field_max_iter: 1000
 
-astar_resolution: 0.3
-astar_lambda_heu: 1000.0
-astar_max_search_time: 0.01
-astar_allocate_num: 10000000
+astar_resolution: 0.15
+astar_lambda_heu: 1.0
+astar_max_search_time: 0.02
+astar_allocate_num: 300000
 dyna_obs_clearance_radius: 0.30 # For dynamic obstacle: dynamic obstacle size + safety margin + agent size
-astar_clearance_weight: 2000.0
-astar_clearance_cap: 100000.0
-astar_clearance_decay_rate: 0.9
+astar_clearance_weight: 0.5
+astar_clearance_cap: 100.0
+astar_clearance_decay_rate: 3.0
 
 # How far a planned path may stop short of the requested goal (m).
-path_planner_goal_tolerance: 0.1
+path_planner_goal_tolerance: 0.05
 
 # RRT / RRT* parameters
 rrt_range: 1.0                # max extension step size (m)
@@ -145,10 +150,16 @@ sdf_map/p_max: 0.90
 sdf_map/p_occ: 0.80
 sdf_map/min_ray_length: 0.5
 sdf_map/max_ray_length: 4.5
+sdf_map/clearing_penalty_factor: 1.5 # Multiplier for clearing occupied cells. >1 clears faster.
 map_ros/depth_filter_maxdist: 5.0
 map_ros/depth_filter_mindist: 0.4
 map_ros/visualization_truncate_height: 10.09
 map_ros/visualization_truncate_low: -2.0
+map_ros/actor_topics: ["/actor/person_1/odom", "/actor/person_2/odom", "/actor/person_3/odom"]
+map_ros/bearing_topics: ["/actor/person_1/bearing", "/actor/person_2/bearing", "/actor/person_3/bearing"]
+map_ros/time_step: 0.2
+map_ros/KFiterations: 10
+
 exploration/refined_radius: 5.0
 frontier/cluster_min: 100
 frontier/min_candidate_dist: 0.75
@@ -193,14 +204,24 @@ gz_bridge_topics:
   - "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"
   - "/lidar_points/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked"
   - "/world/baylands/model/x500_depth_0/link/base_link/sensor/imu_sensor/imu@sensor_msgs/msg/Imu[gz.msgs.IMU"
+  - "/actor/person_1/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry"
+  - "/actor/person_2/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry"
+  - "/actor/person_3/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry"
+  - "/actor/person_1/bearing@std_msgs/msg/Float64[gz.msgs.Double"
+  - "/actor/person_2/bearing@std_msgs/msg/Float64[gz.msgs.Double"
+  - "/actor/person_3/bearing@std_msgs/msg/Float64[gz.msgs.Double"
+  
 
 odometry_topic: /model/x500_depth_0/odometry
 sensor_pose_topic: /model/x500_depth_0/odometry
 depth_topic: /depth_camera
 cloud_topic: /lidar_points/points
 gazebo_odom_topic: /model/x500_depth_0/odometry
-controller_use_gazebo_odom: false  # Simulation only: true = Gazebo ground-truth odom; false = PX4 EKF2 odom. Ignored on hardware.
+controller_use_gazebo_odom: true  # Simulation only: true = Gazebo ground-truth odom; false = PX4 EKF2 odom. Ignored on hardware.
 
+dynamic_obstacle_radius: 0.4 # for dynamic obstacle inflation in the map (m). This is a shared param, but hardware may want a different value than sim.
+dynamic_obstacle_height_min: -2.0
+dynamic_obstacle_height_max: 2.5
 
 # =========================================================================
 # HARDWARE-ONLY (none yet)

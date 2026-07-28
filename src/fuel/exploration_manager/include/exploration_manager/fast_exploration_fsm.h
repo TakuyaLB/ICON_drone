@@ -74,6 +74,7 @@ namespace fast_planner
     // ros::Publisher replan_pub_, new_pub_, bspline_pub_;
     rclcpp::Publisher<std_msgs::msg::Empty>::SharedPtr replan_pub_;
     rclcpp::Publisher<std_msgs::msg::Empty>::SharedPtr new_pub_;
+    rclcpp::Publisher<std_msgs::msg::Empty>::SharedPtr exploration_finished_pub_;
     rclcpp::Publisher<bspline::msg::Bspline>::SharedPtr bspline_pub_;
     rclcpp::Publisher<quadrotor_msgs::msg::NextPosAndYaw>::SharedPtr next_pos_and_yaw_pub_;
 

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <iomanip>
 #include <mutex>
 #include <thread>
@@ -25,14 +26,16 @@ namespace ctrl_manager
     last_global_eval_time_(std::chrono::steady_clock::now()),
     tolerance_(params.tunning_params.target_reached_tolerance),
     path_planner_goal_tolerance_(params.path_planner_params.path_planner_goal_tolerance),
-    static_safety_margin_(params.sys_params.static_safety_margin), // agent_size folded into obstacles_inflation
+    escape_margin_(params.sys_params.escape_margin),
     repulsion_weight_after_init_(params.MPC_params.repulsion_weight),
     global_planner_choice_(params.tunning_params.global_planner_choice),
     local_planner_choice_(params.tunning_params.local_planner_choice),
     row_format_(3, Eigen::DontAlignCols, ",", ",", "", "", "(", ")"),
     latch_target_until_reached_(params.tunning_params.latch_target_until_reached),
     latch_release_timeout_s_(params.tunning_params.latch_release_timeout_s),
-    last_global_success_time_(std::chrono::steady_clock::now()),
+    latch_progress_epsilon_m_(params.tunning_params.latch_progress_epsilon_m),
+    latch_progress_epsilon_rad_(params.tunning_params.latch_progress_epsilon_rad),
+    last_progress_time_(std::chrono::steady_clock::now()),
     travelled_traj_plot_min_spacing_(params.tunning_params.travelled_traj_plot_min_spacing),
     travelled_traj_plot_max_points_(static_cast<size_t>(params.tunning_params.travelled_traj_plot_max_points)),
     travelled_traj_vis_freq_(params.tunning_params.travelled_traj_vis_freq),
@@ -51,9 +54,9 @@ namespace ctrl_manager
     service_manager_ptr_->updateMapParam(voxel_map_ptr_, local_voxel_map_ptr_);
     map_visual_ptr_ = std::make_shared<MapVisual>(node_, voxel_map_ptr_, local_voxel_map_ptr_, params.map_vis_params);
     RCLCPP_INFO_NODE("Map visualization instantiated");
-    global_path_planner_ptr_ = std::make_shared<PathPlanner>(params, voxel_map_ptr_, node->get_logger(), node->get_clock(), params.tunning_params.timeout_global_planner_ms);
+    global_path_planner_ptr_ = std::make_shared<PathPlanner>(params, voxel_map_ptr_, node->get_logger(), node->get_clock(), params.tunning_params.timeout_global_planner_ms, "global");
     RCLCPP_INFO_NODE("Global path planner instantiated");
-    local_path_planner_ptr_ = std::make_shared<PathPlanner>(params, local_voxel_map_ptr_, node->get_logger(), node->get_clock(), params.tunning_params.timeout_local_planner_ms);
+    local_path_planner_ptr_ = std::make_shared<PathPlanner>(params, local_voxel_map_ptr_, node->get_logger(), node->get_clock(), params.tunning_params.timeout_local_planner_ms, "local");
     RCLCPP_INFO_NODE("Local path planner instantiated");
 
     auto sfc_map = params.sfc_params.use_local_map ? local_voxel_map_ptr_ : voxel_map_ptr_;
@@ -112,10 +115,21 @@ namespace ctrl_manager
       loop_start_ = std::chrono::steady_clock::now();
       sfc_timer_ = governor_timer_ = controller_timer_ = 0.0;
       current_state_ = topic_manager_ptr_->getOdom();
+      if (!current_state_.allFinite()) {
+        RCLCPP_ERROR_THROTTLE(node_->get_logger(), *node_->get_clock(), 1000.0 / ctrl_freq_, "[FSM] FAIL: odom not finite, no command published");
+        checkLatchTimeout();
+        rate.sleep();
+        continue;
+      }
       current_state_(8) = normalizeYaw(current_state_(8));
+
+      checkLatchTimeout();
 
       if (topic_manager_ptr_->getNewTargetFlag())
         current_status_ = ctrl_manager::NEW_TARGET;
+
+      if (topic_manager_ptr_->isExplorationFinished())
+        current_status_ = ctrl_manager::TASK_COMPLETE;
 
       // Check if map is valid
       if (!global_map_flag_ || !local_map_flag_) {
@@ -139,8 +153,8 @@ namespace ctrl_manager
       case ctrl_manager::EXECUTING:
         handleExecutingState();
         break;
-      case ctrl_manager::SAFETY_HOVERING:
-        handleSafetyHoveringState();
+      case ctrl_manager::TASK_COMPLETE:
+        handleTaskCompleteState();
         break;
       case ctrl_manager::LANDING:
         handleLandingState();
@@ -149,7 +163,7 @@ namespace ctrl_manager
         break;
       }
 
-      if (current_status_ == ctrl_manager::INIT) {
+      if (current_status_ == ctrl_manager::INIT || current_status_ == ctrl_manager::TASK_COMPLETE) {
         rate.sleep();
         continue;
       }
@@ -163,9 +177,13 @@ namespace ctrl_manager
 
       // ---- Safety Check for current position ----
       const Eigen::Vector3d current_pos = current_state_.head<3>();
-      current_pos_valid_flag_ = voxel_map_ptr_->isClear(current_pos, static_safety_margin_) && local_voxel_map_ptr_->isClear(current_pos, static_safety_margin_);
+      const bool in_map = voxel_map_ptr_->isInMap(current_pos);
+      current_pos_valid_flag_ = in_map && voxel_map_ptr_->isClear(current_pos, 0.0) && local_voxel_map_ptr_->isClear(current_pos, 0.0);
       if (!current_pos_valid_flag_) {
-        RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 1000.0 / ctrl_freq_, "[FSM] Invalid current position (%.2f, %.2f, %.2f) not clear, dist to obs %.2f m, hovering", current_pos.x(), current_pos.y(), current_pos.z(), voxel_map_ptr_->getDistance(current_pos));
+        if (!in_map)
+          RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 1000.0 / ctrl_freq_, "[FSM] Current position (%.2f, %.2f, %.2f) outside map, hovering", current_pos.x(), current_pos.y(), current_pos.z());
+        else
+          RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 1000.0 / ctrl_freq_, "[FSM] Current position (%.2f, %.2f, %.2f) inside inflated obstacle, dist to obs %.2f m, hovering", current_pos.x(), current_pos.y(), current_pos.z(), voxel_map_ptr_->getDistance(current_pos));
         hover(first_time_current_pos_invalid_flag_);
         rate.sleep();
         continue;
@@ -178,19 +196,35 @@ namespace ctrl_manager
         dyna_obstacles_ = dyna_obstacles_shared_;
       }
 
+      // ---- Escape mode ----
+      updateEscapeState(current_pos);
+
       // ---- Global Planner ----
-      need_replan_global_ = globalPathNeedsReplan();
+      need_replan_global_ = !escaping_ && globalPathNeedsReplan();
 
       if (need_replan_global_) {
         const utilities::PlanResult gp_result = global_path_planner_ptr_->getPath(global_planner_choice_, current_state_.head<3>(), next_pos_and_yaw_.head<3>(), global_path_, dyna_obstacles_);
         global_path_flag_ = (gp_result == utilities::PlanResult::Success) && !global_path_.empty();
+        RCLCPP_DEBUG_THROTTLE(node_->get_logger(), *node_->get_clock(), 1000.0 / ctrl_freq_,
+                              "[GlobalPlan] %s | trig %-3s | target (%.3f, %.3f, %.3f) yaw %.3f | "
+                              "prior (%.3f, %.3f, %.3f) yaw %.3f | d_pos %.4f d_yaw %.4f | cur_yaw %.3f | "
+                              "%zu wpts | d_goal %.2f | latched %d",
+                              utilities::toString(gp_result), last_global_replan_reason_.c_str(),
+                              next_pos_and_yaw_(0), next_pos_and_yaw_(1), next_pos_and_yaw_(2), next_pos_and_yaw_(3),
+                              prior_global_target_(0), prior_global_target_(1), prior_global_target_(2), prior_global_target_(3),
+                              (next_pos_and_yaw_.head<3>() - prior_global_target_.head<3>()).norm(),
+                              normalizeYaw(next_pos_and_yaw_(3) - prior_global_target_(3)),
+                              current_state_(8),
+                              global_path_.size(),
+                              (current_state_.head<3>() - next_pos_and_yaw_.head<3>()).norm(),
+                              static_cast<int>(has_latched_target_));
         if (global_path_flag_) {
           prior_global_path_ = global_path_;
           need_replan_global_ = false;
           need_replan_local_ = true;
+          last_local_target_idx_ = 0;
           first_time_global_planner_fail_flag_ = true;
           prior_global_target_ = next_pos_and_yaw_;
-          last_global_success_time_ = std::chrono::steady_clock::now();
         } else {
           checkLatchRelease(gp_result);
           if (first_time_global_planner_fail_flag_) {
@@ -202,10 +236,35 @@ namespace ctrl_manager
         }
       }
 
+      // The latch timeout measures PROGRESS toward the latched target
+      if (has_latched_target_) {
+        const double dist_to_target = (current_state_.head<3>() - latched_target_.head<3>()).norm();
+        const double yaw_err = std::abs(normalizeYaw(latched_target_(3) - current_state_(8)));
+        const bool closing_pos = dist_to_target < best_dist_to_target_ - latch_progress_epsilon_m_;
+        const bool closing_yaw = yaw_err < best_yaw_err_to_target_ - latch_progress_epsilon_rad_;
+        if (closing_pos) best_dist_to_target_ = dist_to_target;
+        if (closing_yaw) best_yaw_err_to_target_ = yaw_err;
+        if (closing_pos || closing_yaw) {
+          last_progress_time_ = std::chrono::steady_clock::now();
+        }
+      }
+
       // ---- Local Planner ----
-      const bool recompute_local =
-        !latch_target_until_reached_ || need_replan_local_.load() || (current_state_.head<3>() - local_target_).norm() < tolerance_ || !isPriorPathValid(prior_local_path_, local_voxel_map_ptr_, local_target_);
+      const char* replan_reason = nullptr;
+      if (escaping_)
+        replan_reason = "escaping";
+      else if (!latch_target_until_reached_)
+        replan_reason = "no-latch";
+      else if (need_replan_local_.load())
+        replan_reason = "global-replanned";
+      else if ((current_state_.head<3>() - local_target_).norm() < tolerance_)
+        replan_reason = "target-reached";
+      else if (!isPriorPathValid(prior_local_path_, local_voxel_map_ptr_, local_target_))
+        replan_reason = "prior-path-invalid";
+      const bool recompute_local = (replan_reason != nullptr);
       if (recompute_local) {
+        RCLCPP_DEBUG_THROTTLE(node_->get_logger(), *node_->get_clock(), 1000.0 / ctrl_freq_,
+                              "[LocalReplan] %s | margin %.2f", replan_reason, escape_margin_);
         bool goal_found = selectLocalGoal(current_state_.head<3>(), local_target_, local_path_);
         if (goal_found) {
           first_time_local_planner_fail_flag_ = true;
@@ -316,59 +375,131 @@ namespace ctrl_manager
     RCLCPP_INFO_NODE("[Local map update thread] Stopped");
   }
 
+  // Between the inflated obstacle (hard constraint) and escape_margin_ the agent is flyable but the planner would reject its own start state. Suspend global planning and let the local planner take it to open space with margin 0 instead.
+  void ControllerManager::updateEscapeState(const Eigen::Vector3d& current_pos)
+  {
+    const double clearance = voxel_map_ptr_->getDistance(current_pos);
+
+    if (escaping_) {
+      if (clearance > escape_margin_) {
+        RCLCPP_INFO_NODE("[FSM] Escape complete, clearance %.2f m > %.2f m, resuming normal planning", clearance, escape_margin_);
+        escaping_ = false;
+        global_replan_requested_ = true;
+      }
+    } else if (clearance < escape_margin_) {
+      RCLCPP_WARN_NODE("[FSM] Entering escape mode at (%.2f, %.2f, %.2f), clearance %.2f m < %.2f m", current_pos.x(), current_pos.y(), current_pos.z(), clearance, escape_margin_);
+      escaping_ = true;
+    }
+  }
+
+  bool ControllerManager::selectEscapeGoal(const Eigen::Vector3d& current_pos, Eigen::Vector3d& local_target,
+                                           std::vector<Eigen::Vector3d>& local_path_out)
+  {
+    const Eigen::Vector3d goal = next_pos_and_yaw_.head<3>();
+    const Eigen::Vector3d goal_hint = goal.norm() > 1e-6 ? goal : current_pos;
+
+    std::vector<Eigen::Vector3d> escape_path;
+    const utilities::PlanResult result =
+      global_path_planner_ptr_->findEscapePath(current_pos, goal_hint, escape_margin_, escape_path, dyna_obstacles_);
+    if (result != utilities::PlanResult::Success || escape_path.size() < 2) {
+      RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 1000.0 / ctrl_freq_,
+                           "[FSM] Escape FAIL: %s, no cell clearing %.2f m reachable from (%.2f, %.2f, %.2f), hovering",
+                           utilities::toString(result), escape_margin_, current_pos.x(), current_pos.y(), current_pos.z());
+      return false;
+    }
+
+    const Eigen::Vector3d escape_target = escape_path.back();
+    local_target = escape_target;
+    local_path_out = escape_path;
+    RCLCPP_DEBUG_THROTTLE(node_->get_logger(), *node_->get_clock(), 1000.0 / ctrl_freq_,
+                          "[FSM] Escaping to (%.2f, %.2f, %.2f), clearance %.2f -> %.2f m",
+                          escape_target.x(), escape_target.y(), escape_target.z(),
+                          voxel_map_ptr_->getDistance(current_pos), voxel_map_ptr_->getDistance(escape_target));
+    return true;
+  }
+
   bool ControllerManager::selectLocalGoal(const Eigen::Vector3d& current_pos, Eigen::Vector3d& local_target,
                                           std::vector<Eigen::Vector3d>& local_path_out)
   {
+    if (escaping_) return selectEscapeGoal(current_pos, local_target, local_path_out);
+
     // Take a snapshot of the global path under the lock
     std::vector<Eigen::Vector3d> gpath;
     gpath = global_path_;
 
     if (gpath.empty() || global_path_flag_ == false) {
+      RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 1000.0 / ctrl_freq_,
+                           "[selectLocalGoal] FAIL: no global path (%s), requesting replan",
+                           gpath.empty() ? "empty" : "last global plan failed");
       global_replan_requested_ = true;
       return false;
     }
 
-    // Walk the global path FORWARD from the agent and find the farthest point that is inside local map and FREE.
-    constexpr double INTERP_STEP = 0.2; // interpolation resolution along segments (m)
+    // Pick the FARTHEST waypoint that is inside the local map and free, searching backwards from the edge of the local map down to the last local_target.
     Eigen::Vector3d best_candidate = Eigen::Vector3d::Zero();
     bool found_any = false;
 
-    for (size_t i = 0; i < gpath.size(); ++i) {
+    Eigen::Vector3d local_origin, local_size;
+    local_voxel_map_ptr_->getRegion(local_origin, local_size);
+    const double local_reach = local_size.norm() * 0.5;
+
+    // Guard 1: the path can get shorter (a nearer target replans to fewer waypoints). Never index past its end, regardless of whether the reset fired.
+    if (last_local_target_idx_ >= gpath.size()) last_local_target_idx_ = 0;
+    // Guard 2: the anchor is farther away than the local map can reach
+    if ((gpath[last_local_target_idx_] - current_pos).norm() > local_reach) {
+      RCLCPP_WARN_NODE("[selectLocalGoal] anchor %zu is %.2f m away (> %.2f m reach), requesting global replan",
+                       last_local_target_idx_, (gpath[last_local_target_idx_] - current_pos).norm(), local_reach);
+      last_local_target_idx_ = 0;
+      global_replan_requested_ = true;
+      return false;
+    }
+
+    // Search the whole path from its far end down to the anchor, and take the first waypoint that is
+    // inside the local map and clear — which is the farthest such waypoint.
+    //
+    // This used to be bounded above by an arclength walk that stopped once the accumulated path
+    // length exceeded local_reach. It was dropped for two reasons. It saved nothing measurable: the
+    // walk it avoided is ~120 isInMap calls, all bounds checks that short-circuit before the map
+    // read, against a loop budget the MPC already spends 50 ms of. And arclength is only an UPPER
+    // bound on distance, so a path that doubles back could have a later waypoint genuinely inside
+    // the local map and be skipped; scanning to the end finds it and shortcuts the redundant loop.
+    // Going backwards past the agent is still impossible — last_local_target_idx_ is monotone and
+    // bounds the scan from below.
+    size_t dbg_idx = 0;                               // waypoint index the candidate came from
+    const size_t anchor_idx = last_local_target_idx_; // the loop overwrites it; keep it for the log
+
+    for (size_t i = gpath.size(); i-- > last_local_target_idx_;) {
       const Eigen::Vector3d& wp = gpath[i];
+      if (!local_voxel_map_ptr_->isInMap(wp)) continue;
+      if (!local_voxel_map_ptr_->isClear(wp, escape_margin_)) continue;
 
-      bool wp_in_map = local_voxel_map_ptr_->isInMap(wp);
-      bool wp_free = wp_in_map && (local_voxel_map_ptr_->getInflateOccupancy(wp) == 0);
-
-      if (wp_free) {
-        best_candidate = wp;
-        found_any = true;
-      } else if (found_any && i > 0) {
-        // Previous waypoint was inside, this one is outside or occupied. Interpolate along the segment [gpath[i-1] → gpath[i]].
-        const Eigen::Vector3d& from = gpath[i - 1];
-        const Eigen::Vector3d& to = wp;
-        Eigen::Vector3d dir = to - from;
-        double seg_len = dir.norm();
-        if (seg_len < 1e-6) break;
-        dir /= seg_len;
-
-        Eigen::Vector3d last_good = from;
-        for (double d = INTERP_STEP; d < seg_len; d += INTERP_STEP) {
-          Eigen::Vector3d pt = from + d * dir;
-          if (!local_voxel_map_ptr_->isInMap(pt))
-            break;
-          if (local_voxel_map_ptr_->getInflateOccupancy(pt) != 0)
-            break;
-          last_good = pt;
-        }
-        best_candidate = last_good;
-        break; // path has exited the local map, no need to continue
-      }
+      best_candidate = wp;
+      found_any = true;
+      dbg_idx = i;
+      last_local_target_idx_ = i;
+      break;
     }
 
     if (!found_any) {
       RCLCPP_WARN_NODE("[selectLocalGoal] FAIL: no global path waypoint inside local map, requesting replan");
       global_replan_requested_ = true;
       return false;
+    }
+
+    // DIAGNOSIS ONLY
+    {
+      const Eigen::Vector3d to_goal = gpath.back() - current_pos;
+      const Eigen::Vector3d to_cand = best_candidate - current_pos;
+      const double ahead = (to_goal.norm() > 1e-6 && to_cand.norm() > 1e-6)
+                             ? to_cand.normalized().dot(to_goal.normalized())
+                             : 0.0;
+      RCLCPP_DEBUG_THROTTLE(node_->get_logger(), *node_->get_clock(), 1000.0 / ctrl_freq_,
+                            "[LocalGoal] (%.2f, %.2f, %.2f) | idx %zu anchor %zu / %zu | "
+                            "d_cand %.2f d_start %.2f ahead %+.2f | margin %.2f",
+                            best_candidate.x(), best_candidate.y(), best_candidate.z(),
+                            dbg_idx, anchor_idx, gpath.size() - 1,
+                            to_cand.norm(), (current_pos - gpath.front()).norm(), ahead,
+                            escape_margin_);
     }
 
     // Try to plan a local path to the best candidate
@@ -386,7 +517,7 @@ namespace ctrl_manager
 
   bool ControllerManager::handleNewTargetState()
   {
-    MPC_safety_margin_ = static_safety_margin_;       // larger safety margin after initialization
+    MPC_safety_margin_ = 0.0;
     repulsion_weight_ = repulsion_weight_after_init_; // enable repulsion cost after initialization
     next_pos_and_yaw_ = topic_manager_ptr_->getNewTarget();
 
@@ -402,7 +533,9 @@ namespace ctrl_manager
       if (!has_latched_target_ || reached) {
         latched_target_ = next_pos_and_yaw_;
         has_latched_target_ = true;
-        last_global_success_time_ = std::chrono::steady_clock::now(); // new target: start its clock fresh
+        last_progress_time_ = std::chrono::steady_clock::now(); // new target: start its clock fresh
+        best_dist_to_target_ = std::numeric_limits<double>::max();
+        best_yaw_err_to_target_ = std::numeric_limits<double>::max();
         if (reached) {
           RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 5000, "[Latch] Viewpoint reached, re-targeting to latest");
         }
@@ -441,18 +574,26 @@ namespace ctrl_manager
     }
 
     ctrl_cmd_ = controller_ptr_->getGeoCommand(current_state_, ref_state_);
-    RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 2000,
-                         "[DBG INIT] odom pos=(%.3f,%.3f,%.3f) vel=(%.3f,%.3f,%.3f) | ref=(%.3f,%.3f,%.3f) | cmd T=%.3f w=(%.3f,%.3f,%.3f)",
-                         current_state_(0), current_state_(1), current_state_(2),
-                         current_state_(3), current_state_(4), current_state_(5),
-                         ref_state_(0), ref_state_(1), ref_state_(2),
-                         ctrl_cmd_(0), ctrl_cmd_(1), ctrl_cmd_(2), ctrl_cmd_(3));
+    RCLCPP_DEBUG_THROTTLE(node_->get_logger(), *node_->get_clock(), 2000,
+                          "[DBG INIT] odom pos=(%.3f,%.3f,%.3f) vel=(%.3f,%.3f,%.3f) | ref=(%.3f,%.3f,%.3f) | cmd T=%.3f w=(%.3f,%.3f,%.3f)",
+                          current_state_(0), current_state_(1), current_state_(2),
+                          current_state_(3), current_state_(4), current_state_(5),
+                          ref_state_(0), ref_state_(1), ref_state_(2),
+                          ctrl_cmd_(0), ctrl_cmd_(1), ctrl_cmd_(2), ctrl_cmd_(3));
     topic_manager_ptr_->publishThrustAndOmega(ctrl_cmd_);
     plotTraj();
   }
 
   void ControllerManager::handleExecutingState() {}
-  void ControllerManager::handleSafetyHoveringState() {}
+
+  void ControllerManager::handleTaskCompleteState()
+  {
+    RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 5000,
+                         "[FSM] Exploration complete, hovering at (%.2f, %.2f, %.2f)",
+                         current_state_(0), current_state_(1), current_state_(2));
+    has_latched_target_ = false; // nothing to chase; stops the latch machinery from re-arming
+    hover(first_time_task_complete_flag_);
+  }
   void ControllerManager::handleLandingState() {}
 
   void ControllerManager::hover(std::atomic<bool>& flag, double t_gov, double t_mpc)
@@ -485,18 +626,24 @@ namespace ctrl_manager
     return current_yaw + diff; // equivalent yaw, nearest to current
   }
 
-  // Only called after a failed global plan
+  // Only called after a failed global plan. The time-based release lives in checkLatchTimeout() instead
   void ControllerManager::checkLatchRelease(utilities::PlanResult gp_result)
   {
     if (!latch_target_until_reached_ || !has_latched_target_) return;
-
-    const double s_stuck = std::chrono::duration<double>(std::chrono::steady_clock::now() - last_global_success_time_).count();
 
     if (gp_result == utilities::PlanResult::InvalidGoal ||
         gp_result == utilities::PlanResult::Unreachable) {
       RCLCPP_WARN_NODE("[Latch] Target %s, releasing", utilities::toString(gp_result));
       has_latched_target_ = false;
-    } else if (s_stuck > latch_release_timeout_s_) {
+    }
+  }
+
+  void ControllerManager::checkLatchTimeout()
+  {
+    if (!latch_target_until_reached_ || !has_latched_target_) return;
+
+    const double s_stuck = std::chrono::duration<double>(std::chrono::steady_clock::now() - last_progress_time_).count();
+    if (s_stuck > latch_release_timeout_s_) {
       RCLCPP_WARN_NODE("[Latch] No path to target for %.1f s, releasing", s_stuck);
       has_latched_target_ = false;
     }
@@ -506,19 +653,27 @@ namespace ctrl_manager
   {
     // Check if new target received (next_pos_and_yaw_ is always frozen in latch mode in handleNewTargetState), or periodic update due or on explicit request.
     const auto now = std::chrono::steady_clock::now();
-    const bool target_changed = (next_pos_and_yaw_ - prior_global_target_).norm() > 1e-3;
+    const bool target_changed =
+      (next_pos_and_yaw_.head<3>() - prior_global_target_.head<3>()).norm() > 1e-3 ||
+      std::abs(normalizeYaw(next_pos_and_yaw_(3) - prior_global_target_(3))) > 1e-3;
     const double sec_since_last = std::chrono::duration<double>(now - last_global_eval_time_).count();
     const bool periodic_due = sec_since_last >= 1.0 / global_plan_freq_;
     if (!target_changed && !periodic_due && !global_replan_requested_.load()) return false;
 
     last_global_eval_time_ = now;
-    global_replan_requested_ = false;
+    const bool explicit_request = global_replan_requested_.exchange(false);
+
+    last_global_replan_reason_.clear();
+    if (target_changed) last_global_replan_reason_ += 'T';
+    if (periodic_due) last_global_replan_reason_ += 'P';
+    if (explicit_request) last_global_replan_reason_ += 'R';
+    if (explicit_request) return true;
 
     if (target_changed || !latch_target_until_reached_) return true; // new target or dynamic mode: always replan
 
     // A target may become invalide due to newly discovered obstacles.
     const Eigen::Vector3d latched_pos = latched_target_.head<3>();
-    if (has_latched_target_ && !voxel_map_ptr_->isClear(latched_pos, MPC_safety_margin_)) {
+    if (has_latched_target_ && !voxel_map_ptr_->isClear(latched_pos, escape_margin_)) {
       RCLCPP_WARN_NODE("[Latch] Target (%.1f, %.1f, %.1f) now inside inflated obstacle, releasing", latched_target_(0), latched_target_(1), latched_target_(2));
       has_latched_target_ = false;
       return true;
@@ -726,11 +881,11 @@ namespace ctrl_manager
       const Eigen::Vector3d seg = path[i + 1] - a;
       const int n = std::max(1, static_cast<int>(std::ceil(seg.norm() / sample_resolution)));
       for (int k = 0; k <= n; ++k)
-        if (!map->isClear(a + (static_cast<double>(k) / n) * seg, MPC_safety_margin_)) return false;
+        if (!map->isClear(a + (static_cast<double>(k) / n) * seg, escape_margin_)) return false;
     }
 
     // Covers the single-waypoint path
-    return map->isClear(path.back(), MPC_safety_margin_);
+    return map->isClear(path.back(), escape_margin_);
   }
 
   Eigen::VectorXd ControllerManager::getPosAndYaw(const Eigen::VectorXd& state)

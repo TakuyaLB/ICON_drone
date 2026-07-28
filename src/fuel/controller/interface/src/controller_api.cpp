@@ -15,7 +15,7 @@ Controller::Controller(const utilities::AllParams& params,
   clock_(clock),
   log_throttle_ms_(1000.0 / params.tunning_params.ctrl_freq),
   timeout_ms_(params.tunning_params.timeout_controller_ms),
-  build_budget_ms_(params.tunning_params.timeout_controller_build_ms)
+  total_budget_ms_(params.tunning_params.timeout_controller_total_ms)
 {
   LQR_ptr_ = std::make_shared<LQR>(params);
   MPCCasadi_ptr_ = std::make_shared<MPCCasadi>(params, voxel_map_ptr, dsm_ptr, logger);
@@ -27,23 +27,58 @@ Controller::getMPCCommand(const Eigen::VectorXd& current_state,
                           const Eigen::VectorXd& ref_state, double safety_margin,
                           double repulsion_weight)
 {
+  const auto t_start = std::chrono::steady_clock::now();
   auto [cmd, predicted, result] =
     MPCCasadi_ptr_->getMPCCommand(current_state, ref_state, safety_margin, repulsion_weight);
+  const double total_ms =
+    std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count() * 1000.0;
 
   const double build_ms = MPCCasadi_ptr_->lastBuildMs();
-  const double ipopt_ms = MPCCasadi_ptr_->lastSolveMs();
-  const bool build_over = build_ms > build_budget_ms_;
-  const bool ipopt_over = ipopt_ms > timeout_ms_;
+  const double prep_ms = MPCCasadi_ptr_->lastPrepMs();
+  const double solve_ms = MPCCasadi_ptr_->lastSolveMs();
+  const double post_ms = total_ms - build_ms - prep_ms - solve_ms;
+  const bool total_over = total_ms > total_budget_ms_;
+  const bool solve_over = solve_ms > timeout_ms_ || result == utilities::PlanResult::Timeout;
 
-  if (result != utilities::PlanResult::Success || build_over || ipopt_over) {
-    const char* reason = (result == utilities::PlanResult::Success)
-                           ? "timeout"
-                           : utilities::toString(result);
+  // accumulate every cycle, not just the ones that get logged
+  timing_samples_++;
+  sum_total_ms_ += total_ms;
+  sum_build_ms_ += build_ms;
+  sum_prep_ms_ += prep_ms;
+  sum_solve_ms_ += solve_ms;
+  sum_post_ms_ += post_ms;
+  const double n = static_cast<double>(timing_samples_);
+
+  RCLCPP_DEBUG_THROTTLE(logger_, *clock_, log_throttle_ms_,
+                        "[Controller] Debug: mpc | total %.1f/%.1f | build %.1f, prep %.2f, "
+                        "solve %.1f/%.1f, post %.2f",
+                        total_ms, total_budget_ms_, build_ms, prep_ms, solve_ms, timeout_ms_, post_ms);
+  RCLCPP_DEBUG_THROTTLE(logger_, *clock_, log_throttle_ms_,
+                        "[Controller] Debug: mpc avg over %llu | total %.2f | build %.2f, "
+                        "prep %.2f, solve %.2f, post %.2f",
+                        timing_samples_, sum_total_ms_ / n, sum_build_ms_ / n, sum_prep_ms_ / n,
+                        sum_solve_ms_ / n, sum_post_ms_ / n);
+
+  if (result != utilities::PlanResult::Success || total_over || solve_over) {
+    const char* reason;
+    if (solve_over && total_over)
+      reason = "solve+total timeout";
+    else if (total_over)
+      reason = "total timeout";
+    else if (solve_over)
+      reason = "solve timeout";
+    else if (result == utilities::PlanResult::InternalError)
+      reason = MPCCasadi_ptr_->lastStatus().c_str();
+    else
+      reason = utilities::toString(result);
+
     RCLCPP_WARN_THROTTLE(logger_, *clock_, log_throttle_ms_,
-                         "[Controller] FAIL: mpc %s | build %.1f/%.1f, ipopt %.1f/%.1f",
-                         reason, build_ms, build_budget_ms_, ipopt_ms, timeout_ms_);
+                         "[Controller] FAIL: mpc %s | total %.1f/%.1f | build %.1f, prep %.2f, "
+                         "solve %.1f/%.1f, post %.2f",
+                         reason, total_ms, total_budget_ms_, build_ms, prep_ms, solve_ms,
+                         timeout_ms_, post_ms);
   }
-  return {cmd, predicted, result == utilities::PlanResult::Success, build_ms + ipopt_ms};
+  return {cmd, predicted, result == utilities::PlanResult::Success, total_ms};
 }
 
 Eigen::VectorXd Controller::getLQRCommand(const Eigen::VectorXd& current_state,

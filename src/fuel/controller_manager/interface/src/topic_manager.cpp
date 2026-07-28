@@ -10,6 +10,10 @@ namespace ctrl_manager
       "/planning/next_pos_and_yaw", rclcpp::QoS(10),
       std::bind(&TopicManager::nextPosAndYawCallback, this, std::placeholders::_1));
 
+    exploration_finished_sub_ = node_->create_subscription<std_msgs::msg::Empty>(
+      "/exploration/finished", rclcpp::QoS(10),
+      [this](const std_msgs::msg::Empty::SharedPtr) { exploration_finished_ = true; });
+
     px4_odom_sub_ = node_->create_subscription<nav_msgs::msg::Odometry>(
       "/odom", rclcpp::QoS(10),
       std::bind(&TopicManager::px4OdomCallback, this, std::placeholders::_1));
@@ -91,6 +95,7 @@ namespace ctrl_manager
 
   void TopicManager::px4OdomCallback(const nav_msgs::msg::Odometry::SharedPtr msg)
   {
+    std::lock_guard<std::mutex> lock(task_mutex_);
     px4_odom_.odom_pos(0) = msg->pose.pose.position.x;
     px4_odom_.odom_pos(1) = msg->pose.pose.position.y;
     px4_odom_.odom_pos(2) = msg->pose.pose.position.z;
@@ -111,6 +116,7 @@ namespace ctrl_manager
 
   void TopicManager::gazeboOdomCallback(const nav_msgs::msg::Odometry::SharedPtr msg)
   {
+    std::lock_guard<std::mutex> lock(task_mutex_);
     gazebo_odom_.odom_pos(0) = msg->pose.pose.position.x;
     gazebo_odom_.odom_pos(1) = msg->pose.pose.position.y;
     gazebo_odom_.odom_pos(2) = msg->pose.pose.position.z;
@@ -134,6 +140,11 @@ namespace ctrl_manager
   bool TopicManager::getNewTargetFlag() const
   {
     return new_target_flag_.load();
+  }
+
+  bool TopicManager::isExplorationFinished() const
+  {
+    return exploration_finished_.load();
   }
 
   void TopicManager::setNewTargetFlag(const bool& new_target_flag)
