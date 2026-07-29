@@ -506,9 +506,9 @@ int main(int argc, char** argv)
   // node->declare_parameter("traj_server/pub_traj_id", 4);
   // node->declare_parameter("fsm/replan_time", 0.2);
   // node->declare_parameter("loop_correction/isLoopCorrection", false);
-  // node->declare_parameter("traj_server/init_x", 0.0);
-  // node->declare_parameter("traj_server/init_y", 0.0);
-  // node->declare_parameter("traj_server/init_z", 0.0);
+  node->declare_parameter("traj_server/init_x", 0.0);
+  node->declare_parameter("traj_server/init_y", 0.0);
+  node->declare_parameter("traj_server/init_z", 0.0);
 
   node->get_parameter_or("traj_server/pub_traj_id", pub_traj_id_, 4);
   node->get_parameter_or("fsm/replan_time", replan_time_, 0.2);

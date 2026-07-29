@@ -27,7 +27,8 @@ local_map_update_freq: 10.0
 global_plan_freq: 1.0
 use_local_map: true
 target_reached_tolerance: 0.2          # [CF] tighter: 0.3 → 0.2 (smaller drone, smaller space)
-use_high_level_control: false
+# "mpc" = ICON controller_manager; "cf_mellinger" = Crazyflie firmware Mellinger (controller_manager is not launched)
+controller_choice: "mpc"
 escape_margin: 0.05 # [CF] controller planning margin AND escape trigger (m);
 exploration_safety_margin: 0.10 # [CF] exploration clearance (m); must be > escape_margin (hover drift budget)
 timeout_map_init: 1.0
@@ -162,11 +163,12 @@ sdf_map/box_min_z: 0.0
 
 max_vel: 0.3                           # [CF] 0.4 → 0.3 m/s
 max_acc: 0.3                           # [CF] 0.4 → 0.3 m/s²
-traj_server/init_x: 0.0
-traj_server/init_y: 0.0
-traj_server/init_z: 0.0
-# Init hover target the controller flies to on takeoff (drone spawns at the origin), this is default and mainly for simulation. Hardware use hw_init_hover_pos_and_yaw
-init_hover_pos_and_yaw: [1.0, 1.0, 1.2, 0.0]  # [x, y, z, yaw_rad] 
+# Endpoint of traj_server's startup ramp on /position_cmd. Kept equal to init_hover_pos_and_yaw below because in "cf_mellinger" mode that ramp is delivered to cf_command_node, whose takeoff target is init_hover_pos_and_yaw — a mismatch would yank the drone between the two.
+traj_server/init_x: 1.0
+traj_server/init_y: 1.0
+traj_server/init_z: 1.2
+# Init hover target the controller flies to on takeoff (drone spawns at the origin); default, mainly for simulation — hardware uses hw_init_hover_pos_and_yaw. Read by controller_manager ("mpc") and cf_command_node ("cf_mellinger").
+init_hover_pos_and_yaw: [1.0, 1.0, 1.2, 0.0]  # [x, y, z, yaw_rad]
 
 # --- per-drone exploration params ([CF] overrides from x500 defaults) ---
 sdf_map/resolution: 0.10              # [CF] 0.15 → 0.10

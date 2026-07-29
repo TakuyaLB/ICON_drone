@@ -9,11 +9,22 @@ PX4CommandNode::PX4CommandNode()
   agent_mass_(declare_parameter("agent_mass", 2.66)),
   max_thrust_(declare_parameter("max_thrust", 34.192)),
   g_(declare_parameter("g", 9.81)),
-  use_high_level_control_(declare_parameter("use_high_level_control", false)), // true = high-level trajectory control (PX4 tracks position cmds); false = controller_manager (MPC/Geometric/LQR)
-  acknowledged_mode_switch_(false),                                            // don't modify this
-  acknowledged_arm_(false)                                                     // don't modify this
+  acknowledged_mode_switch_(false), // don't modify this
+  acknowledged_arm_(false)          // don't modify this
 {
   using std::placeholders::_1;
+
+  const std::string controller_choice = declare_parameter("controller_choice", std::string("mpc"));
+  if (controller_choice != "mpc" && controller_choice != "px4_position") {
+    RCLCPP_FATAL(get_logger(),
+                 "controller_choice='%s' is not valid on the PX4 path — expected \"mpc\" or \"px4_position\".",
+                 controller_choice.c_str());
+    throw std::runtime_error("invalid controller_choice for px4_command_node: " + controller_choice);
+  }
+  use_px4_position_ctrl_ = (controller_choice == "px4_position");
+  RCLCPP_INFO(get_logger(),
+              "controller_choice='%s' — %s", controller_choice.c_str(),
+              use_px4_position_ctrl_ ? "PX4 position controller tracks /position_cmd" : "controller_manager tracks /ctrl_cmd/thrust_omega");
 
   // agent_mass = bare frame + each mounted deck when a build-up is provided (e.g. Crazyflie); otherwise keep the agent_mass declared above (e.g. x500).
   const double bare_mass = declare_parameter("bare_mass", -1.0);
@@ -43,13 +54,18 @@ PX4CommandNode::PX4CommandNode()
     create_publisher<px4_msgs::msg::VehicleRatesSetpoint>(
       "/fmu/in/vehicle_rates_setpoint", rclcpp::QoS(10));
 
+  if (use_px4_position_ctrl_) {
+    const Eigen::Vector3d hover(declare_parameter("traj_server/init_x", 0.0), declare_parameter("traj_server/init_y", 0.0), declare_parameter("traj_server/init_z", 0.0));
+    setTrajSetpointFromENU(hover, 0.0);
+    holding_init_hover_ = true;
+    RCLCPP_INFO(get_logger(),
+                "Streaming traj_server/init_* [%.2f, %.2f, %.2f] until the first /position_cmd",
+                hover(0), hover(1), hover(2));
+  }
+
   // NOTE: we have to add PX4CommandNode:: before the function name because ISO
   // C++ bans people from taking addresses of unqualified functions for some reason
-  if (use_high_level_control_)
-    // next_pos_and_yaw_sub_ = // directly from FUEL
-    //   create_subscription<quadrotor_msgs::msg::NextPosAndYaw>(
-    //     "/planning/next_pos_and_yaw", rclcpp::QoS(10),
-    //     std::bind(&PX4CommandNode::nextPosAndYawCallback, this, _1));
+  if (use_px4_position_ctrl_)
     bspline_next_pos_and_yaw_sub_ = // directly from FUEL
       create_subscription<quadrotor_msgs::msg::PositionCommand>(
         "/position_cmd", rclcpp::QoS(10),
@@ -77,6 +93,9 @@ PX4CommandNode::PX4CommandNode()
         publish_vehicle_command(px4_msgs::msg::VehicleCommand::VEHICLE_CMD_COMPONENT_ARM_DISARM, 1);
     }
     publish_offboard_control_mode();
+    // Setpoint keep-alive
+    if (use_px4_position_ctrl_)
+      publish_trajectory_setpoint();
     timer_counter_++;
   };
 
@@ -90,7 +109,7 @@ void PX4CommandNode::publish_offboard_control_mode()
 {
   // PX4 will scan this list from top to bottom and use the first true value
   px4_msgs::msg::OffboardControlMode msg;
-  msg.position = use_high_level_control_; // position commands
+  msg.position = use_px4_position_ctrl_; // position commands
   msg.velocity = false;
   msg.acceleration = false;
   msg.attitude = false;
@@ -120,32 +139,31 @@ void PX4CommandNode::publish_vehicle_command(unsigned int command, float param1,
   vehicle_command_publisher_->publish(msg);
 }
 
-void PX4CommandNode::nextPosAndYawCallback(const quadrotor_msgs::msg::NextPosAndYaw::SharedPtr msg)
+// ICON plans in ENU; PX4 takes NED. This is the single place that crosses that boundary.
+void PX4CommandNode::setTrajSetpointFromENU(const Eigen::Vector3d& pos_enu, double yaw_enu)
 {
-  Eigen::Vector3d px4_pos = px4_ros_com::frame_transforms::enu_to_ned_local_frame(
-    Eigen::Vector3d(msg->position.x, msg->position.y, msg->position.z));
-  traj_setpoint_msg_.position[0] = px4_pos(0);
-  traj_setpoint_msg_.position[1] = px4_pos(1);
-  traj_setpoint_msg_.position[2] = px4_pos(2);
-  traj_setpoint_msg_.yaw = M_PI / 2 - msg->yaw; // deriving this formula requires good mental visualization skills
-  RCLCPP_INFO_THROTTLE_THIS(log_frequency_,
-                            "Ref: (%.2f, %.2f, %.2f, %.2f)",
-                            traj_setpoint_msg_.position[0], traj_setpoint_msg_.position[1],
-                            traj_setpoint_msg_.position[2], traj_setpoint_msg_.yaw);
-  traj_setpoint_msg_.timestamp = get_clock()->now().nanoseconds() / 1000;
-  trajectory_setpoint_publisher_->publish(traj_setpoint_msg_);
+  const Eigen::Vector3d pos_ned = px4_ros_com::frame_transforms::enu_to_ned_local_frame(pos_enu);
+  traj_setpoint_msg_.position[0] = pos_ned(0);
+  traj_setpoint_msg_.position[1] = pos_ned(1);
+  traj_setpoint_msg_.position[2] = pos_ned(2);
+  traj_setpoint_msg_.yaw = M_PI / 2 - yaw_enu; // deriving this formula requires good mental visualization skills
 }
 
 void PX4CommandNode::bsplineNextPosAndYawCallback(const quadrotor_msgs::msg::PositionCommand::SharedPtr msg)
 {
-  Eigen::Vector3d px4_pos = px4_ros_com::frame_transforms::enu_to_ned_local_frame(
-    Eigen::Vector3d(msg->position.x, msg->position.y, msg->position.z));
-  traj_setpoint_msg_.position[0] = px4_pos(0);
-  traj_setpoint_msg_.position[1] = px4_pos(1);
-  traj_setpoint_msg_.position[2] = px4_pos(2);
-  traj_setpoint_msg_.yaw = M_PI / 2 - msg->yaw;
+  if (holding_init_hover_) {
+    holding_init_hover_ = false;
+    RCLCPP_INFO(get_logger(), "First /position_cmd received — traj_server now owns the setpoint");
+  }
+  setTrajSetpointFromENU(Eigen::Vector3d(msg->position.x, msg->position.y, msg->position.z), msg->yaw);
+  publish_trajectory_setpoint();
+}
+
+void PX4CommandNode::publish_trajectory_setpoint()
+{
   RCLCPP_INFO_THROTTLE_THIS(log_frequency_,
-                            "Ref: (%.2f, %.2f, %.2f, %.2f)",
+                            "%s: (%.2f, %.2f, %.2f, %.2f)",
+                            holding_init_hover_ ? "Init hover" : "Ref",
                             traj_setpoint_msg_.position[0], traj_setpoint_msg_.position[1],
                             traj_setpoint_msg_.position[2], traj_setpoint_msg_.yaw);
   traj_setpoint_msg_.timestamp = get_clock()->now().nanoseconds() / 1000;

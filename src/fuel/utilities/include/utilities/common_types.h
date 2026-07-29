@@ -141,7 +141,7 @@ namespace utilities
     double travelled_traj_plot_min_spacing; // min distance between recorded travelled-trajectory points (m)
     int travelled_traj_plot_max_points;     // cap on travelled-trajectory length (points)
     double travelled_traj_vis_freq;         // how often the whole trail is republished (Hz)
-    bool use_high_level_control;            // true = high-level trajectory control (exploration→traj_server→Mellinger/PX4); false = exploration→controller_manager
+    std::string controller_choice;          // controller: "mpc" (controller_manager), "px4_position" (PX4 onboard position controller), or "cf_mellinger" (Crazyflie firmware Mellinger)
     double timeout_map_init;                // for initialization of map (s); the map update timeout is inverse of map_update_freq
     double timeout_global_planner_ms;       // max wall-clock budget for global planner per control loop (ms)
     double timeout_local_planner_ms;        // max wall-clock budget for local planner per control loop (ms)

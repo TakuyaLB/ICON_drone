@@ -35,15 +35,15 @@ def launch_setup(context, *args, **kwargs):
         cfg = yaml.safe_load(f)
 
     cf_name = cfg.get("cf_name", "crazyflie_0")
-    use_high_level = cfg.get("use_high_level_control", False)
+    use_mellinger = str(cfg.get("controller_choice", "mpc")) == "cf_mellinger"
 
     share_dir = get_package_share_directory("icon_launch")
     cs2_yaml = os.path.join(share_dir, "config", "crazyflie_hw_crazyswarm2.yaml")
 
-    # Select the Crazyflie's FIRMWARE onboard controller per ICON control mode.
-    #   controller_manager mode → firmware PID (controller:1) tracks the body-rate cmd_vel_legacy setpoints from controller_manager.
-    #   high-level mode → firmware Mellinger (controller:2) tracks FullState.
-    controller_id = 2 if use_high_level else 1
+    # Select the Crazyflie's FIRMWARE onboard controller per controller_choice.
+    #   "mpc" → firmware PID (controller:1) tracks the body-rate cmd_vel_legacy setpoints from controller_manager.
+    #   "cf_mellinger" → firmware Mellinger (controller:2) tracks FullState.
+    controller_id = 2 if use_mellinger else 1
 
     firmware_params = {
         "stabilizer": {
@@ -51,9 +51,9 @@ def launch_setup(context, *args, **kwargs):
             "controller": controller_id,
         }
     }
-    # controller_manager mode streams body RATES via cmd_vel_legacy. The legacy commander interprets
-    # roll/pitch as angles unless flightmode.stabModeRoll/Pitch = RATE(0). High-level mode (FullState/Mellinger) keeps the default ANGLE(1).
-    if not use_high_level:
+    # controller_manager ("mpc") streams body RATES via cmd_vel_legacy. The legacy commander interprets
+    # roll/pitch as angles unless flightmode.stabModeRoll/Pitch = RATE(0). "cf_mellinger" (FullState) keeps the default ANGLE(1).
+    if not use_mellinger:
         firmware_params["flightmode"] = {
             "stabModeRoll": 0,  # RATE
             "stabModePitch": 0,  # RATE
@@ -99,7 +99,7 @@ def launch_setup(context, *args, **kwargs):
         if k
         in (
             "cf_name",
-            "use_high_level_control",
+            "controller_choice",
             "g",
             "max_thrust",
             "bare_mass",

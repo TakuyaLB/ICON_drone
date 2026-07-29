@@ -11,7 +11,6 @@
 #include "px4_msgs/msg/vehicle_control_mode.hpp"
 #include "px4_msgs/msg/vehicle_rates_setpoint.hpp"
 #include "px4_ros_com/frame_transforms.h"
-#include "quadrotor_msgs/msg/next_pos_and_yaw.hpp"
 #include "quadrotor_msgs/msg/position_command.hpp"
 #include "quadrotor_msgs/msg/thrust_and_omega.hpp"
 
@@ -19,6 +18,8 @@
 #include <cmath>
 #include <iostream>
 #include <rclcpp/rclcpp.hpp>
+#include <stdexcept>
+#include <string>
 
 class PX4CommandNode : public rclcpp::Node
 {
@@ -26,18 +27,19 @@ public:
   PX4CommandNode();
 
 private:
-  void nextPosAndYawCallback(const quadrotor_msgs::msg::NextPosAndYaw::SharedPtr msg);
   void thrustOmegaCallback(const quadrotor_msgs::msg::ThrustAndOmega::SharedPtr msg);
   void bsplineNextPosAndYawCallback(const quadrotor_msgs::msg::PositionCommand::SharedPtr msg);
   void acknowledgeCallback(const px4_msgs::msg::VehicleCommandAck::SharedPtr msg);
 
   void publish_offboard_control_mode();
   void publish_vehicle_command(unsigned int command, float param1 = 0.0, float param2 = 0.0);
+  void publish_trajectory_setpoint();
+  // ICON plans in ENU, PX4 takes NED: the one place that conversion lives.
+  void setTrajSetpointFromENU(const Eigen::Vector3d& pos_enu, double yaw_enu);
 
   double normalize_thrust(double thrust);
 
 private:
-  rclcpp::Subscription<quadrotor_msgs::msg::NextPosAndYaw>::SharedPtr next_pos_and_yaw_sub_;
   rclcpp::Subscription<quadrotor_msgs::msg::PositionCommand>::SharedPtr bspline_next_pos_and_yaw_sub_;
   rclcpp::Subscription<quadrotor_msgs::msg::ThrustAndOmega>::SharedPtr thrust_omega_sub_;
   rclcpp::Subscription<px4_msgs::msg::VehicleCommandAck>::SharedPtr acknowledge_sub_;
@@ -55,8 +57,8 @@ private:
   double agent_mass_;
   double max_thrust_;
   double g_;
-  bool use_high_level_control_;
-  bool exploration_triggered_ = false;
+  bool use_px4_position_ctrl_;
+  bool holding_init_hover_ = false;
 
   px4_msgs::msg::TrajectorySetpoint traj_setpoint_msg_;
   px4_msgs::msg::VehicleRatesSetpoint thrust_omega_msg_;
@@ -65,4 +67,4 @@ private:
   bool acknowledged_arm_;
 };
 
-#endif  // PX4_INTERFACE__PX4_COMMAND_NODE_H
+#endif // PX4_INTERFACE__PX4_COMMAND_NODE_H

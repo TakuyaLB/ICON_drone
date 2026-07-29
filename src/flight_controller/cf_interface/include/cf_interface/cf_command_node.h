@@ -15,6 +15,8 @@
 #include <chrono>
 #include <cmath>
 #include <rclcpp/rclcpp.hpp>
+#include <stdexcept>
+#include <string>
 
 class CfCommandNode : public rclcpp::Node
 {
@@ -55,7 +57,7 @@ private:
 private:
   // --- Parameters ---
   std::string cf_name_;
-  bool use_high_level_control_;
+  bool use_cf_mellinger_; // controller_choice=="cf_mellinger": firmware Mellinger tracks FullState
   double g_, agent_mass_, max_thrust_;
   int cmd_frequency_hz_;
 

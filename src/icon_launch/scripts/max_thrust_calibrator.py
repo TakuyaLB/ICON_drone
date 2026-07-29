@@ -8,8 +8,8 @@ hovers with an altitude droop, or over-thrusts. This tool reads the correct valu
 real hover. It's calibrated for SIM separately from HARDWARE (real motors differ).
 
 HOW TO USE (step by step)
-  1. Launch and take off in controller_manager / low-level mode (use_high_level_control:
-     false — that's the mode `max_thrust` affects):
+  1. Launch and take off in controller_manager / low-level mode (controller_choice: "mpc"
+     — that's the mode `max_thrust` affects):
         ros2 launch icon_launch bringup.launch.py drone_model:=crazyflie mode:=sim_crazyflie
         ros2 service call /crazyflie_0/icon_takeoff std_srvs/srv/Trigger
   2. Once the drone is HOVERING (holding altitude), run this in a second terminal:

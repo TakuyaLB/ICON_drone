@@ -40,7 +40,7 @@ namespace utilities
     params.tunning_params.travelled_traj_plot_min_spacing = node->get_parameter("travelled_traj_plot_min_spacing").as_double();
     params.tunning_params.travelled_traj_plot_max_points = static_cast<int>(node->get_parameter("travelled_traj_plot_max_points").as_int());
     params.tunning_params.travelled_traj_vis_freq = node->get_parameter("travelled_traj_vis_freq").as_double();
-    params.tunning_params.use_high_level_control = node->get_parameter("use_high_level_control").as_bool();
+    params.tunning_params.controller_choice = node->get_parameter("controller_choice").as_string();
     params.tunning_params.timeout_map_init = node->get_parameter("timeout_map_init").as_double();
     params.tunning_params.timeout_global_planner_ms = node->get_parameter("timeout_global_planner_ms").as_double();
     params.tunning_params.timeout_local_planner_ms = node->get_parameter("timeout_local_planner_ms").as_double();

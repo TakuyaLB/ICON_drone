@@ -11,6 +11,7 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 import os
 import shutil
+import yaml
 
 
 def _find_micro_xrce():
@@ -24,6 +25,9 @@ def launch_setup(context, *args, **kwargs):
     yaml_path = LaunchConfiguration("yaml_path").perform(context)
     micro_xrce_cmd = _find_micro_xrce()
     serial_port = os.environ.get("XRCE_SERIAL_PORT", "/dev/ttyUSB0")
+
+    with open(yaml_path) as f:
+        cfg = yaml.safe_load(f)
 
     return [
         ExecuteProcess(
@@ -43,7 +47,7 @@ def launch_setup(context, *args, **kwargs):
             output="both",
             additional_env={"ICON_INIT_YAML": yaml_path},
             # Real hardware: wall clock, no /clock publisher.
-            parameters=[{"use_sim_time": False}],
+            parameters=[cfg, {"use_sim_time": False}],
         ),
         Node(
             package="px4_interface",

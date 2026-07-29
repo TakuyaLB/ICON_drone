@@ -13,7 +13,8 @@ local_map_update_freq: 10.0 # local map (centered around the agent) update frequ
 global_plan_freq: 1.0 # global path planner frequency (Hz), independent of map update freq
 use_local_map: true # if false, skip local planning and use the global path directly
 target_reached_tolerance: 0.1 # if within the tolerance (unit: meter), the target is considered reached
-use_high_level_control: false # true = high-level trajectory control (exploration→traj_server→Mellinger/PX4); false = controller_manager
+# which controller closes the loop. "mpc" = controller_manager MPC; "px4_position" = PX4's own position controller (exploration→traj_server→/position_cmd→PX4).
+controller_choice: "px4_position"
 # Controller-side clearance (m)
 escape_margin: 0.45
 # Exploration-side clearance (m)
@@ -134,10 +135,12 @@ sdf_map/box_min_z: -0.5
 
 max_vel: 0.4
 max_acc: 0.4
+# Hover point for controller_choice: "px4_position" 
 traj_server/init_x: 0.0
 traj_server/init_y: 0.0
-traj_server/init_z: 0.0
-init_hover_pos_and_yaw: [0.75, 0.0, 1.0, 0.0]  # [x, y, z, yaw_rad] — where drone hovers on init
+traj_server/init_z: 1.0
+# Hover point for controller_choice: "mpc"
+init_hover_pos_and_yaw: [0.75, 0.0, 1.0, 0.0]  # [x, y, z, yaw_rad]
 
 # --- per-drone exploration params ---
 sdf_map/resolution: 0.15
@@ -197,7 +200,7 @@ gz_airframe: x500_depth
 gz_model: x500_depth_0
 gz_no_gui: false # run Gazebo without a GUI, increases performance
 gz_drone_model_path: x500/model_with_lidar_and_depth_camera/model.sdf
-# Initial spawn pose "x,y,z,roll,pitch,yaw" (gz world ENU). Pins the drone's start position/heading instead of PX4's georeferenced default. Keep yaw=0 so the body frame aligns with the world/map x-axis at start. Match traj_server/init_* below.
+# Initial spawn pose "x,y,z,roll,pitch,yaw" (gz world ENU). Pins the drone's start position/heading instead of PX4's georeferenced default. Keep yaw=0 so the body frame aligns with the world/map x-axis at start.
 gz_model_pose: "0,0,0.2,0,0,0"
 gz_bridge_topics:
   - "/world/baylands/model/x500_depth_0/link/camera_link/sensor/IMX214/image@sensor_msgs/msg/Image@ignition.msgs.Image"

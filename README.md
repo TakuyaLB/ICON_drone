@@ -168,7 +168,7 @@ The launch system brings everything up automatically, in roughly this order:
 1. Kills any stale Gazebo process.
 2. Opens terminals for **PX4 SITL** (`make px4_sitl gz_<airframe>`), **MicroXRCEAgent** (the PX4 ↔ ROS 2 DDS bridge), and **QGroundControl** (if its AppImage is found next to `PX4-Autopilot/`).
 3. Starts the flight-controller interface — **`px4_command_node`** (controller thrust/omega → PX4 setpoints, plus auto-arm + offboard) and **`px4_odom_node`** (PX4 EKF2 odometry → `/odom`).
-4. Starts the **ICON algorithm nodes** (`controller_manager`, `traj_server`, `waypoint_generator`, RViz).
+4. Starts the **ICON algorithm nodes** (`traj_server`, `waypoint_generator`, RViz, plus `controller_manager` when `controller_choice: "mpc"`).
 5. Once Gazebo and PX4 have settled, brings up **`ros_gz_bridge`** and finally **`exploration_node`** — these come up last (on a short delay) so they don't race the rest of startup.
 
 ### What happens at launch (Crazyflie simulation — `sim_crazyflie`)
@@ -187,15 +187,15 @@ The **cflib stack** is the same as hardware — the only differences are the tra
 
 `mode:=hardware_crazyflie` runs **no Gazebo, no PX4, no MicroXRCEAgent** — just three nodes (plus the shared ICON algorithm nodes, as in `sim_px4`):
 
-1. **`crazyflie_server`** (crazyswarm2/cflib) — bridges ROS ↔ drone via cflib over the radio: publishes `/<cf_name>/odom` (ENU) + `/<cf_name>/scan` upstream; forwards our `cmd_vel_legacy` / `cmd_full_state` setpoints downstream. Also sets the firmware controller per *Control mode* (PID vs Mellinger).
-2. **`cf_command_node`** — converts control output into crazyswarm2 setpoints (per control mode; see *Arming and takeoff*).
+1. **`crazyflie_server`** (crazyswarm2/cflib) — bridges ROS ↔ drone via cflib over the radio: publishes `/<cf_name>/odom` (ENU) + `/<cf_name>/scan` upstream; forwards our `cmd_vel_legacy` / `cmd_full_state` setpoints downstream. Also sets the firmware controller per *Controller choice* (PID vs Mellinger).
+2. **`cf_command_node`** — converts control output into crazyswarm2 setpoints (per `controller_choice`; see *Arming and takeoff*).
 3. **`cf_odom_node`** — relays `/<cf_name>/odom` → `/odom`, rotating linear velocity body→world (pose passes through).
 
 ### Arming and takeoff 
 
 #### **crazyflie on Crazysim and crazyflie on Hardware**
 
-Both control modes share one explicit takeoff gate: `cf_command_node` stays grounded and **streams nothing** (motors off) until you give the go. Once the control command is publishing (e.g., controller_manager mode: `/ctrl_cmd/thrust_omega`, ~50 s after launch), trigger takeoff:
+Both controller choices share one explicit takeoff gate: `cf_command_node` stays grounded and **streams nothing** (motors off) until you give the go. Once the control command is publishing, trigger takeoff:
 
 ```sh
 ros2 service call /crazyflie_0/icon_takeoff std_srvs/srv/Trigger   # use your cf_name if changed
@@ -280,15 +280,17 @@ multiranger_deck: true    # +2.3 g
 # agent_mass = bare_mass + enabled decks
 ```
 
-### Control mode
+### Controller choice
 
-`use_high_level_control` (per-drone YAML, default `false`) selects who closes the control loop — ICON's own `controller_manager`, or the flight controller's onboard trajectory controller:
+`controller_choice` (per-drone YAML, default `"mpc"`) picks which controller closes the loop; anything but `"mpc"` means `controller_manager` is **not launched** and exploration drives the drone via `traj_server` → `/position_cmd`. Unknown values, or ones foreign to the launch mode, abort the launch.
 
-| | `false` — controller_manager (low-level) | `true` — high-level |
-|---|---|---|
-| **Loop** | `controller_manager` outputs thrust + body rates (`/ctrl_cmd/thrust_omega`) | flight controller tracks the traj_server position command directly (bypasses `controller_manager`) |
-| **X500 / PX4** | `px4_command_node` → PX4 rate setpoints | `px4_command_node` forwards `/position_cmd` → PX4 position controller |
-| **Crazyflie** | `cf_command_node` → `cmd_vel_legacy` → firmware PID (`controller:1`) | `cf_command_node` → `cmd_full_state` → firmware Mellinger (`controller:2`) |
+| Value | Controller | Modes | Hover point |
+|---|---|---|---|
+| `"mpc"` | ICON `controller_manager` → `/ctrl_cmd/thrust_omega` | all | `init_hover_pos_and_yaw` |
+| `"px4_position"` | PX4 position controller ← `/position_cmd` | `*_px4` | `traj_server/init_x/y/z` |
+| `"cf_mellinger"` | Crazyflie Mellinger ← `cmd_full_state` | `*_crazyflie` | `init_hover_pos_and_yaw` |
+
+In `"px4_position"` PX4 flies the takeoff to the hover point (`px4_command_node` holds that setpoint at 5 Hz until exploration takes over).
 
 ---
 
@@ -331,8 +333,8 @@ To add a custom world (e.g., `singleHouseWorld`): copy its `.sdf` into `PX4-Auto
 
 | Topic / service | Type | Description |
 |---|---|---|
-| `/crazyflie_0/cmd_vel_legacy` | `geometry_msgs/Twist` | controller_manager mode: thrust + body rates, `cf_command_node` → `crazyflie_server` (firmware PID) |
-| `/crazyflie_0/cmd_full_state` | `crazyflie_interfaces/FullState` | high-level mode: full-state setpoint, `cf_command_node` → `crazyflie_server` (Mellinger) |
+| `/crazyflie_0/cmd_vel_legacy` | `geometry_msgs/Twist` | `controller_choice: "mpc"`: thrust + body rates, `cf_command_node` → `crazyflie_server` (firmware PID) |
+| `/crazyflie_0/cmd_full_state` | `crazyflie_interfaces/FullState` | `controller_choice: "cf_mellinger"`: full-state setpoint, `cf_command_node` → `crazyflie_server` (Mellinger) |
 | `/crazyflie_0/odom` | `nav_msgs/Odometry` | Crazyflie odometry from `crazyflie_server` (cflib); relayed to `/odom` by `cf_odom_node` |
 | `/crazyflie_0/scan` | `sensor_msgs/LaserScan` | raw multi-ranger — **hardware** (`crazyflie_server` via cflib) |
 | `/multiranger` | `sensor_msgs/LaserScan` | raw multi-ranger — **`sim_crazyflie`** (Gazebo `gpu_lidar` via `ros_gz_bridge`) |

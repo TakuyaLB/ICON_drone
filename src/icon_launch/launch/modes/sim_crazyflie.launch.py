@@ -58,7 +58,7 @@ def launch_setup(context, *args, **kwargs):
     )  # crazyswarm2 robot name == cf_command_node cf_name
     sim_uri = cfg.get("sim_crazyflie_uri", "udp://127.0.0.1:19850")
     cffirm_port = int(cfg.get("sim_crazyflie_cffirm_port", 19950))  # cf2 <-> gz plugin
-    use_high_level = bool(cfg.get("use_high_level_control", False))
+    use_mellinger = str(cfg.get("controller_choice", "mpc")) == "cf_mellinger"
     world_name = cfg.get(
         "gz_world", "baylands"
     )  # same key as sim_px4; resolved below to CrazySim's worlds/ dir
@@ -119,12 +119,12 @@ def launch_setup(context, *args, **kwargs):
     # ── crazyswarm2 (crazyflie_server) config — built inline like hardware_crazyflie,
     #    but the robot URI points at the SITL over UDP instead of a radio. ───────────
     controller_id = (
-        2 if use_high_level else 1
+        2 if use_mellinger else 1
     )  # 2=Mellinger (FullState), 1=PID (cmd_vel_legacy)
     firmware_params = {
         "stabilizer": {"estimator": 2, "controller": controller_id}  # 2 = Kalman
     }
-    if not use_high_level:
+    if not use_mellinger:
         firmware_params["flightmode"] = {"stabModeRoll": 0, "stabModePitch": 0}  # RATE
 
     pkg_crazyflie = get_package_share_directory("crazyflie")
@@ -167,7 +167,7 @@ def launch_setup(context, *args, **kwargs):
         for k, v in cfg.items()
         if k
         in (
-            "use_high_level_control",
+            "controller_choice",
             "g",
             "max_thrust",
             "bare_mass",

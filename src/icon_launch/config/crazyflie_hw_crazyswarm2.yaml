@@ -34,10 +34,10 @@ all:
   firmware_params:
     stabilizer:
       estimator: 2    # 2 = Kalman (EKF), required for flow deck odometry
-      # Firmware (onboard inner-loop) controller is set per mode by the launch file (overriding this param):
-      #   use_high_level_control=true  → controller: 2 (Mellinger, recommended for FullState setpoints)
-      #   use_high_level_control=false → controller: 1 (PID, tracks cmd_vel_legacy in controller_manager mode)
-      controller: 2   # default: Mellinger for high-level mode
+      # Firmware (onboard inner-loop) controller is set from controller_choice by the launch file (overriding this param):
+      #   controller_choice: "cf_mellinger" → controller: 2 (Mellinger, tracks the FullState setpoints)
+      #   controller_choice: "mpc"          → controller: 1 (PID, tracks cmd_vel_legacy from controller_manager)
+      controller: 2   # default: Mellinger
   broadcasts:
     num_repeats: 15
     delay_between_repeats_ms: 1

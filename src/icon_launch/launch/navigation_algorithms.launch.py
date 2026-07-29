@@ -12,6 +12,7 @@ from datetime import datetime
 
 import yaml
 
+import launch.logging
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction, TimerAction
 from launch.substitutions import LaunchConfiguration
@@ -22,6 +23,32 @@ _BAG_TOPICS = ["/pathfg/debug"]
 # Recorder is triggered when the Crazyflie starts taking off or the x500 starts exploring.
 _TRIGGER_NAV_GOAL = ("/waypoint_generator/waypoints", "nav_msgs/msg/Path", False)
 _TRIGGER_CF_TAKEOFF = ("{cf}/icon_takeoff_started", "std_msgs/msg/Empty", True)
+
+_CONTROLLERS = {
+    "mpc": ("ICON controller_manager (MPC)", None),
+    "px4_position": ("PX4 onboard position controller", ("sim_px4", "hardware_px4")),
+    "cf_mellinger": (
+        "Crazyflie firmware Mellinger",
+        ("sim_crazyflie", "hardware_crazyflie"),
+    ),
+}
+
+
+def _resolve_controller(cfg, mode):
+    """Validate controller_choice against the drone YAML and launch mode; return (choice, label)."""
+    choice = str(cfg.get("controller_choice", "mpc"))
+    if choice not in _CONTROLLERS:
+        raise RuntimeError(
+            f"Unknown controller_choice '{choice}' — expected one of {sorted(_CONTROLLERS)}."
+        )
+    label, modes = _CONTROLLERS[choice]
+    if modes is not None and mode not in modes:
+        raise RuntimeError(
+            f"controller_choice '{choice}' ({label}) is not available in mode '{mode}' — "
+            f"it only applies to {list(modes)}. Use 'mpc' instead."
+        )
+    return choice, label
+
 
 # YAML keys consumed by launch infrastructure only — not forwarded to ROS2 nodes.
 _LAUNCH_KEYS = {
@@ -55,6 +82,12 @@ def launch_setup(context):
         shared_params = yaml.safe_load(f)
 
     record_bag = bool(shared_params.get("record_bag", False))
+
+    controller_choice, controller_label = _resolve_controller(cfg, mode)
+    launch.logging.get_logger("navigation_algorithms.launch").info(
+        f"controller_choice: '{controller_choice}' → {controller_label}"
+        + ("" if controller_choice == "mpc" else " (controller_manager NOT started)")
+    )
 
     # workspace root is 5 levels up from the installed config dir:
     # install/icon_launch/share/icon_launch/config → workspace root
@@ -110,16 +143,6 @@ def launch_setup(context):
         )
 
     nodes = [
-        Node(
-            package="controller_manager",
-            executable="controller_manager",
-            name="controller_manager_node",
-            output="both",
-            parameters=[ros_params],
-            # prefix="gdbserver localhost:3000",
-            # prefix="gnome-terminal -- gdb --args",
-            arguments=["--ros-args", "--log-level", log_level],
-        ),
         TimerAction(
             period=15.0,
             actions=[
@@ -127,7 +150,7 @@ def launch_setup(context):
                     package="exploration_manager",
                     executable="exploration_node",
                     name="exploration_node",
-                    output="screen",
+                    output="both",
                     remappings=[
                         ("/odom_world", odom_topic),
                         ("/map_ros/pose", sensor_topic),
@@ -192,6 +215,21 @@ def launch_setup(context):
             ],
         ),
     ]
+
+    if controller_choice == "mpc":
+        nodes.insert(
+            0,
+            Node(
+                package="controller_manager",
+                executable="controller_manager",
+                name="controller_manager_node",
+                output="both",
+                parameters=[ros_params],
+                # prefix="gdbserver localhost:3000",
+                # prefix="gnome-terminal -- gdb --args",
+                arguments=["--ros-args", "--log-level", log_level],
+            ),
+        )
 
     # Multi-ranger adapter: LaserScan -> PointCloud2 for map_ros. Same node in sim and hardware (the sim<->hardware seam), so sim exercises the real drone's code. Only added when the YAML defines scan_topic (crazyflie has one; depth drones like x500 don't).
     if scan_topic:

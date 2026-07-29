@@ -7,7 +7,18 @@ CfCommandNode::CfCommandNode()
 : Node("cf_command_node", rclcpp::NodeOptions().allow_undeclared_parameters(true))
 {
   cf_name_ = declare_parameter("cf_name", std::string("crazyflie_0"));
-  use_high_level_control_ = declare_parameter("use_high_level_control", false);
+
+  // controller_choice: "mpc" = ICON controller_manager closes the loop (thrust + body rates);
+  // "cf_mellinger" = the Crazyflie firmware's own Mellinger controller tracks FullState setpoints.
+  const std::string controller_choice = declare_parameter("controller_choice", std::string("mpc"));
+  if (controller_choice != "mpc" && controller_choice != "cf_mellinger") {
+    RCLCPP_FATAL(get_logger(),
+                 "controller_choice='%s' is not valid on the Crazyflie path — expected \"mpc\" or \"cf_mellinger\".",
+                 controller_choice.c_str());
+    throw std::runtime_error("invalid controller_choice for cf_command_node: " + controller_choice);
+  }
+  use_cf_mellinger_ = (controller_choice == "cf_mellinger");
+
   g_ = declare_parameter("g", 9.81);
   max_thrust_ = declare_parameter("max_thrust", 0.436);
   cmd_frequency_hz_ = declare_parameter("cmd_frequency", 100);
@@ -40,8 +51,8 @@ CfCommandNode::CfCommandNode()
               "  ros2 service call /%s/icon_takeoff std_srvs/srv/Trigger\n"
               "That arms the firmware and starts streaming the %s control command. ",
               cf_name_.c_str(),
-              use_high_level_control_ ? "high-level (FullState/Mellinger)"
-                                      : "controller_manager (cmd_vel_legacy)");
+              use_cf_mellinger_ ? "firmware Mellinger (FullState)"
+                                : "controller_manager (cmd_vel_legacy)");
 
   // --- Publishers ---
   full_state_pub_ = create_publisher<crazyflie_interfaces::msg::FullState>(
@@ -65,7 +76,7 @@ CfCommandNode::CfCommandNode()
               std::placeholders::_1, std::placeholders::_2));
 
   // --- Subscriptions ---
-  if (use_high_level_control_) {
+  if (use_cf_mellinger_) {
     // high-level mode: traj_server position commands (x,y,z,yaw) → FullState → Mellinger
     high_level_sub_ = create_subscription<quadrotor_msgs::msg::PositionCommand>(
       "/position_cmd", rclcpp::QoS(10),
@@ -97,7 +108,7 @@ CfCommandNode::CfCommandNode()
       std::bind(&CfCommandNode::controllerManagerCmdCallback, this, _1));
     RCLCPP_INFO(get_logger(), "controller_manager mode: subscribing /ctrl_cmd/thrust_omega → cmd_vel_legacy (firmware PID inner loop)");
     RCLCPP_WARN(get_logger(),
-                "controller_manager mode on real Crazyflie is experimental. Consider use_high_level_control:=true for better tracking.");
+                "controller_manager mode on real Crazyflie is experimental. Consider controller_choice:=\"cf_mellinger\" for better tracking.");
   }
 
   auto period = std::chrono::milliseconds(1000 / cmd_frequency_hz_);
@@ -229,7 +240,7 @@ void CfCommandNode::timerCallback()
     break;
 
   case StartupState::READY:
-    if (use_high_level_control_)
+    if (use_cf_mellinger_)
       publishHighLevelCommand();
     else
       publishControllerManagerCommand();

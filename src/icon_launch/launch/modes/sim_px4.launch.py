@@ -161,20 +161,6 @@ def launch_setup(context, *args, **kwargs):
             )
         )
 
-    # px4_command_node needs only a small subset of the drone params
-    # Forward the raw mass build-up so px4_command_node computes agent_mass itself (same math as the controller_manager / MPC). Drones without bare_mass (e.g. x500) fall back to agent_mass.
-    px4_params = {
-        "agent_mass": float(cfg.get("agent_mass", 2.66)),
-        "bare_mass": float(cfg.get("bare_mass", -1.0)),
-        "flow_deck": bool(cfg.get("flow_deck", False)),
-        "flow_deck_mass": float(cfg.get("flow_deck_mass", 0.0)),
-        "multiranger_deck": bool(cfg.get("multiranger_deck", False)),
-        "multiranger_deck_mass": float(cfg.get("multiranger_deck_mass", 0.0)),
-        "max_thrust": float(cfg.get("max_thrust", 34.192)),
-        "g": float(cfg.get("g", 9.81)),
-        "use_high_level_control": bool(cfg.get("use_high_level_control", False)),
-    }
-
     # PX4 interface nodes
     actions += [
         Node(
@@ -182,7 +168,7 @@ def launch_setup(context, *args, **kwargs):
             executable="px4_command_node",
             name="px4_command_node",
             output="both",
-            parameters=[px4_params, {"use_sim_time": True}],
+            parameters=[cfg, {"use_sim_time": True}],
         ),
         Node(
             package="px4_interface",
