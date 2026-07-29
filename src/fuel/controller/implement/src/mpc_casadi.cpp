@@ -27,6 +27,10 @@ MPCCasadi::MPCCasadi(const utilities::AllParams& params,
   voxel_map_ptr_(voxel_map_ptr),
   logger_(logger), // std::cout and std::ofstream sometimes doesn't work
   SDF_layout_(3),
+  solver_plugin_(params.MPC_params.solver_plugin),
+  sqp_max_iter_(params.MPC_params.sqp_max_iter),
+  qp_max_iter_(params.MPC_params.qp_max_iter),
+  sqp_verbose_(params.MPC_params.sqp_verbose),
   predicted_states_(casadi::SX::sym("xi", state_dim_, N_ + 1)),
   predicted_ctrl_inputs_(casadi::SX::sym("mu", ctrl_input_dim_, N_)),
   prev_optimal_solution_(eigenToCasadi(params.MPC_params.decision_var_init))
@@ -106,7 +110,19 @@ MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
 
   // OPTIMIZATION!
   const auto t_solve_start = std::chrono::steady_clock::now();
-  casadi::DMDict solver_output = solver_(solver_args_);
+  casadi::DMDict solver_output;
+  try {
+    solver_output = solver_(solver_args_);
+  } catch (const std::exception& e) {
+    const auto t_fail = std::chrono::steady_clock::now();
+    last_prep_ms_ =
+      std::chrono::duration<double>(t_solve_start - t_prep_start).count() * 1000.0 - last_build_ms_;
+    last_solve_ms_ = std::chrono::duration<double>(t_fail - t_solve_start).count() * 1000.0;
+    last_status_ = "Exception";
+    last_iter_count_ = -1;
+    RCLCPP_ERROR_THROTTLE(logger_, clock_, 1000, "[MPC] %s threw during solve: %s", solver_plugin_.c_str(), e.what());
+    return {Eigen::VectorXd::Zero(ctrl_input_dim_), {}, utilities::PlanResult::InternalError};
+  }
   const auto t_solve_end = std::chrono::steady_clock::now();
   last_prep_ms_ =
     std::chrono::duration<double>(t_solve_start - t_prep_start).count() * 1000.0 - last_build_ms_;
@@ -127,15 +143,14 @@ MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
   }
 
   casadi::Dict stats = solver_.stats();
-  const std::string return_status = stats["return_status"].get_str();
-  last_status_ = return_status;
-  utilities::PlanResult status;
-  if (return_status == "Solve_Succeeded" || return_status == "Solved_To_Acceptable_Level")
-    status = utilities::PlanResult::Success;
-  else if (return_status == "Maximum_WallTime_Exceeded" || return_status == "Maximum_CpuTime_Exceeded")
-    status = utilities::PlanResult::Timeout;
-  else
-    status = utilities::PlanResult::InternalError;
+  last_status_ = (stats.count("return_status") && stats.at("return_status").is_string()) ? stats.at("return_status").as_string() : "Unknown";
+  last_iter_count_ = (stats.count("iter_count") && stats.at("iter_count").is_int()) ? static_cast<int>(stats.at("iter_count").as_int()) : -1;
+  const utilities::PlanResult status = classifySolveStatus(last_status_);
+
+  RCLCPP_DEBUG_THROTTLE(logger_, clock_, 1000,
+                        "[MPC solve] %s | %s | %d iters | prep %.1f ms | solve %.1f ms",
+                        solver_plugin_.c_str(), last_status_.c_str(), last_iter_count_,
+                        last_prep_ms_, last_solve_ms_);
 
   return {casadiToEigen(optimal_ctrl_input), predicted_traj, status};
 }
@@ -214,9 +229,39 @@ void MPCCasadi::initSolverArgs(const utilities::AllParams& params)
 
 void MPCCasadi::initSolverOptions(double MPC_max_time)
 {
-  solver_options_["ipopt.print_level"] = 2; // IPOPT-specific option
-  solver_options_["ipopt.max_wall_time"] = MPC_max_time;
   solver_options_["print_time"] = false;
+
+  if (solver_plugin_ == "sqpmethod") {
+    solver_options_["qpsol"] = "qrqp";
+    solver_options_["max_iter"] = sqp_max_iter_;
+    solver_options_["print_header"] = false;
+    solver_options_["print_status"] = false;
+    solver_options_["print_iteration"] = sqp_verbose_;
+    casadi::Dict qpsol_options;
+    qpsol_options["print_iter"] = false;
+    qpsol_options["print_header"] = false;
+    qpsol_options["error_on_fail"] = true;
+    qpsol_options["max_iter"] = qp_max_iter_;
+    solver_options_["qpsol_options"] = qpsol_options;
+  } else {
+    solver_options_["ipopt.print_level"] = 2; // IPOPT-specific option
+    solver_options_["ipopt.max_wall_time"] = MPC_max_time;
+  }
+}
+
+utilities::PlanResult MPCCasadi::classifySolveStatus(const std::string& return_status)
+{
+  if (return_status == "Solve_Succeeded" || return_status == "Solved_To_Acceptable_Level")
+    return utilities::PlanResult::Success;
+
+  if (return_status == "Maximum_WallTime_Exceeded" ||
+      return_status == "Maximum_CpuTime_Exceeded" ||
+      return_status == "Maximum_Iterations_Exceeded")
+    return utilities::PlanResult::Timeout;
+
+  RCLCPP_WARN_THROTTLE(logger_, clock_, 1000, "[MPC] %s returned \"%s\", treating it as a failure",
+                       solver_plugin_.c_str(), return_status.c_str());
+  return utilities::PlanResult::InternalError;
 }
 
 void MPCCasadi::buildSolverFromMapParams()
@@ -356,14 +401,12 @@ void MPCCasadi::buildSolver(const std::vector<int>& SDF_dims)
      casadi::SX::reshape(B_sym, state_dim_ * ctrl_input_dim_ * N_, 1),
      casadi::SX::reshape(P_sym, state_dim_ * state_dim_, 1), SDF_coeffs_sym});
 
-  solver_ = casadi::nlpsol("solver", "ipopt", MPC_NLP, solver_options_);
+  solver_ = casadi::nlpsol("solver", solver_plugin_, MPC_NLP, solver_options_);
   solver_built_ = true;
   solver_build_count_++;
   last_build_ms_ =
     std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count() * 1000.0;
-  RCLCPP_INFO(logger_, "[MPC] Built solver #%d for a %dx%dx%d SDF (%d coeffs) in %.1f ms",
-              solver_build_count_, SDF_dims[0], SDF_dims[1], SDF_dims[2], SDF_coeff_count_,
-              last_build_ms_);
+  RCLCPP_INFO(logger_, "[MPC] Built %s solver #%d for a %dx%dx%d SDF (%d coeffs) in %.1f ms", solver_plugin_.c_str(), solver_build_count_, SDF_dims[0], SDF_dims[1], SDF_dims[2], SDF_coeff_count_, last_build_ms_);
 }
 
 // assembles "p" for one cycle; the layout must mirror buildSolver's

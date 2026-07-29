@@ -24,6 +24,7 @@ public:
   double lastPrepMs() const { return last_prep_ms_; }
   double lastSolveMs() const { return last_solve_ms_; }
   const std::string& lastStatus() const { return last_status_; }
+  int lastIterCount() const { return last_iter_count_; } // -1 if the solver did not report one
   int solverBuildCount() const { return solver_build_count_; }
 
 private:
@@ -32,6 +33,7 @@ private:
   void initSys(const utilities::AllParams& params);
   void initSolverArgs(const utilities::AllParams& params);
   void initSolverOptions(double MPC_max_time);
+  utilities::PlanResult classifySolveStatus(const std::string& return_status);
   casadi::SX getDecisionVar();
   casadi::SX getStageCost(const casadi::SX& ref_state);
   void buildSolver(const std::vector<int>& SDF_dims);
@@ -59,6 +61,7 @@ private:
   double agent_size_, MPC_safety_margin_ = 0.0;
   double last_build_ms_ = 0.0, last_prep_ms_ = 0.0, last_solve_ms_ = 0.0;
   int solver_build_count_ = 0;
+  int last_iter_count_ = -1;
   std::string last_status_;
   double repulsion_weight_, repulsion_threshold_, repulsion_alpha_;
   std::shared_ptr<DynamicSafetyMargin> DSM_ptr_;
@@ -66,6 +69,10 @@ private:
   rclcpp::Logger logger_;
   rclcpp::Clock clock_{RCL_STEADY_TIME};
   std::vector<std::vector<double>> SDF_layout_;
+  std::string solver_plugin_; // "ipopt" or "sqpmethod"; picks the nlpsol plugin in buildSolver
+  int sqp_max_iter_;          // iteration cap for sqpmethod, which has no wall-clock limit
+  int qp_max_iter_;           // iteration cap for the inner QP solver
+  bool sqp_verbose_;          // per-iteration trace; diagnostic only, costs ms in the loop
   casadi::Dict solver_options_;
 
   // CasADi symbolics

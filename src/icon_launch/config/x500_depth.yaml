@@ -53,6 +53,10 @@ R_LQR_diagonal: [0.25, 0.25, 0.25, 0.25]
 repulsion_weight: 0.06       # weight for obstacle repulsion cost in the MPC objective
 repulsion_threshold: 0.6     # distance (m) below which the repulsion cost activates
 repulsion_alpha: 1.5         # exponential steepness (cost = weight*exp(alpha*(threshold-dist)))
+mpc_solver: "sqpmethod"      # CasADi nlpsol plugin: "ipopt" or "sqpmethod" (+ qrqp)
+sqp_max_iter: 20
+qp_max_iter: 200             # inner QP (qrqp) iteration cap; hitting it raises, MPC then hovers
+sqp_verbose: false           # true = per-iteration infeasibility trace; diagnostic only, costs ms
 
 # governor parameters
 scale_factor_thrust:       2.0

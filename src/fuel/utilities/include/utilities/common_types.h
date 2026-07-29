@@ -86,6 +86,10 @@ namespace utilities
     double repulsion_weight;    // weight for the obstacle repulsion cost
     double repulsion_threshold; // distance threshold below which the repulsion cost activates (m)
     double repulsion_alpha;     // exponential steepness for repulsion cost (larger = sharper near obstacles)
+    std::string solver_plugin;
+    int sqp_max_iter;
+    int qp_max_iter;
+    bool sqp_verbose;
   };
 
   struct GovernorParams {
