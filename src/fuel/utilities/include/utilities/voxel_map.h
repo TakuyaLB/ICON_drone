@@ -96,7 +96,7 @@ public:
                        std::vector<int8_t>& occupancy_buffer_inflate,
                        std::vector<double>& distance_buffer,
                        std::vector<double>& distance_buffer_neg);
-  bool getSDFGridLayout(std::vector<std::vector<double>>& layout_out) const;
+  bool getSDFGeometry(Eigen::Vector3i& dims_out, Eigen::Vector3d& first_voxel_centre_out) const;
   void updateMovingObstacles(std::vector<Eigen::Vector3d> positions);
   void updateOccupancyBuffer(std::vector<Eigen::Vector3d> positions);
   template <typename F_get_val, typename F_set_val>

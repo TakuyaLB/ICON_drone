@@ -8,5 +8,5 @@ float64[] distance_buffer_neg
 float64[] distance_buffer
 
 # Metadata describing the extracted local map so the client can build its own VoxelMap
-geometry_msgs/Vector3 local_origin    # min voxel (0, 0, 0) of the local map in world frame (different from the agent which is at the center of the local map).
+geometry_msgs/Vector3 local_origin # Min-XYZ CORNER of voxel (0, 0, 0) — not its centre, and not the agent (which is at the centre of the local map).
 int32[3] local_voxel_num              # voxel counts per axis [x, y, z]

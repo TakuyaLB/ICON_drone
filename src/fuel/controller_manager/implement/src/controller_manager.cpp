@@ -4,6 +4,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <iomanip>
 #include <mutex>
 #include <thread>
@@ -28,6 +29,7 @@ namespace ctrl_manager
     path_planner_goal_tolerance_(params.path_planner_params.path_planner_goal_tolerance),
     escape_margin_(params.sys_params.escape_margin),
     repulsion_weight_after_init_(params.MPC_params.repulsion_weight),
+    MPC_safety_margin_after_init_(params.MPC_params.MPC_safety_margin),
     global_planner_choice_(params.tunning_params.global_planner_choice),
     local_planner_choice_(params.tunning_params.local_planner_choice),
     row_format_(3, Eigen::DontAlignCols, ",", ",", "", "", "(", ")"),
@@ -517,8 +519,8 @@ namespace ctrl_manager
 
   bool ControllerManager::handleNewTargetState()
   {
-    MPC_safety_margin_ = 0.0;
-    repulsion_weight_ = repulsion_weight_after_init_; // enable repulsion cost after initialization
+    MPC_safety_margin_ = MPC_safety_margin_after_init_; // enable the hard SDF constraint after initialization
+    repulsion_weight_ = repulsion_weight_after_init_;   // enable repulsion cost after initialization
     next_pos_and_yaw_ = topic_manager_ptr_->getNewTarget();
 
     // Reject degenerate targets (all zeros = no valid target received)
@@ -626,6 +628,18 @@ namespace ctrl_manager
     return current_yaw + diff; // equivalent yaw, nearest to current
   }
 
+  std::string ControllerManager::describePointValidity(const Eigen::Vector3d& pos)
+  {
+    if (!voxel_map_ptr_->isInMap(pos)) return "outside map";
+    const int occ = voxel_map_ptr_->getOccupancy(pos);
+    const char* occ_str = "FREE";
+    if (occ == VoxelMap::OCCUPIED) occ_str = "OCCUPIED";
+    if (occ == VoxelMap::UNKNOWN) occ_str = "UNKNOWN";
+    char buf[128];
+    snprintf(buf, sizeof(buf), "%s, dist_to_obs %.2f m vs margin %.2f m", occ_str, voxel_map_ptr_->getDistance(pos), escape_margin_);
+    return buf;
+  }
+
   // Only called after a failed global plan. The time-based release lives in checkLatchTimeout() instead
   void ControllerManager::checkLatchRelease(utilities::PlanResult gp_result)
   {
@@ -633,7 +647,7 @@ namespace ctrl_manager
 
     if (gp_result == utilities::PlanResult::InvalidGoal ||
         gp_result == utilities::PlanResult::Unreachable) {
-      RCLCPP_WARN_NODE("[Latch] Target %s, releasing", utilities::toString(gp_result));
+      RCLCPP_WARN_NODE("[Latch] Target %s, releasing. target (%.2f, %.2f, %.2f) %s | drone %s", utilities::toString(gp_result), latched_target_(0), latched_target_(1), latched_target_(2), describePointValidity(latched_target_.head<3>()).c_str(), describePointValidity(current_state_.head<3>()).c_str());
       has_latched_target_ = false;
     }
   }
@@ -644,7 +658,7 @@ namespace ctrl_manager
 
     const double s_stuck = std::chrono::duration<double>(std::chrono::steady_clock::now() - last_progress_time_).count();
     if (s_stuck > latch_release_timeout_s_) {
-      RCLCPP_WARN_NODE("[Latch] No path to target for %.1f s, releasing", s_stuck);
+      RCLCPP_WARN_NODE("[Latch] No path to target for %.1f s, releasing. target (%.2f, %.2f, %.2f) %s | drone %s", s_stuck, latched_target_(0), latched_target_(1), latched_target_(2), describePointValidity(latched_target_.head<3>()).c_str(), describePointValidity(current_state_.head<3>()).c_str());
       has_latched_target_ = false;
     }
   }
@@ -674,7 +688,7 @@ namespace ctrl_manager
     // A target may become invalide due to newly discovered obstacles.
     const Eigen::Vector3d latched_pos = latched_target_.head<3>();
     if (has_latched_target_ && !voxel_map_ptr_->isClear(latched_pos, escape_margin_)) {
-      RCLCPP_WARN_NODE("[Latch] Target (%.1f, %.1f, %.1f) now inside inflated obstacle, releasing", latched_target_(0), latched_target_(1), latched_target_(2));
+      RCLCPP_WARN_NODE("[Latch] Target (%.2f, %.2f, %.2f) now inside inflated obstacle, releasing: %s", latched_target_(0), latched_target_(1), latched_target_(2), describePointValidity(latched_pos).c_str());
       has_latched_target_ = false;
       return true;
     }

@@ -76,6 +76,7 @@ R_LQR_diagonal: [0.25, 0.25, 0.25, 0.25]
 repulsion_weight: 0.25
 repulsion_threshold: 0.5               # [CF] 1.0 → 0.5 m (tighter quarters)
 repulsion_alpha: 3.0
+MPC_safety_margin: 0.10                # [CF] one voxel at 0.10 m resolution
 mpc_solver: "ipopt"          # CasADi nlpsol plugin: "ipopt" or "sqpmethod" (+ qrqp)
 sqp_max_iter: 20             # iteration cap standing in for timeout_controller_ms; unused by ipopt
 qp_max_iter: 200             # inner QP (qrqp) iteration cap; unused by ipopt

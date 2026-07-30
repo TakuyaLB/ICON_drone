@@ -51,6 +51,7 @@ namespace ctrl_manager
     void checkLoopTiming(const std::chrono::time_point<std::chrono::steady_clock>& loop_start, double freq, const char* label, bool detailed = false);
     void checkLatchRelease(utilities::PlanResult gp_result);
     void checkLatchTimeout();
+    std::string describePointValidity(const Eigen::Vector3d& pos);
     bool globalPathNeedsReplan();
     void publishAndPlot();
     void plotTraj();
@@ -121,11 +122,12 @@ namespace ctrl_manager
     int count_init_rotation_ = 0;
     double dist_to_obs_ = 0.0;
     double escape_margin_ = 0.0;
-    double MPC_safety_margin_ = 0.0;
+    double MPC_safety_margin_ = 0.0; // 0 during rotational init, then MPC_safety_margin_after_init_
     size_t last_local_target_idx_ = 0;
     bool escaping_ = false;
-    double repulsion_weight_after_init_ = 0.0; // repulsion weight after rotational init for mapping the surrounding
-    double repulsion_weight_ = 0.0;            // repulsion weight for MPC obstacle repulsion cost
+    double repulsion_weight_after_init_ = 0.0;  // repulsion weight after rotational init for mapping the surrounding
+    double MPC_safety_margin_after_init_ = 0.0; // MPC_safety_margin from config, applied once init is done
+    double repulsion_weight_ = 0.0;             // repulsion weight for MPC obstacle repulsion cost
     std::string global_planner_choice_;
     std::string local_planner_choice_; // which path planner to use: "rrt", "rrt_star", "astar", "potential_field", etc.
 

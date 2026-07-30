@@ -150,7 +150,7 @@ def launch_setup(context):
                     package="exploration_manager",
                     executable="exploration_node",
                     name="exploration_node",
-                    output="both",
+                    output="screen",
                     remappings=[
                         ("/odom_world", odom_topic),
                         ("/map_ros/pose", sensor_topic),

@@ -68,7 +68,6 @@ private:
   std::shared_ptr<VoxelMap> voxel_map_ptr_;
   rclcpp::Logger logger_;
   rclcpp::Clock clock_{RCL_STEADY_TIME};
-  std::vector<std::vector<double>> SDF_layout_;
   std::string solver_plugin_; // "ipopt" or "sqpmethod"; picks the nlpsol plugin in buildSolver
   int sqp_max_iter_;          // iteration cap for sqpmethod, which has no wall-clock limit
   int qp_max_iter_;           // iteration cap for the inner QP solver
@@ -80,10 +79,11 @@ private:
 
   casadi::Function solver_;
   bool solver_built_ = false;
-  std::vector<int> SDF_dims_;                            // grid dimensions the current solver was built for
-  int SDF_coeff_count_ = 0;                              // product of SDF_dims_
-  double SDF_resolution_ = 0.0;                          // voxel side length, for the position -> grid-index map
-  Eigen::Vector3d SDF_origin_ = Eigen::Vector3d::Zero(); // min corner of the local map
+  std::vector<int> SDF_dims_;   // grid dimensions the current solver was built for
+  int SDF_coeff_count_ = 0;     // product of SDF_dims_
+  double SDF_resolution_ = 0.0; // voxel side length, for the position -> grid-index map
+  // World position of interpolant grid node (0,0,0) = the CENTRE of the local map's first voxel. Deliberately NOT called an origin: the map's origin (VoxelMap::map_origin_, local_origin in GetLocalMapData.srv) is the min-XYZ *corner* of that same voxel, half a resolution away.
+  Eigen::Vector3d SDF_first_voxel_centre_ = Eigen::Vector3d::Zero();
 
   casadi::DMDict solver_args_;
   casadi::DM prev_optimal_solution_;

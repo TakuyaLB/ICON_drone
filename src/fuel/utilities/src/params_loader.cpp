@@ -156,6 +156,7 @@ namespace utilities
     params.MPC_params.repulsion_weight = node->get_parameter("repulsion_weight").as_double();
     params.MPC_params.repulsion_threshold = node->get_parameter("repulsion_threshold").as_double();
     params.MPC_params.repulsion_alpha = node->get_parameter("repulsion_alpha").as_double();
+    params.MPC_params.MPC_safety_margin = node->get_parameter("MPC_safety_margin").as_double();
     params.MPC_params.solver_plugin = node->get_parameter("mpc_solver").as_string();
     params.MPC_params.sqp_max_iter = static_cast<int>(node->get_parameter("sqp_max_iter").as_int());
     params.MPC_params.qp_max_iter = static_cast<int>(node->get_parameter("qp_max_iter").as_int());

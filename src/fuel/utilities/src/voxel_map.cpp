@@ -178,6 +178,7 @@ void VoxelMap::getDistWithGrad(const Eigen::Vector3d& pos, Eigen::Vector3d& grad
   if (!isInMap(pos)) {
     grad.setZero(); // if pos is out of the map, grad is set to zero and 0 is returned
     dist_to_obs = 0.0;
+    return;
   }
 
   // trilinear interpolation
@@ -195,10 +196,9 @@ void VoxelMap::getDistWithGrad(const Eigen::Vector3d& pos, Eigen::Vector3d& grad
     for (int y = 0; y < 2; y++)
       for (int z = 0; z < 2; z++) {
         Eigen::Vector3i current_idx = idx + Eigen::Vector3i(x, y, z);
-        if (isInMap(current_idx))
-          values[x][y][z] = distance_buffer_[toAddress(current_idx)];
-        else
-          values[x][y][z] = -1.0;
+        // clamp to edge, not getDistance()'s -1 sentinel: near a face idx+1 is out of the map, and blending -1 corrupts both the value and the gradient
+        boundIndex(current_idx);
+        values[x][y][z] = distance_buffer_[toAddress(current_idx)];
       }
 
   // interpolate along the x-axis
@@ -270,24 +270,21 @@ void VoxelMap::setLocalMapData(const Eigen::Vector3d& origin,
   tmp_buffer2_ = std::vector<double>(map_params_.buffer_size_, 0);
 }
 
-bool VoxelMap::getSDFGridLayout(std::vector<std::vector<double>>& layout_out) const
+bool VoxelMap::getSDFGeometry(Eigen::Vector3i& dims_out, Eigen::Vector3d& first_voxel_centre_out) const
 {
   std::shared_lock<std::shared_mutex> g(mtx_);
 
   const Eigen::Vector3i& map_dims = map_params_.map_voxel_num_;
   for (int dim = 0; dim < 3; dim++) {
     if (map_dims(dim) < 2) {
-      RCLCPP_WARN(logger_, "[VoxelMap] Local map degenerate (axis %d has %d voxels < 2) — SDF grid layout unavailable", dim, map_dims(dim));
+      RCLCPP_WARN(logger_, "[VoxelMap] Local map degenerate (axis %d has %d voxels < 2) — SDF geometry unavailable", dim, map_dims(dim));
       return false;
     }
   }
 
-  layout_out.resize(3);
-  for (int dim = 0; dim < 3; dim++) {
-    layout_out[dim].resize(map_dims(dim));
-    for (int i = 0; i < map_dims(dim); i++)
-      layout_out[dim][i] = map_params_.map_min_boundary_(dim) + i * map_params_.resolution_;
-  }
+  dims_out = map_dims;
+  // via indexToPos so the first_voxel_centre_out has a single definition
+  indexToPos(Eigen::Vector3i::Zero(), first_voxel_centre_out);
   return true;
 }
 

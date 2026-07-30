@@ -26,7 +26,6 @@ MPCCasadi::MPCCasadi(const utilities::AllParams& params,
   repulsion_alpha_(params.MPC_params.repulsion_alpha),
   voxel_map_ptr_(voxel_map_ptr),
   logger_(logger), // std::cout and std::ofstream sometimes doesn't work
-  SDF_layout_(3),
   solver_plugin_(params.MPC_params.solver_plugin),
   sqp_max_iter_(params.MPC_params.sqp_max_iter),
   qp_max_iter_(params.MPC_params.qp_max_iter),
@@ -287,12 +286,11 @@ void MPCCasadi::buildSolverFromMapParams()
 // refreshes the sliding-window origin and makes sure a solver exists for the current dimensions
 bool MPCCasadi::ensureSolver()
 {
-  if (!voxel_map_ptr_->getSDFGridLayout(SDF_layout_)) {
-    RCLCPP_WARN_THROTTLE(logger_, clock_, 1000, "[MPC] Local map unavailable, no SDF grid layout");
+  Eigen::Vector3i map_dims;
+  if (!voxel_map_ptr_->getSDFGeometry(map_dims, SDF_first_voxel_centre_)) {
+    RCLCPP_WARN_THROTTLE(logger_, clock_, 1000, "[MPC] Local map unavailable, no SDF geometry");
     return false;
   }
-  for (int dim = 0; dim < 3; dim++)
-    SDF_origin_(dim) = SDF_layout_[dim].front();
   SDF_resolution_ = voxel_map_ptr_->getResolution();
   if (SDF_resolution_ <= 0.0) {
     RCLCPP_ERROR_THROTTLE(logger_, clock_, 1000,
@@ -301,9 +299,7 @@ bool MPCCasadi::ensureSolver()
     return false;
   }
 
-  std::vector<int> dims(3);
-  for (int dim = 0; dim < 3; dim++)
-    dims[dim] = static_cast<int>(SDF_layout_[dim].size());
+  std::vector<int> dims{map_dims(0), map_dims(1), map_dims(2)};
 
   if (!solver_built_) {
     buildSolver(dims);
@@ -327,7 +323,7 @@ void MPCCasadi::buildSolver(const std::vector<int>& SDF_dims)
   casadi::SX safety_margin_sym = casadi::SX::sym("margin");
   casadi::SX lyapunov_threshold_sym = casadi::SX::sym("lyap_thr");
   casadi::SX repulsion_weight_sym = casadi::SX::sym("w_rep");
-  casadi::SX SDF_origin_sym = casadi::SX::sym("sdf_origin", 3);
+  casadi::SX SDF_first_voxel_centre_sym = casadi::SX::sym("sdf_first_voxel_centre", 3);
   casadi::SX A_sym = casadi::SX::sym("A", state_dim_, state_dim_ * N_);
   casadi::SX B_sym = casadi::SX::sym("B", state_dim_, ctrl_input_dim_ * N_);
   casadi::SX P_sym = casadi::SX::sym("P", state_dim_, state_dim_);
@@ -348,7 +344,7 @@ void MPCCasadi::buildSolver(const std::vector<int>& SDF_dims)
   std::vector<casadi::SX> SDF_at_node(N_ + 1);
   for (int i = 0; i <= N_; i++) {
     casadi::SX grid_coord =
-      (predicted_states_(casadi::Slice(0, 3), i) - SDF_origin_sym) / SDF_resolution_;
+      (predicted_states_(casadi::Slice(0, 3), i) - SDF_first_voxel_centre_sym) / SDF_resolution_;
     SDF_at_node[i] = SDF(std::vector<casadi::SX>{grid_coord, SDF_coeffs_sym})[0];
   }
 
@@ -389,14 +385,14 @@ void MPCCasadi::buildSolver(const std::vector<int>& SDF_dims)
   }
 
   // p layout: [current state, ref state, safety margin, Lyapunov threshold, repulsion weight,
-  // SDF_origin(3), A_0 ... A_{N-1}, B_0 ... B_{N-1}, P, SDF coeffs]
+  // SDF_first_voxel_centre(3), A_0 ... A_{N-1}, B_0 ... B_{N-1}, P, SDF coeffs]
   casadi::SXDict MPC_NLP;
   MPC_NLP["x"] = getDecisionVar();
   MPC_NLP["f"] = cost;
   MPC_NLP["g"] = casadi::SX::vertcat(constraint_vec);
   MPC_NLP["p"] = casadi::SX::vertcat(
     {current_state_sym, ref_state_sym, safety_margin_sym, lyapunov_threshold_sym,
-     repulsion_weight_sym, SDF_origin_sym,
+     repulsion_weight_sym, SDF_first_voxel_centre_sym,
      casadi::SX::reshape(A_sym, state_dim_ * state_dim_ * N_, 1),
      casadi::SX::reshape(B_sym, state_dim_ * ctrl_input_dim_ * N_, 1),
      casadi::SX::reshape(P_sym, state_dim_ * state_dim_, 1), SDF_coeffs_sym});
@@ -431,13 +427,13 @@ casadi::DM MPCCasadi::packParams(const Eigen::VectorXd& current_state,
     current_equilib_yaw += equilib_yaw_diff;
   }
 
-  casadi::DM SDF_origin_casadi = casadi::DM::zeros(3);
+  casadi::DM SDF_first_voxel_centre_dm = casadi::DM::zeros(3);
   for (int dim = 0; dim < 3; dim++)
-    SDF_origin_casadi(dim) = SDF_origin_(dim);
+    SDF_first_voxel_centre_dm(dim) = SDF_first_voxel_centre_(dim);
 
   casadi::DM params = casadi::DM::densify(casadi::DM::vertcat(
     {current_state_casadi, ref_state_casadi, MPC_safety_margin_, lyapunov_threshold,
-     repulsion_weight_, SDF_origin_casadi,
+     repulsion_weight_, SDF_first_voxel_centre_dm,
      casadi::DM::reshape(casadi::DM::horzcat(A_vec), state_dim_ * state_dim_ * N_, 1),
      casadi::DM::reshape(casadi::DM::horzcat(B_vec), state_dim_ * ctrl_input_dim_ * N_, 1),
      casadi::DM::reshape(P_[terminal_idx], state_dim_ * state_dim_, 1),
