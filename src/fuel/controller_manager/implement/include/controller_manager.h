@@ -58,6 +58,8 @@ namespace ctrl_manager
     bool isPriorPathValid(const std::vector<Eigen::Vector3d>& path,
                           const std::shared_ptr<VoxelMap>& map,
                           const Eigen::Vector3d& goal) const;
+    bool adoptExplorationPath(const Eigen::Vector3d& current_pos);
+    double effectiveMPCMargin(const Eigen::Vector3d& current_pos);
     Eigen::VectorXd getPosAndYaw(const Eigen::VectorXd& state);
     std::vector<Eigen::VectorXd> pathTo9D(
       const std::vector<Eigen::Vector3d>& path,
@@ -122,12 +124,16 @@ namespace ctrl_manager
     int count_init_rotation_ = 0;
     double dist_to_obs_ = 0.0;
     double escape_margin_ = 0.0;
-    double MPC_safety_margin_ = 0.0; // 0 during rotational init, then MPC_safety_margin_after_init_
+    double escape_exit_clearance_ = 0.0; // escape ends here, not at escape_margin_, to give the mode hysteresis
+    double MPC_safety_margin_ = 0.0;     // live hard-constraint bound, recomputed each cycle
     size_t last_local_target_idx_ = 0;
     bool escaping_ = false;
-    double repulsion_weight_after_init_ = 0.0;  // repulsion weight after rotational init for mapping the surrounding
-    double MPC_safety_margin_after_init_ = 0.0; // MPC_safety_margin from config, applied once init is done
-    double repulsion_weight_ = 0.0;             // repulsion weight for MPC obstacle repulsion cost
+    double repulsion_weight_after_init_ = 0.0; // repulsion weight after rotational init for mapping the surrounding
+    double MPC_safety_margin_max_ = 0.0;       // the bound to enforce when clearance allows
+    double MPC_safety_margin_gap_ = 0.0;       // slack below current clearance, so the bound is strictly satisfiable now
+    double MPC_safety_margin_min_ = 0.0;       // lowest the bound may be relaxed to; > 0, as SDF >= 0 holds even inside obstacles
+    double repulsion_weight_ = 0.0;            // repulsion weight for MPC obstacle repulsion cost
+    bool use_exploration_path_ = false;        // prefer exploration's route; global_planner_choice_ is the fallback
     std::string global_planner_choice_;
     std::string local_planner_choice_; // which path planner to use: "rrt", "rrt_star", "astar", "potential_field", etc.
 
@@ -143,6 +149,8 @@ namespace ctrl_manager
     bool latch_target_until_reached_ = false;
     Eigen::Vector4d latched_target_{Eigen::Vector4d::Zero()};
     bool has_latched_target_ = false;
+    std::vector<Eigen::Vector3d> pending_exploration_path_;
+    bool global_path_from_exploration_ = false; // for visualisation
     double latch_release_timeout_s_ = 0.0;
     double latch_progress_epsilon_m_ = 0.0;
     double latch_progress_epsilon_rad_ = 0.0;

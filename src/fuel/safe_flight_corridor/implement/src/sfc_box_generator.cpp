@@ -46,7 +46,7 @@ namespace sfc_box
     for (size_t i = 0; i < path.size(); ++i) {
       const auto now = std::chrono::steady_clock::now();
       if (now >= deadline) {
-        RCLCPP_WARN(logger_, "[SFC] FAIL: SFCBoxGenerator timeout at waypoint %zu/%zu", i, path.size());
+        RCLCPP_DEBUG(logger_, "[SFC] FAIL: SFCBoxGenerator timeout at waypoint %zu/%zu", i, path.size());
         return utilities::SolveStatus::TIMEOUT;
       }
 
@@ -64,8 +64,8 @@ namespace sfc_box
       auto result = inflateCube(cube, lstcube, lstcube_valid, waypoint_deadline);
 
       if (result.second == InflateResult::OCCUPIED) {
-        RCLCPP_WARN(logger_, "SFCBoxGenerator: waypoint %zu [%.3f, %.3f, %.3f] is occupied — skipping",
-                    i, pt[0], pt[1], pt[2]);
+        RCLCPP_DEBUG(logger_, "SFCBoxGenerator: waypoint %zu [%.3f, %.3f, %.3f] is occupied — skipping",
+                     i, pt[0], pt[1], pt[2]);
         continue;
       } else if (result.second == InflateResult::ALREADY_COVERED) {
         continue;
@@ -112,7 +112,7 @@ namespace sfc_box
       auto result = inflateCube(cube, lstcube, lstcube_valid, no_deadline);
 
       if (result.second == InflateResult::OCCUPIED) {
-        RCLCPP_WARN(logger_, "SFCBoxGenerator: waypoint %zu is occupied — skipping", i);
+        RCLCPP_DEBUG(logger_, "SFCBoxGenerator: waypoint %zu is occupied — skipping", i);
         continue;
       } else if (result.second == InflateResult::ALREADY_COVERED) {
         continue; // silent skip

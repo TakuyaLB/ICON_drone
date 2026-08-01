@@ -32,6 +32,7 @@ RRTPlanner::RRTPlanner(const utilities::AllParams& params,
   resolution_ = pp.rrt_resolution;
   max_solve_time_ = params.tunning_params.timeout_global_planner_ms / 1000.0; // convert ms → s
   safety_margin_ = params.sys_params.escape_margin;
+  margin_gap_ = params.MPC_params.MPC_safety_margin_gap; // shared with the MPC so both relax from the same slack
   simplify_path_ = pp.rrt_simplify_path;
   dyna_obs_clearance_radius_ = pp.dyna_obs_clearance_radius; // reuse the existing dynamic obstacle radius
   log_throttle_ms_ = 1000.0 / params.tunning_params.ctrl_freq;
@@ -69,12 +70,14 @@ utilities::PlanResult RRTPlanner::search(const Eigen::Vector3d& start_pt,
   og::SimpleSetup ss(space);
 
   // Collision checker with the margin ramped in from the start state.
+  const double clearance_at_start = map_->getDistance(start_pt);
   ss.setStateValidityChecker(
-    [this, margin, start_pt](const ob::State* state) -> bool {
+    [this, margin, start_pt, clearance_at_start](const ob::State* state) -> bool {
       const auto* s = state->as<ob::RealVectorStateSpace::StateType>();
       Eigen::Vector3d pos((*s)[0], (*s)[1], (*s)[2]);
       const double travelled = (pos - start_pt).norm();
-      return map_->isClear(pos, std::min(margin, travelled), dyna_obstacles_, std::min(dyna_obs_clearance_radius_, travelled));
+      const double required = std::min(margin, std::max(clearance_at_start - margin_gap_, travelled));
+      return map_->isClear(pos, required, dyna_obstacles_, std::min(dyna_obs_clearance_radius_, required));
     });
 
   ss.getSpaceInformation()->setStateValidityCheckingResolution(

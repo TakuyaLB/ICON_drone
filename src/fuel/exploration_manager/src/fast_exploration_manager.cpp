@@ -120,6 +120,7 @@ namespace fast_planner
     ViewNode::astar_.reset(new Astar);
     ViewNode::astar_->init(node, edt_environment_);
     ViewNode::map_ = sdf_map_;
+    node->get_parameter_or("exploration_safety_margin", ViewNode::exploration_safety_margin_, 0.0);
 
     double resolution_ = sdf_map_->getResolution();
     Eigen::Vector3d origin, size;
@@ -392,16 +393,11 @@ namespace fast_planner
     } else
       RCLCPP_ERROR(rclcpp::get_logger("FastExplorationManager"), "Empty destination.");
 
-    // // !!! Serena
-    // next_pos(0) = 0.0;
-    // next_pos(1) = 0.0;
-    // next_pos(2) = 0.5;
-    // next_yaw = 0.0;
-
     planner_manager_->next_pos_and_yaw_.position.x = next_pos(0);
     planner_manager_->next_pos_and_yaw_.position.y = next_pos(1);
     planner_manager_->next_pos_and_yaw_.position.z = next_pos(2);
     planner_manager_->next_pos_and_yaw_.yaw = next_yaw;
+    planner_manager_->next_pos_and_yaw_.path.clear();
 
     // Plan trajectory (position and yaw) to the next viewpoint
     t1 = rclcpp::Clock(RCL_ROS_TIME).now();
@@ -432,6 +428,15 @@ namespace fast_planner
       return FAIL;
     }
     ed_->path_next_goal_ = planner_manager_->path_finder_->getPath();
+
+    for (const auto& pt : ed_->path_next_goal_) {
+      geometry_msgs::msg::Point p;
+      p.x = pt(0);
+      p.y = pt(1);
+      p.z = pt(2);
+      planner_manager_->next_pos_and_yaw_.path.push_back(p);
+    }
+
     shortenPath(ed_->path_next_goal_);
 
     const double radius_far = 5.0;

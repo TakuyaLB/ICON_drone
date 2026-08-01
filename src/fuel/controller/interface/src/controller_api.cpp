@@ -4,6 +4,7 @@
 #include "mpc_casadi.h"
 #include "pid.h"
 #include "utilities/common_functions.h"
+#include <algorithm>
 #include <chrono>
 
 Controller::Controller(const utilities::AllParams& params,
@@ -40,6 +41,8 @@ Controller::getMPCCommand(const Eigen::VectorXd& current_state,
   const bool total_over = total_ms > total_budget_ms_;
   const bool solve_over = solve_ms > timeout_ms_ || result == utilities::PlanResult::Timeout;
 
+  const int iters = MPCCasadi_ptr_->lastIterCount();
+
   // accumulate every cycle, not just the ones that get logged
   timing_samples_++;
   sum_total_ms_ += total_ms;
@@ -47,17 +50,23 @@ Controller::getMPCCommand(const Eigen::VectorXd& current_state,
   sum_prep_ms_ += prep_ms;
   sum_solve_ms_ += solve_ms;
   sum_post_ms_ += post_ms;
+  if (iters >= 0) {
+    iter_samples_++;
+    sum_iters_ += static_cast<unsigned long long>(iters);
+    max_iters_ = std::max(max_iters_, iters);
+  }
   const double n = static_cast<double>(timing_samples_);
+  const double avg_iters = iter_samples_ > 0 ? static_cast<double>(sum_iters_) / static_cast<double>(iter_samples_) : -1.0;
 
   RCLCPP_DEBUG_THROTTLE(logger_, *clock_, log_throttle_ms_,
                         "[Controller] Debug: mpc | total %.1f/%.1f | build %.1f, prep %.2f, "
-                        "solve %.1f/%.1f, post %.2f",
-                        total_ms, total_budget_ms_, build_ms, prep_ms, solve_ms, timeout_ms_, post_ms);
+                        "solve %.1f/%.1f, post %.2f | %d iters",
+                        total_ms, total_budget_ms_, build_ms, prep_ms, solve_ms, timeout_ms_, post_ms, iters);
   RCLCPP_DEBUG_THROTTLE(logger_, *clock_, log_throttle_ms_,
                         "[Controller] Debug: mpc avg over %llu | total %.2f | build %.2f, "
-                        "prep %.2f, solve %.2f, post %.2f",
+                        "prep %.2f, solve %.2f, post %.2f | iters %.1f avg, %d max",
                         timing_samples_, sum_total_ms_ / n, sum_build_ms_ / n, sum_prep_ms_ / n,
-                        sum_solve_ms_ / n, sum_post_ms_ / n);
+                        sum_solve_ms_ / n, sum_post_ms_ / n, avg_iters, max_iters_);
 
   if (result != utilities::PlanResult::Success || total_over || solve_over) {
     const char* reason;
@@ -73,9 +82,11 @@ Controller::getMPCCommand(const Eigen::VectorXd& current_state,
       reason = utilities::toString(result);
 
     RCLCPP_WARN_THROTTLE(logger_, *clock_, log_throttle_ms_,
-                         "[Controller] FAIL: mpc %s | total %.1f/%.1f | build %.1f, prep %.2f, "
+                         "[Controller] FAIL: mpc %s | %s, %d iters, %s | total %.1f/%.1f | build %.1f, prep %.2f, "
                          "solve %.1f/%.1f, post %.2f",
-                         reason, total_ms, total_budget_ms_, build_ms, prep_ms, solve_ms,
+                         reason, MPCCasadi_ptr_->lastStatus().c_str(), MPCCasadi_ptr_->lastIterCount(),
+                         result == utilities::PlanResult::Success ? "cmd used" : "HOVER",
+                         total_ms, total_budget_ms_, build_ms, prep_ms, solve_ms,
                          timeout_ms_, post_ms);
   }
   return {cmd, predicted, result == utilities::PlanResult::Success, total_ms};

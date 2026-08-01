@@ -31,9 +31,10 @@ public:
 
   /// Escape-mode search: A* from @p start_pt toward @p goal_hint, stopping at the first cell whose
   /// ESDF clearance exceeds @p stop_at_clearance.
+  /// @param margin  clearance the route must keep.
   /// @return
   utilities::PlanResult findEscapePath(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& goal_hint,
-                                       double stop_at_clearance, std::vector<Eigen::Vector3d>& path,
+                                       double stop_at_clearance, double margin, std::vector<Eigen::Vector3d>& path,
                                        const std::vector<Eigen::Vector3d>& dyna_obstacles = {});
 
   int getInflateOccupancy(const Eigen::Vector3d& pos);

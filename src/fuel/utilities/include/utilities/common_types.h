@@ -22,11 +22,12 @@ namespace utilities
   };
 
   struct SysParams {
-    double g;             // gravitational acceleration
-    double agent_mass;    // [kg]
-    double agent_size;    // [m]
-    double escape_margin; // [m]
-    double max_thrust;    // [N]
+    double g;                     // gravitational acceleration
+    double agent_mass;            // [kg]
+    double agent_size;            // [m]
+    double escape_margin;         // [m] escape trigger
+    double escape_exit_clearance; // [m] when to exit escape mode: hysteresis, must exceed escape_margin
+    double max_thrust;            // [N]
     int state_dim;
     int ctrl_input_dim;
     int state_ctrl_input_dim; // state_dim + ctrl_input_dim
@@ -86,7 +87,10 @@ namespace utilities
     double repulsion_weight;    // weight for the obstacle repulsion cost
     double repulsion_threshold; // distance threshold below which the repulsion cost activates (m)
     double repulsion_alpha;     // exponential steepness for repulsion cost (larger = sharper near obstacles)
-    double MPC_safety_margin;   // hard constraint for MPC
+    // The MPC's hard obstacle constraint is clamp(clearance - gap, min, max), recomputed each cycle so it stays satisfiable at the current state.
+    double MPC_safety_margin_max; // the bound to enforce when clearance allows (m)
+    double MPC_safety_margin_gap; // slack below current clearance, so the bound is strictly satisfiable now (m)
+    double MPC_safety_margin_min; // lowest the bound may be relaxed to; must stay > 0 (m)
     std::string solver_plugin;
     int sqp_max_iter;
     int qp_max_iter;
@@ -153,6 +157,7 @@ namespace utilities
     int max_poll_failures;                  // max consecutive poll failures before reporting stale map
     bool use_FUEL;                          // whether to use FUEL high level command for PX4 (next_viewpoint)
     Eigen::VectorXd dynamic_obs_inflation;  // dynamic obstacle inflation radius [m]
+    bool use_exploration_path;              // fly exploration's own route to the viewpoint; global_planner_choice is the fallback
     std::string global_planner_choice;      // global planner: "rrt", "rrt_star", "astar", or "potential_field"
     std::string local_planner_choice;       // local planner: "rrt", "rrt_star", "astar", or "potential_field"
     Eigen::Vector4d init_hover_pos_and_yaw; // [x, y, z, yaw_rad] — drone hovers here on init

@@ -30,6 +30,7 @@ target_reached_tolerance: 0.2          # [CF] tighter: 0.3 → 0.2 (smaller dron
 # "mpc" = ICON controller_manager; "cf_mellinger" = Crazyflie firmware Mellinger (controller_manager is not launched)
 controller_choice: "mpc"
 escape_margin: 0.05 # [CF] controller planning margin AND escape trigger (m);
+escape_exit_clearance: 0.10 # [CF] escape target; must be > escape_margin
 exploration_safety_margin: 0.10 # [CF] exploration clearance (m); must be > escape_margin (hover drift budget)
 timeout_map_init: 1.0
 timeout_global_planner_ms: 15.0
@@ -40,6 +41,7 @@ timeout_controller_ms: 30.0            # MPC solve (ipopt max_wall_time) budget 
 timeout_controller_total_ms: 40.0
 max_poll_failures: 5
 dynamic_obs_inflation: [0.15, 0.15, 0.5]  # [CF] smaller drone: 0.3 → 0.15
+use_exploration_path: true # fly exploration's own route to the viewpoint when it publishes one; global_planner_choice is the fallback
 global_planner_choice: "rrt"
 local_planner_choice: "rrt"
 
@@ -76,7 +78,9 @@ R_LQR_diagonal: [0.25, 0.25, 0.25, 0.25]
 repulsion_weight: 0.25
 repulsion_threshold: 0.5               # [CF] 1.0 → 0.5 m (tighter quarters)
 repulsion_alpha: 3.0
-MPC_safety_margin: 0.10                # [CF] one voxel at 0.10 m resolution
+MPC_safety_margin_max: 0.10                # [CF] one voxel at 0.10 m resolution
+MPC_safety_margin_gap: 0.03       # [CF] 0.05 → 0.03
+MPC_safety_margin_min: 0.03                 # [CF] 0.05 → 0.03; must stay > 0, the ESDF is unsigned
 mpc_solver: "ipopt"          # CasADi nlpsol plugin: "ipopt" or "sqpmethod" (+ qrqp)
 sqp_max_iter: 20             # iteration cap standing in for timeout_controller_ms; unused by ipopt
 qp_max_iter: 200             # inner QP (qrqp) iteration cap; unused by ipopt

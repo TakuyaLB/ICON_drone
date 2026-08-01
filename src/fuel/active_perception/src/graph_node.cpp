@@ -11,6 +11,7 @@ namespace fast_planner
   double ViewNode::yd_;
   double ViewNode::ydd_;
   double ViewNode::w_dir_;
+  double ViewNode::exploration_safety_margin_;
   shared_ptr<Astar> ViewNode::astar_;
   shared_ptr<RayCaster> ViewNode::caster_;
   shared_ptr<SDFMap> ViewNode::map_;
@@ -40,7 +41,7 @@ namespace fast_planner
     caster_->input(p1, p2);
     while (caster_->nextId(idx)) {
       if (map_->getInflateOccupancy(idx) == 1 || map_->getOccupancy(idx) == SDFMap::UNKNOWN ||
-          !map_->isInBox(idx)) {
+          !map_->isInBox(idx) || map_->getDistance(idx) <= exploration_safety_margin_) {
         safe = false;
         break;
       }

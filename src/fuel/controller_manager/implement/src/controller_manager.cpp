@@ -28,8 +28,12 @@ namespace ctrl_manager
     tolerance_(params.tunning_params.target_reached_tolerance),
     path_planner_goal_tolerance_(params.path_planner_params.path_planner_goal_tolerance),
     escape_margin_(params.sys_params.escape_margin),
+    escape_exit_clearance_(params.sys_params.escape_exit_clearance),
     repulsion_weight_after_init_(params.MPC_params.repulsion_weight),
-    MPC_safety_margin_after_init_(params.MPC_params.MPC_safety_margin),
+    MPC_safety_margin_max_(params.MPC_params.MPC_safety_margin_max),
+    MPC_safety_margin_gap_(params.MPC_params.MPC_safety_margin_gap),
+    MPC_safety_margin_min_(params.MPC_params.MPC_safety_margin_min),
+    use_exploration_path_(params.tunning_params.use_exploration_path),
     global_planner_choice_(params.tunning_params.global_planner_choice),
     local_planner_choice_(params.tunning_params.local_planner_choice),
     row_format_(3, Eigen::DontAlignCols, ",", ",", "", "", "(", ")"),
@@ -180,12 +184,16 @@ namespace ctrl_manager
       // ---- Safety Check for current position ----
       const Eigen::Vector3d current_pos = current_state_.head<3>();
       const bool in_map = voxel_map_ptr_->isInMap(current_pos);
-      current_pos_valid_flag_ = in_map && voxel_map_ptr_->isClear(current_pos, 0.0) && local_voxel_map_ptr_->isClear(current_pos, 0.0);
+      const bool in_obstacle = !voxel_map_ptr_->isClear(current_pos, 0.0);
+      const bool mpc_solvable = local_voxel_map_ptr_->isClear(current_pos, MPC_safety_margin_min_);
+      current_pos_valid_flag_ = in_map && !in_obstacle && mpc_solvable;
       if (!current_pos_valid_flag_) {
         if (!in_map)
           RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 1000.0 / ctrl_freq_, "[FSM] Current position (%.2f, %.2f, %.2f) outside map, hovering", current_pos.x(), current_pos.y(), current_pos.z());
-        else
+        else if (in_obstacle)
           RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 1000.0 / ctrl_freq_, "[FSM] Current position (%.2f, %.2f, %.2f) inside inflated obstacle, dist to obs %.2f m, hovering", current_pos.x(), current_pos.y(), current_pos.z(), voxel_map_ptr_->getDistance(current_pos));
+        else
+          RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 1000.0 / ctrl_freq_, "[FSM] Current position (%.2f, %.2f, %.2f) local clearance %.2f m is below the %.2f m floor the MPC can solve at, hovering", current_pos.x(), current_pos.y(), current_pos.z(), local_voxel_map_ptr_->getDistance(current_pos), MPC_safety_margin_min_);
         hover(first_time_current_pos_invalid_flag_);
         rate.sleep();
         continue;
@@ -201,16 +209,22 @@ namespace ctrl_manager
       // ---- Escape mode ----
       updateEscapeState(current_pos);
 
+      MPC_safety_margin_ = effectiveMPCMargin(current_pos);
+
       // ---- Global Planner ----
       need_replan_global_ = !escaping_ && globalPathNeedsReplan();
 
       if (need_replan_global_) {
-        const utilities::PlanResult gp_result = global_path_planner_ptr_->getPath(global_planner_choice_, current_state_.head<3>(), next_pos_and_yaw_.head<3>(), global_path_, dyna_obstacles_);
+        const bool adopted = use_exploration_path_ && !pending_exploration_path_.empty() && adoptExplorationPath(current_pos);
+        pending_exploration_path_.clear();
+        const utilities::PlanResult gp_result =
+          adopted ? utilities::PlanResult::Success
+                  : global_path_planner_ptr_->getPath(global_planner_choice_, current_state_.head<3>(), next_pos_and_yaw_.head<3>(), global_path_, dyna_obstacles_);
         global_path_flag_ = (gp_result == utilities::PlanResult::Success) && !global_path_.empty();
         RCLCPP_DEBUG_THROTTLE(node_->get_logger(), *node_->get_clock(), 1000.0 / ctrl_freq_,
                               "[GlobalPlan] %s | trig %-3s | target (%.3f, %.3f, %.3f) yaw %.3f | "
                               "prior (%.3f, %.3f, %.3f) yaw %.3f | d_pos %.4f d_yaw %.4f | cur_yaw %.3f | "
-                              "%zu wpts | d_goal %.2f | latched %d",
+                              "%zu wpts | d_goal %.2f | latched %d | src %s",
                               utilities::toString(gp_result), last_global_replan_reason_.c_str(),
                               next_pos_and_yaw_(0), next_pos_and_yaw_(1), next_pos_and_yaw_(2), next_pos_and_yaw_(3),
                               prior_global_target_(0), prior_global_target_(1), prior_global_target_(2), prior_global_target_(3),
@@ -219,9 +233,11 @@ namespace ctrl_manager
                               current_state_(8),
                               global_path_.size(),
                               (current_state_.head<3>() - next_pos_and_yaw_.head<3>()).norm(),
-                              static_cast<int>(has_latched_target_));
+                              static_cast<int>(has_latched_target_),
+                              adopted ? "exploration" : global_planner_choice_.c_str());
         if (global_path_flag_) {
           prior_global_path_ = global_path_;
+          global_path_from_exploration_ = adopted;
           need_replan_global_ = false;
           need_replan_local_ = true;
           last_local_target_idx_ = 0;
@@ -377,14 +393,14 @@ namespace ctrl_manager
     RCLCPP_INFO_NODE("[Local map update thread] Stopped");
   }
 
-  // Between the inflated obstacle (hard constraint) and escape_margin_ the agent is flyable but the planner would reject its own start state. Suspend global planning and let the local planner take it to open space with margin 0 instead.
+  // Between the inflated obstacle (hard constraint) and escape_margin_ the agent is flyable but the planner would reject its own start state. Suspend global planning and let the local planner take it out to escape_exit_clearance_ at the MPC's own margin instead.
   void ControllerManager::updateEscapeState(const Eigen::Vector3d& current_pos)
   {
     const double clearance = voxel_map_ptr_->getDistance(current_pos);
 
     if (escaping_) {
-      if (clearance > escape_margin_) {
-        RCLCPP_INFO_NODE("[FSM] Escape complete, clearance %.2f m > %.2f m, resuming normal planning", clearance, escape_margin_);
+      if (clearance > escape_exit_clearance_) {
+        RCLCPP_INFO_NODE("[FSM] Escape complete, clearance %.2f m > %.2f m, resuming normal planning", clearance, escape_exit_clearance_);
         escaping_ = false;
         global_replan_requested_ = true;
       }
@@ -402,11 +418,11 @@ namespace ctrl_manager
 
     std::vector<Eigen::Vector3d> escape_path;
     const utilities::PlanResult result =
-      global_path_planner_ptr_->findEscapePath(current_pos, goal_hint, escape_margin_, escape_path, dyna_obstacles_);
+      global_path_planner_ptr_->findEscapePath(current_pos, goal_hint, escape_exit_clearance_, MPC_safety_margin_, escape_path, dyna_obstacles_);
     if (result != utilities::PlanResult::Success || escape_path.size() < 2) {
       RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 1000.0 / ctrl_freq_,
                            "[FSM] Escape FAIL: %s, no cell clearing %.2f m reachable from (%.2f, %.2f, %.2f), hovering",
-                           utilities::toString(result), escape_margin_, current_pos.x(), current_pos.y(), current_pos.z());
+                           utilities::toString(result), escape_exit_clearance_, current_pos.x(), current_pos.y(), current_pos.z());
       return false;
     }
 
@@ -519,9 +535,9 @@ namespace ctrl_manager
 
   bool ControllerManager::handleNewTargetState()
   {
-    MPC_safety_margin_ = MPC_safety_margin_after_init_; // enable the hard SDF constraint after initialization
-    repulsion_weight_ = repulsion_weight_after_init_;   // enable repulsion cost after initialization
-    next_pos_and_yaw_ = topic_manager_ptr_->getNewTarget();
+    repulsion_weight_ = repulsion_weight_after_init_; // enable repulsion cost after initialization
+    std::vector<Eigen::Vector3d> incoming_path;
+    next_pos_and_yaw_ = topic_manager_ptr_->getNewTarget(incoming_path);
 
     // Reject degenerate targets (all zeros = no valid target received)
     if (next_pos_and_yaw_.head<3>().norm() < 1e-6) {
@@ -534,7 +550,10 @@ namespace ctrl_manager
       const bool reached = has_latched_target_ && (current_state_.head<3>() - latched_target_.head<3>()).norm() < tolerance_;
       if (!has_latched_target_ || reached) {
         latched_target_ = next_pos_and_yaw_;
+        pending_exploration_path_ = incoming_path; // latched together, from the same message
         has_latched_target_ = true;
+        if (use_exploration_path_ && incoming_path.empty())
+          RCLCPP_INFO_NODE("[Latch] Exploration published no route to (%.2f, %.2f, %.2f), planning with %s", latched_target_(0), latched_target_(1), latched_target_(2), global_planner_choice_.c_str());
         last_progress_time_ = std::chrono::steady_clock::now(); // new target: start its clock fresh
         best_dist_to_target_ = std::numeric_limits<double>::max();
         best_yaw_err_to_target_ = std::numeric_limits<double>::max();
@@ -544,6 +563,8 @@ namespace ctrl_manager
       }
       if (has_latched_target_)
         next_pos_and_yaw_ = latched_target_;
+    } else {
+      pending_exploration_path_ = incoming_path;
     }
 
     next_pos_and_yaw_(3) = normalizeYaw(next_pos_and_yaw_(3));
@@ -792,7 +813,9 @@ namespace ctrl_manager
           }
         }
       }
-      topic_manager_ptr_->displayTrajWithColor(local_path_vec, 0.05, Eigen::Vector4d(0, 1, 0, 1), 4,
+      // pale green while escaping
+      const Eigen::Vector4d local_path_colour = escaping_ ? Eigen::Vector4d(0.6, 1.0, 0.6, 1.0) : Eigen::Vector4d(0, 1, 0, 1);
+      topic_manager_ptr_->displayTrajWithColor(local_path_vec, 0.05, local_path_colour, 4,
                                                static_cast<int>(ctrl_manager::PUBTYPE::PUB_LOCAL_PATH));
     }
 
@@ -812,8 +835,8 @@ namespace ctrl_manager
 
     // ---- Global planned path (white) ----
     {
-      if (!global_path_.empty()) {
-        std::vector<Eigen::Vector4d> global_path_vec;
+      std::vector<Eigen::Vector4d> global_path_vec;
+      if (!escaping_ && !global_path_.empty()) {
         constexpr double GP_SPACING = 0.1;
 
         // Compute cumulative arc lengths for yaw interpolation
@@ -846,9 +869,11 @@ namespace ctrl_manager
             }
           }
         }
-        topic_manager_ptr_->displayTrajWithColor(global_path_vec, 0.05, Eigen::Vector4d(1, 1, 1, 1), 4,
-                                                 static_cast<int>(ctrl_manager::PUBTYPE::PUB_GLOBAL_PATH));
       }
+      // pale cyan when the route came from exploration, plain white when we planned it ourselves
+      const Eigen::Vector4d global_path_colour = global_path_from_exploration_ ? Eigen::Vector4d(0.6, 1.0, 1.0, 1.0) : Eigen::Vector4d(1, 1, 1, 1);
+      topic_manager_ptr_->displayTrajWithColor(global_path_vec, 0.05, global_path_colour, 4,
+                                               static_cast<int>(ctrl_manager::PUBTYPE::PUB_GLOBAL_PATH));
     }
 
     // ---- Local target (green sphere) ----
@@ -900,6 +925,73 @@ namespace ctrl_manager
 
     // Covers the single-waypoint path
     return map->isClear(path.back(), escape_margin_);
+  }
+
+  // The hard SDF constraint has to be satisfiable at the current state or the whole NLP is infeasible. Relaxing it to below the clearance we already have keeps it binding yet reachable, and it tightens back to nominal on its own as the drone regains room.
+  double ControllerManager::effectiveMPCMargin(const Eigen::Vector3d& current_pos)
+  {
+    const double clearance = local_voxel_map_ptr_->getDistance(current_pos);
+    const double margin = std::clamp(clearance - MPC_safety_margin_gap_, MPC_safety_margin_min_, MPC_safety_margin_max_);
+
+    if (margin < MPC_safety_margin_max_ - 1e-9)
+      RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 1000.0 / ctrl_freq_,
+                           "[FSM] MPC margin relaxed to %.2f m (nominal %.2f m): local clearance %.2f m at (%.2f, %.2f, %.2f)",
+                           margin, MPC_safety_margin_max_, clearance, current_pos.x(), current_pos.y(), current_pos.z());
+    return margin;
+  }
+
+  // Take exploration's own route to the latched viewpoint instead of searching for one.
+  bool ControllerManager::adoptExplorationPath(const Eigen::Vector3d& current_pos)
+  {
+    if (pending_exploration_path_.size() < 2) {
+      RCLCPP_WARN_NODE("[GlobalPlan] exploration path rejected: only %zu waypoint(s)", pending_exploration_path_.size());
+      return false;
+    }
+
+    const Eigen::Vector3d goal = next_pos_and_yaw_.head<3>();
+    const double goal_gap = (pending_exploration_path_.back() - goal).norm();
+    if (goal_gap > path_planner_goal_tolerance_ + 1e-3) {
+      RCLCPP_WARN_NODE("[GlobalPlan] exploration path rejected: ends %.2f m from target (tolerance %.2f m)", goal_gap, path_planner_goal_tolerance_);
+      return false;
+    }
+
+    if (!isPriorPathValid(pending_exploration_path_, voxel_map_ptr_, goal)) {
+      for (const auto& wp : pending_exploration_path_)
+        if (!voxel_map_ptr_->isClear(wp, escape_margin_)) {
+          RCLCPP_WARN_NODE("[GlobalPlan] exploration path rejected: waypoint (%.2f, %.2f, %.2f) %s", wp.x(), wp.y(), wp.z(), describePointValidity(wp).c_str());
+          return false;
+        }
+      RCLCPP_WARN_NODE("[GlobalPlan] exploration path rejected: all %zu waypoints clear but a segment between them is blocked at margin %.2f m", pending_exploration_path_.size(), escape_margin_);
+      return false;
+    }
+
+    // The path starts where the drone was when exploration planned it, which can be metres behind.
+    size_t nearest = 0;
+    double nearest_dist = std::numeric_limits<double>::max();
+    for (size_t i = 0; i < pending_exploration_path_.size(); ++i) {
+      const double d = (pending_exploration_path_[i] - current_pos).norm();
+      if (d < nearest_dist) {
+        nearest_dist = d;
+        nearest = i;
+      }
+    }
+
+    Eigen::Vector3d local_origin, local_size;
+    local_voxel_map_ptr_->getRegion(local_origin, local_size);
+    if (nearest_dist > local_size.norm() * 0.5) {
+      RCLCPP_WARN_NODE("[GlobalPlan] exploration path rejected: nearest waypoint %.2f m away, beyond local reach %.2f m", nearest_dist, local_size.norm() * 0.5);
+      return false;
+    }
+
+    // Drop the part already behind us, so the stored path is the part we will actually fly — what gets published, validated and scanned all stay the same thing.
+    std::vector<Eigen::Vector3d> trimmed(pending_exploration_path_.begin() + nearest, pending_exploration_path_.end());
+    if (trimmed.size() < 2) {
+      RCLCPP_WARN_NODE("[GlobalPlan] exploration path rejected: only the final waypoint is ahead of the drone");
+      return false;
+    }
+
+    global_path_ = std::move(trimmed);
+    return true;
   }
 
   Eigen::VectorXd ControllerManager::getPosAndYaw(const Eigen::VectorXd& state)

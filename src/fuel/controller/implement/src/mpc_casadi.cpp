@@ -111,6 +111,7 @@ MPCCasadi::getMPCCommand(const Eigen::VectorXd& current_state,
   const auto t_solve_start = std::chrono::steady_clock::now();
   casadi::DMDict solver_output;
   try {
+    if (solve_time_limit_) solve_time_limit_->arm();
     solver_output = solver_(solver_args_);
   } catch (const std::exception& e) {
     const auto t_fail = std::chrono::steady_clock::now();
@@ -242,6 +243,8 @@ void MPCCasadi::initSolverOptions(double MPC_max_time)
     qpsol_options["error_on_fail"] = true;
     qpsol_options["max_iter"] = qp_max_iter_;
     solver_options_["qpsol_options"] = qpsol_options;
+    solve_time_limit_ = std::make_shared<SolveTimeLimit>(MPC_max_time * 1000.0);
+    solver_options_["iteration_callback"] = *solve_time_limit_;
   } else {
     solver_options_["ipopt.print_level"] = 2; // IPOPT-specific option
     solver_options_["ipopt.max_wall_time"] = MPC_max_time;
@@ -255,7 +258,8 @@ utilities::PlanResult MPCCasadi::classifySolveStatus(const std::string& return_s
 
   if (return_status == "Maximum_WallTime_Exceeded" ||
       return_status == "Maximum_CpuTime_Exceeded" ||
-      return_status == "Maximum_Iterations_Exceeded")
+      return_status == "Maximum_Iterations_Exceeded" ||
+      return_status == "User_Requested_Stop")
     return utilities::PlanResult::Timeout;
 
   RCLCPP_WARN_THROTTLE(logger_, clock_, 1000, "[MPC] %s returned \"%s\", treating it as a failure",

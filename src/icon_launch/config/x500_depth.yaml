@@ -14,13 +14,15 @@ global_plan_freq: 1.0 # global path planner frequency (Hz), independent of map u
 use_local_map: true # if false, skip local planning and use the global path directly
 target_reached_tolerance: 0.1 # if within the tolerance (unit: meter), the target is considered reached
 # which controller closes the loop. "mpc" = controller_manager MPC; "px4_position" = PX4's own position controller (exploration→traj_server→/position_cmd→PX4).
-controller_choice: "px4_position"
+controller_choice: "mpc"
 # Controller-side clearance (m)
 escape_margin: 0.45
+# Escape end at escape_exit_clearance, must be > escape_margin.
+escape_exit_clearance: 0.60
 # Exploration-side clearance (m)
 exploration_safety_margin: 0.60
 timeout_map_init: 1.0 # for initialization of map (s); the map update timeout is inverse of map_update_freq
-timeout_global_planner_ms: 10.0  # max allowed wall-clock time for global planner per control loop (ms)
+timeout_global_planner_ms: 10.0  # max allowed wall-clock time for global planner per control loop (ms); keep >= astar_max_search_time, which astar enforces itself
 timeout_local_planner_ms: 2.0   # max allowed wall-clock time for local planner per control loop (ms)
 timeout_sfc_ms: 5.0             # max allowed wall-clock time for SFC generation per replan (ms)
 timeout_governor_ms: 2.0        # max allowed wall-clock time for governor per control loop (ms)
@@ -28,6 +30,7 @@ timeout_controller_ms: 30.0      # max allowed wall-clock time for the MPC solve
 timeout_controller_total_ms: 40.0
 max_poll_failures: 5 # max consecutive poll failures before returning false (stale map warning)
 dynamic_obs_inflation: [0.3, 0.3, 1.15] # dynamic obstacle inflation radius for occupancy_buffer_inflate_[m]
+use_exploration_path: true # fly exploration's own route to the viewpoint when it publishes one; global_planner_choice is the fallback
 global_planner_choice: "rrt" # which path planner to use for global: "rrt", "rrt_star", "astar", "potential_field"
 local_planner_choice: "rrt" # which path planner to use for local: "rrt", "rrt_star", "astar", "potential_field"
 
@@ -54,7 +57,10 @@ R_LQR_diagonal: [0.25, 0.25, 0.25, 0.25]
 repulsion_weight: 0.06       # weight for obstacle repulsion cost in the MPC objective
 repulsion_threshold: 0.6     # distance (m) below which the repulsion cost activates
 repulsion_alpha: 1.5         # exponential steepness (cost = weight*exp(alpha*(threshold-dist)))
-MPC_safety_margin: 0.15 # Hard MPC obstacle constraint
+# The MPC's hard obstacle constraint is clamp(clearance - gap, min, max), recomputed each cycle so it stays satisfiable at the current state. min must be > 0: the ESDF is unsigned, so "SDF >= 0" holds everywhere, even inside obstacles.
+MPC_safety_margin_max: 0.15 # enforced when clearance allows
+MPC_safety_margin_gap: 0.05
+MPC_safety_margin_min: 0.05
 mpc_solver: "sqpmethod"      # CasADi nlpsol plugin: "ipopt" or "sqpmethod" (+ qrqp)
 sqp_max_iter: 10
 qp_max_iter: 200             # inner QP (qrqp) iteration cap; hitting it raises, MPC then hovers
@@ -78,8 +84,8 @@ pot_field_circulation_gain: 0.4 # cannot be negative
 pot_field_max_iter: 1000
 
 astar_resolution: 0.15
-astar_lambda_heu: 1.0
-astar_max_search_time: 0.02
+astar_lambda_heu: 10.0
+astar_max_search_time: 0.01
 astar_allocate_num: 300000
 dyna_obs_clearance_radius: 0.30 # For dynamic obstacle: dynamic obstacle size + safety margin + agent size
 astar_clearance_weight: 0.5
@@ -91,7 +97,7 @@ path_planner_goal_tolerance: 0.05
 
 # RRT / RRT* parameters
 rrt_range: 1.0                # max extension step size (m)
-rrt_goal_bias: 0.05           # probability of sampling the goal [0,1]
+rrt_goal_bias: 0.1            # probability of sampling the goal [0,1]
 rrt_resolution: 0.1           # collision-checking resolution (m)
 rrt_simplify_path: true       # run OMPL path simplification (shortcut + smooth)
 

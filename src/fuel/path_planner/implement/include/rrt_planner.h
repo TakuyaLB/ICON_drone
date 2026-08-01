@@ -49,6 +49,7 @@ private:
   double resolution_;     // collision-checking resolution
   double max_solve_time_; // time limit for the planner (s)
   double safety_margin_;
+  double margin_gap_;  // slack below the start clearance, so the start state is never self-rejecting
   bool simplify_path_; // whether to run OMPL path simplification
 
   // transient state set per search() call

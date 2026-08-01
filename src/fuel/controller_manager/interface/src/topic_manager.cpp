@@ -91,6 +91,10 @@ namespace ctrl_manager
     new_target_flag_ = true;
     std::lock_guard<std::mutex> lock(task_mutex_);
     next_pos_and_yaw_ << msg->position.x, msg->position.y, msg->position.z, msg->yaw;
+    next_path_.clear();
+    next_path_.reserve(msg->path.size());
+    for (const auto& p : msg->path)
+      next_path_.emplace_back(p.x, p.y, p.z);
   }
 
   void TopicManager::px4OdomCallback(const nav_msgs::msg::Odometry::SharedPtr msg)
@@ -152,9 +156,10 @@ namespace ctrl_manager
     new_target_flag_.store(new_target_flag);
   }
 
-  Eigen::Vector4d TopicManager::getNewTarget() const
+  Eigen::Vector4d TopicManager::getNewTarget(std::vector<Eigen::Vector3d>& path_out) const
   {
     std::lock_guard<std::mutex> lock(task_mutex_);
+    path_out = next_path_;
     return next_pos_and_yaw_;
   }
 

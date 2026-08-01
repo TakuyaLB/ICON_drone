@@ -41,4 +41,7 @@ private:
   double sum_prep_ms_ = 0.0;
   double sum_solve_ms_ = 0.0;
   double sum_post_ms_ = 0.0;
+  unsigned long long iter_samples_ = 0;
+  unsigned long long sum_iters_ = 0;
+  int max_iters_ = 0;
 };

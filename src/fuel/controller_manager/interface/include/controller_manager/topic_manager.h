@@ -41,7 +41,7 @@ namespace ctrl_manager
     bool getNewTargetFlag() const;
     bool isExplorationFinished() const;
     void setNewTargetFlag(const bool& new_target_flag);
-    Eigen::Vector4d getNewTarget() const;
+    Eigen::Vector4d getNewTarget(std::vector<Eigen::Vector3d>& path_out) const;
     Eigen::VectorXd getOdom() const;
     void publishThrustAndOmega(const Eigen::Vector4d& ctrl_cmd) const;
     void publishDebug(const Eigen::VectorXd& state, const Eigen::VectorXd& ref_state, double s, const Eigen::Vector4d& ctrl_cmd, double t_governor_ms, double t_mpc_ms, double t_total_ms) const;
@@ -73,6 +73,7 @@ namespace ctrl_manager
     std::atomic<bool> exploration_finished_{false};
     mutable std::mutex task_mutex_;
     Eigen::Vector4d next_pos_and_yaw_;
+    std::vector<Eigen::Vector3d> next_path_;
     ctrl_manager::OdomWorld px4_odom_;
     ctrl_manager::OdomWorld gazebo_odom_;
   };

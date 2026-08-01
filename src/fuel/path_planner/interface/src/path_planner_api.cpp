@@ -92,7 +92,7 @@ utilities::PlanResult PathPlanner::planInternal(const std::string& choice,
 }
 
 utilities::PlanResult PathPlanner::findEscapePath(const Eigen::Vector3d& start_pt, const Eigen::Vector3d& goal_hint,
-                                                  double stop_at_clearance, std::vector<Eigen::Vector3d>& path,
+                                                  double stop_at_clearance, double margin, std::vector<Eigen::Vector3d>& path,
                                                   const std::vector<Eigen::Vector3d>& dyna_obstacles)
 {
   path.clear();
@@ -102,8 +102,7 @@ utilities::PlanResult PathPlanner::findEscapePath(const Eigen::Vector3d& start_p
   if (map_size.minCoeff() < 1e-6) return utilities::PlanResult::MapNotReady;
 
   // goal_hint is a heuristic direction, not a destination
-  return astar_ptr_->search(start_pt, goal_hint, dyna_obstacles, path,
-                            /*margin_override=*/0.0, stop_at_clearance);
+  return astar_ptr_->search(start_pt, goal_hint, dyna_obstacles, path, margin, stop_at_clearance);
 }
 
 int PathPlanner::getInflateOccupancy(const Eigen::Vector3d& pos)

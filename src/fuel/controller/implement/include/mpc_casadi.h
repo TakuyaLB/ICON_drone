@@ -1,12 +1,37 @@
 #pragma once
 
 #include <casadi/casadi.hpp>
+#include <chrono>
 #include <memory>
 #include <rclcpp/rclcpp.hpp>
 
 #include "dsm/dsm_api.h"
 #include "utilities/common_types.h"
 #include "utilities/voxel_map.h"
+
+// sqpmethod exposes no wall-clock option, only max_iter. nlpsol's iteration_callback is checked between iterations and aborts the solve with "User_Requested_Stop" when it returns nonzero. Bounds the solve to budget + one iteration; it cannot interrupt a single long inner QP.
+class SolveTimeLimit : public casadi::Callback
+{
+public:
+  explicit SolveTimeLimit(double budget_ms) : budget_ms_(budget_ms) { construct("solve_time_limit"); }
+  void arm() { start_ = std::chrono::steady_clock::now(); }
+
+  casadi_int get_n_in() override { return casadi::nlpsol_n_out(); }
+  casadi_int get_n_out() override { return 1; }
+  // nlpsol skips empty input sparsities in its signature check, so none need to be declared
+  casadi::Sparsity get_sparsity_in(casadi_int) override { return casadi::Sparsity(0, 0); }
+  casadi::Sparsity get_sparsity_out(casadi_int) override { return casadi::Sparsity::scalar(); }
+
+  std::vector<casadi::DM> eval(const std::vector<casadi::DM>&) const override
+  {
+    const double ms = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_).count() * 1000.0;
+    return {ms > budget_ms_ ? 1.0 : 0.0};
+  }
+
+private:
+  double budget_ms_;
+  std::chrono::steady_clock::time_point start_;
+};
 
 class MPCCasadi
 {
@@ -73,6 +98,7 @@ private:
   int qp_max_iter_;           // iteration cap for the inner QP solver
   bool sqp_verbose_;          // per-iteration trace; diagnostic only, costs ms in the loop
   casadi::Dict solver_options_;
+  std::shared_ptr<SolveTimeLimit> solve_time_limit_; // sqpmethod only; must outlive solver_
 
   // CasADi symbolics
   casadi::SX predicted_states_, predicted_ctrl_inputs_;

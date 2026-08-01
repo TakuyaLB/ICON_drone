@@ -50,6 +50,7 @@ namespace utilities
     params.tunning_params.timeout_controller_total_ms = node->get_parameter("timeout_controller_total_ms").as_double();
     params.tunning_params.max_poll_failures = static_cast<int>(node->get_parameter("max_poll_failures").as_int());
     params.tunning_params.dynamic_obs_inflation = getVectorParam(node, "dynamic_obs_inflation");
+    params.tunning_params.use_exploration_path = node->get_parameter("use_exploration_path").as_bool();
     params.tunning_params.global_planner_choice = node->get_parameter("global_planner_choice").as_string();
     params.tunning_params.local_planner_choice = node->get_parameter("local_planner_choice").as_string();
     params.tunning_params.init_hover_pos_and_yaw = getVectorParam(node, "init_hover_pos_and_yaw").head<4>();
@@ -71,6 +72,7 @@ namespace utilities
     }
     params.sys_params.agent_size = node->get_parameter("agent_size").as_double();
     params.sys_params.escape_margin = node->get_parameter("escape_margin").as_double();
+    params.sys_params.escape_exit_clearance = node->get_parameter("escape_exit_clearance").as_double();
     params.sys_params.max_thrust = node->get_parameter("max_thrust").as_double();
     params.sys_params.state_dim = static_cast<int>(node->get_parameter("state_dim").as_int());
     params.sys_params.ctrl_input_dim = static_cast<int>(node->get_parameter("ctrl_input_dim").as_int());
@@ -156,7 +158,9 @@ namespace utilities
     params.MPC_params.repulsion_weight = node->get_parameter("repulsion_weight").as_double();
     params.MPC_params.repulsion_threshold = node->get_parameter("repulsion_threshold").as_double();
     params.MPC_params.repulsion_alpha = node->get_parameter("repulsion_alpha").as_double();
-    params.MPC_params.MPC_safety_margin = node->get_parameter("MPC_safety_margin").as_double();
+    params.MPC_params.MPC_safety_margin_max = node->get_parameter("MPC_safety_margin_max").as_double();
+    params.MPC_params.MPC_safety_margin_gap = node->get_parameter("MPC_safety_margin_gap").as_double();
+    params.MPC_params.MPC_safety_margin_min = node->get_parameter("MPC_safety_margin_min").as_double();
     params.MPC_params.solver_plugin = node->get_parameter("mpc_solver").as_string();
     params.MPC_params.sqp_max_iter = static_cast<int>(node->get_parameter("sqp_max_iter").as_int());
     params.MPC_params.qp_max_iter = static_cast<int>(node->get_parameter("qp_max_iter").as_int());
