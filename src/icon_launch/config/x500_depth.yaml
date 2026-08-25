@@ -18,7 +18,7 @@ controller_choice: "mpc"
 # Controller-side clearance (m)
 escape_margin: 0.45
 # Escape end at escape_exit_clearance, must be > escape_margin.
-escape_exit_clearance: 0.60
+escape_exit_clearance: 0.50
 # Exploration-side clearance (m)
 exploration_safety_margin: 0.60
 timeout_map_init: 1.0 # for initialization of map (s); the map update timeout is inverse of map_update_freq

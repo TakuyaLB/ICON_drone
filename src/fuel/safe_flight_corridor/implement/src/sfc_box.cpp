@@ -37,9 +37,9 @@ void SFCBox::initializeSFCBoxParams()
   RCLCPP_INFO(logger_, "  Inflation ordering: %s",
               sfc_box_params_.inflation_ordering_mode == sfc_box::SFCBoxParams::InflationOrderingMode::SINGLE
                 ? "single YXZ"
-                : sfc_box_params_.inflation_ordering_mode == sfc_box::SFCBoxParams::InflationOrderingMode::THREE_CYCLIC
-                    ? "three cyclic (XYZ, YZX, ZXY)"
-                    : "all six permutations");
+              : sfc_box_params_.inflation_ordering_mode == sfc_box::SFCBoxParams::InflationOrderingMode::THREE_CYCLIC
+                ? "three cyclic (XYZ, YZX, ZXY)"
+                : "all six permutations");
   RCLCPP_INFO(logger_, "  Max velocity: %.2f m/s", sfc_box_params_.max_vel);
   RCLCPP_INFO(logger_, "  Max acceleration: %.2f m/s^2", sfc_box_params_.max_acc);
   RCLCPP_INFO(logger_, "  Obstacle distance threshold: %.3f m (escape_margin)",
@@ -53,7 +53,7 @@ utilities::SolveStatus SFCBox::getSFC(std::vector<utilities::SFCPolyhedron>& sfc
   sfcPolys.clear();
 
   if (path.empty()) {
-    RCLCPP_WARN(logger_, "[SFC] FAIL: SFCBox empty path provided");
+    RCLCPP_DEBUG(logger_, "[SFC] FAIL: SFCBox empty path provided");
     return utilities::SolveStatus::FAILURE;
   }
 
@@ -72,7 +72,7 @@ utilities::SolveStatus SFCBox::getSFC(std::vector<utilities::SFCPolyhedron>& sfc
   if (gen_status == utilities::SolveStatus::SUCCESS && valid_count > 0) {
     return utilities::SolveStatus::SUCCESS;
   } else {
-    RCLCPP_WARN(logger_, "[SFC] FAIL: SFCBox polyhedra_count=%zu", valid_count);
+    RCLCPP_DEBUG(logger_, "[SFC] FAIL: SFCBox polyhedra_count=%zu", valid_count);
     return utilities::SolveStatus::FAILURE;
   }
 }

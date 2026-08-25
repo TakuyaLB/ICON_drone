@@ -102,7 +102,19 @@ def launch_setup(context, *args, **kwargs):
     subprocess.run(["pkill", "-x", "cf2"], check=False)
 
     share_dir = get_package_share_directory("icon_launch")
-    model_sdf = os.path.join(share_dir, "models", "crazyflie_crazysim", "model.sdf")
+    model_sdf = os.path.join(
+        share_dir,
+        "models",
+        "drones",
+        cfg.get("gz_crazysim_model_path", "crazyflie/crazysim/model.sdf"),
+    )
+    # Checked here because the spawn is a gz service call: a missing SDF fails silently,
+    # leaving Gazebo up with no drone in it.
+    if not os.path.isfile(model_sdf):
+        raise RuntimeError(
+            f"Crazyflie model SDF not found: {model_sdf}\n"
+            f"Set gz_crazysim_model_path in {yaml_path} (relative to models/drones/)."
+        )
 
     # Gazebo needs the CrazySim plugin (.so) + models/worlds + meshes on its paths.
     gz_env = dict(os.environ)

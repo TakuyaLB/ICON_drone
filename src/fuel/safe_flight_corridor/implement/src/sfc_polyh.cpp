@@ -49,7 +49,7 @@ utilities::SolveStatus SFCPolyH::getSFC(std::vector<utilities::SFCPolyhedron>& s
   sfcPolys.clear();
 
   if (path.empty()) {
-    RCLCPP_WARN(logger_, "[SFC] FAIL: SFCPolyH empty path provided");
+    RCLCPP_DEBUG(logger_, "[SFC] FAIL: SFCPolyH empty path provided");
     return utilities::SolveStatus::FAILURE;
   }
 
@@ -74,7 +74,7 @@ utilities::SolveStatus SFCPolyH::getSFC(std::vector<utilities::SFCPolyhedron>& s
                        hPolys, interior_points, 1.0e-6, &timed_out, deadline);
 
   if (timed_out) {
-    RCLCPP_WARN(logger_, "[SFC] FAIL: SFCPolyH timeout during convexCover");
+    RCLCPP_DEBUG(logger_, "[SFC] FAIL: SFCPolyH timeout during convexCover");
     return utilities::SolveStatus::TIMEOUT;
   }
 
@@ -83,19 +83,19 @@ utilities::SolveStatus SFCPolyH::getSFC(std::vector<utilities::SFCPolyhedron>& s
   }
 
   if (hPolys.empty() || interior_points.empty()) {
-    RCLCPP_WARN(logger_, "[SFC] FAIL: SFCPolyH no polyhedra generated");
+    RCLCPP_DEBUG(logger_, "[SFC] FAIL: SFCPolyH no polyhedra generated");
     return utilities::SolveStatus::FAILURE;
   }
 
   if (hPolys.size() != interior_points.size()) {
-    RCLCPP_WARN(logger_, "[SFC] FAIL: SFCPolyH polyhedra count (%zu) doesn't match interior points count (%zu)",
-                hPolys.size(), interior_points.size());
+    RCLCPP_DEBUG(logger_, "[SFC] FAIL: SFCPolyH polyhedra count (%zu) doesn't match interior points count (%zu)",
+                 hPolys.size(), interior_points.size());
     return utilities::SolveStatus::FAILURE;
   }
 
   if (sfc_params_.max_polyhedra_count > 0 && hPolys.size() > static_cast<size_t>(sfc_params_.max_polyhedra_count)) {
-    RCLCPP_WARN(logger_, "Too many polyhedra generated (%zu), limiting to %d",
-                hPolys.size(), sfc_params_.max_polyhedra_count);
+    RCLCPP_DEBUG(logger_, "Too many polyhedra generated (%zu), limiting to %d",
+                 hPolys.size(), sfc_params_.max_polyhedra_count);
     hPolys.resize(sfc_params_.max_polyhedra_count);
     interior_points.resize(sfc_params_.max_polyhedra_count);
   }
@@ -117,7 +117,7 @@ utilities::SolveStatus SFCPolyH::getSFC(std::vector<utilities::SFCPolyhedron>& s
   }
 
   if (sfcPolys.empty()) {
-    RCLCPP_WARN(logger_, "[SFC] FAIL: SFCPolyH no valid polyhedra after filtering");
+    RCLCPP_DEBUG(logger_, "[SFC] FAIL: SFCPolyH no valid polyhedra after filtering");
     return utilities::SolveStatus::FAILURE;
   }
   return utilities::SolveStatus::SUCCESS;

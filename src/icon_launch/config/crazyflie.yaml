@@ -30,8 +30,8 @@ target_reached_tolerance: 0.2          # [CF] tighter: 0.3 → 0.2 (smaller dron
 # "mpc" = ICON controller_manager; "cf_mellinger" = Crazyflie firmware Mellinger (controller_manager is not launched)
 controller_choice: "mpc"
 escape_margin: 0.05 # [CF] controller planning margin AND escape trigger (m);
-escape_exit_clearance: 0.10 # [CF] escape target; must be > escape_margin
-exploration_safety_margin: 0.10 # [CF] exploration clearance (m); must be > escape_margin (hover drift budget)
+escape_exit_clearance: 0.15 # [CF] escape target; must be > escape_margin
+exploration_safety_margin: 0.30 # [CF] exploration clearance (m); must be > escape_margin (hover drift budget)
 timeout_map_init: 1.0
 timeout_global_planner_ms: 15.0
 timeout_local_planner_ms: 5.0
@@ -64,26 +64,26 @@ agent_size: 0.05                        # [CF] 0.246 → 0.05 m (motor-to-motor 
 max_thrust: 0.45
 
 # constraints
-ctrl_input_min: [-0.27, -3.14, -3.14, -1.0]   # [CF] thrust: -25.30 → -0.27
-ctrl_input_max: [ 0.09,  3.14,  3.14,  1.0]   # [CF] thrust:   8.892 → 0.09
+ctrl_input_min: [-0.27, -3.0, -3.0, -1.0]   # [CF] thrust: -25.30 → -0.27
+ctrl_input_max: [ 0.09,  3.0,  3.0,  1.0]   # [CF] thrust:   8.892 → 0.09
 # state_max order: x y z x_dot y_dot z_dot roll pitch yaw (m, m/s, rad)
 state_max: [5.0, 5.0, 2.0, 2.5, 2.5, 2.5, 0.5, 0.5, 20.0]
 
 # MPC parameters
 N: 10
 Q_MPC_diagonal: [1, 1, 1, 0.5, 0.5, 0.5, 1, 1, 1]
-R_MPC_diagonal: [0.5, 1, 1, 1]
+R_MPC_diagonal: [5.0, 1, 1, 1]
 Q_LQR_diagonal:  [1.0, 1.0, 1.0, 0.5, 0.5, 0.5, 1.0, 1.0, 1.0]
-R_LQR_diagonal: [0.25, 0.25, 0.25, 0.25]
+R_LQR_diagonal: [20.0, 1.0, 1.0, 1.0]
 repulsion_weight: 0.25
 repulsion_threshold: 0.5               # [CF] 1.0 → 0.5 m (tighter quarters)
 repulsion_alpha: 3.0
 MPC_safety_margin_max: 0.10                # [CF] one voxel at 0.10 m resolution
 MPC_safety_margin_gap: 0.03       # [CF] 0.05 → 0.03
 MPC_safety_margin_min: 0.03                 # [CF] 0.05 → 0.03; must stay > 0, the ESDF is unsigned
-mpc_solver: "ipopt"          # CasADi nlpsol plugin: "ipopt" or "sqpmethod" (+ qrqp)
-sqp_max_iter: 20             # iteration cap standing in for timeout_controller_ms; unused by ipopt
-qp_max_iter: 200             # inner QP (qrqp) iteration cap; unused by ipopt
+mpc_solver: "sqpmethod"      # CasADi nlpsol plugin: "ipopt" or "sqpmethod" (+ qrqp)
+sqp_max_iter: 10             # iteration cap standing in for timeout_controller_ms; unused by ipopt
+qp_max_iter: 200             # inner QP (qrqp) iteration cap; hitting it raises, MPC then hovers
 sqp_verbose: false           # per-iteration infeasibility trace; diagnostic only
 
 # governor parameters
@@ -161,7 +161,7 @@ map_ros/cy: 243.44969177246094
 map_ros/fx: 387.229248046875
 map_ros/fy: 387.229248046875
 
-sdf_map/map_size_x: 4.0
+sdf_map/map_size_x: 8.0
 sdf_map/map_size_y: 6.0
 sdf_map/map_size_z: 2.0
 sdf_map/box_min_z: 0.0
@@ -184,7 +184,7 @@ sdf_map/obstacles_inflation: 0.15    # [CF] 0.3 → 0.15
 sdf_map/local_bound_inflate: 0.1     # [CF] 0.2 → 0.1
 sdf_map/ground_height: 0.0           # [CF] 
 # Footprint clearing: each update, seed UNKNOWN voxels within this radius of the drone as FREE (the drone is provably there). Bootstraps frontier exploration with the sparse multiranger. 0 = off. Keep small so it never clears real obstacles.
-sdf_map/footprint_clear_radius: 0.1
+sdf_map/footprint_clear_radius: 0.0
 sdf_map/p_hit: 0.95                  # [CF] 0.65→0.80→0.95: single ToF hit occupies from any prior state (logit(p_min)+logit(p_hit)>logit(p_occ))
 sdf_map/p_miss: 0.2                  # [CF] 0.35 -> 0.2 frees space faster with sparse ranger
 sdf_map/p_min: 0.12
@@ -244,6 +244,9 @@ optimization/dist0: 0.4             # [CF] 0.7 → 0.4
 gz_world: baylands              # world (without .sdf); sim_px4 → PX4 worlds/, sim_crazyflie → CrazySim gazebo/worlds/ (baylands = indoor-house obstacle world)
 gz_airframe: crazyflie
 gz_model: crazyflie_0
+gz_drone_model_path: crazyflie/px4/crazyflie/model.sdf        # sim_px4 → copied into PX4's models/<gz_airframe>/
+gz_crazysim_model_path: crazyflie/crazysim/model.sdf          # sim_crazyflie → spawned directly via the gz create service
+gz_world_model_path: px4/baylands.sdf                         # sim_px4 → copied into PX4's worlds/<gz_world>.sdf
 gz_bridge_topics:
   - "/model/crazyflie_0/odometry@nav_msgs/msg/Odometry@gz.msgs.Odometry"
   - "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"

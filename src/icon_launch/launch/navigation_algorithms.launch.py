@@ -165,7 +165,7 @@ def launch_setup(context):
             package="plan_manage",
             executable="traj_server",
             name="traj_server",
-            output="both",
+            output="screen",
             remappings=[("/odom_world", odom_topic)],
             parameters=[ros_params],
         ),
