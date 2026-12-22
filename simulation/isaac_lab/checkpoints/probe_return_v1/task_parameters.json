@@ -1,0 +1,19 @@
+{
+  "controller_interface": "probe_return_v1",
+  "force_min_n": 0.2,
+  "force_max_n": 3.0,
+  "hold_time_s": 1.0,
+  "tip_tolerance_m": 0.012,
+  "return_hold_time_s": 1.0,
+  "return_tolerance_m": 0.06,
+  "stable_speed_m_s": 0.06,
+  "stable_angular_speed_rad_s": 0.2,
+  "stable_tilt_deg": 5.0,
+  "contact_torque_compensation": true,
+  "near_start_fraction": 0.3,
+  "seed": 42,
+  "resume_checkpoint": "logs/rsl_rl/icon_probe_return/imitate_2026-12-22_01-21-53/model_19.pt",
+  "initial_noise": 0.002,
+  "learning_rate": 1e-08,
+  "freeze_observation_stats": true
+}

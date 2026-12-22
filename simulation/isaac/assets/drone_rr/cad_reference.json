@@ -1,0 +1,268 @@
+{
+  "source": "Full_Assembly.step",
+  "source_sha256": "566388eb8609480c4695e867a26d972ec4f239b658f530660372d3781852dc83",
+  "length_unit": "millimeter",
+  "frame": {
+    "drone_forward_assembly": [
+      0,
+      -1,
+      0
+    ],
+    "drone_up_assembly": [
+      0,
+      0,
+      1
+    ],
+    "description": "Assembly X points drone left; drone FLU coordinates are [-assembly Y, assembly X, assembly Z]."
+  },
+  "arm": {
+    "assembly_subassembly": "Links <1>",
+    "joint_count": 1,
+    "joint_type": "revolute",
+    "axis_point_assembly_mm": [
+      -24.925,
+      -29.0,
+      -32.0
+    ],
+    "axis_direction_assembly": [
+      1,
+      0,
+      0
+    ],
+    "axis_point_drone_flu_m": [
+      0.029,
+      -0.024925,
+      -0.032
+    ],
+    "axis_direction_drone_flu": [
+      0,
+      1,
+      0
+    ],
+    "contact_point": "arm end; exact location not yet extracted",
+    "note": "The selected point lies on the joint axis and is not necessarily its midpoint. CAD visual grouping and physical parameters need validation. The mesh is the Part 1 instance within Links <1>, in assembly coordinates; servo and adapter grouping is not yet established.",
+    "extracted_link_mesh": "arm_link_cad.stl",
+    "extracted_link_bounds_assembly_mm": [
+      [
+        -24.925,
+        -278.318,
+        -70.483
+      ],
+      [
+        23.075,
+        -17.0,
+        -20.0
+      ]
+    ],
+    "servo": {
+      "model": "LX-16A",
+      "manufacturer": "Hiwonder/LewanSoul",
+      "nominal_supply_v": null,
+      "manufacturer_manual": "https://manuals.plus/m/ec5d1565c558930335ad955a84610682a2b91cb0b581030057e3d23ca60f2346.pdf",
+      "quoted_stall_torque_kg_cm_at_7_4v": 19.5,
+      "quoted_no_load_seconds_per_60deg_at_7_4v": 0.19,
+      "note": "Published stall torque and no-load speed are not continuous ratings. Actual supply, mechanical zero, torque-speed curve and internal control loop remain unverified; 1 N m simulation cap is provisional.",
+      "simulation_interface": "Position command; 20 ms assumed update, 0\u20131000 positions across 240 degrees; midrange zero and drive parameters provisional",
+      "distal_visual": "distal_servo_cad.stl; extracted 17 distal STEP components, visual-only, mass already included in arm"
+    }
+  },
+  "status": "CAD servo visual restored; experimental Isaac Lab hover task implemented; probe contact task not yet implemented",
+  "onshape_mass_properties": {
+    "coordinate_frame": "assembly default; inertia about selected group center of mass; CAD-derived and subject to assigned materials",
+    "moving_arm": {
+      "selection": "Servo Shaft Assembly (1) <2> and Part 1 <1>",
+      "mass_g": 144.611,
+      "center_of_mass_mm": [
+        -0.587,
+        -201.769,
+        -50.815
+      ],
+      "inertia_g_mm2": [
+        [
+          1130000,
+          4077.921,
+          442.98
+        ],
+        [
+          4077.921,
+          63860.55,
+          -120006.343
+        ],
+        [
+          442.98,
+          -120006.343,
+          1153000
+        ]
+      ]
+    },
+    "selected_fixed_drone": {
+      "selection": "User-selected fixed drone parts include the stationary arm servo; excludes moving arm and propellers. Other completeness and assigned-material accuracy unverified.",
+      "mass_g": 1109.439,
+      "center_of_mass_mm": [
+        -0.987,
+        2.567,
+        41.199
+      ],
+      "inertia_g_mm2": [
+        [
+          4030000,
+          -6776.246,
+          -25605.178
+        ],
+        [
+          -6776.246,
+          3500000,
+          41444.545
+        ],
+        [
+          -25605.178,
+          41444.545,
+          4430000
+        ]
+      ]
+    },
+    "propellers": [
+      {
+        "name": "Body14 <3>",
+        "mass_g": 6.0,
+        "mass_overridden_in_onshape": true,
+        "center_of_mass_mm": [
+          -91.419,
+          -89.4,
+          38.62
+        ],
+        "inertia_g_mm2": [
+          [
+            2631.229,
+            -0.014,
+            -0.003
+          ],
+          [
+            -0.014,
+            2631.183,
+            0.011
+          ],
+          [
+            -0.003,
+            0.011,
+            5178.316
+          ]
+        ]
+      },
+      {
+        "name": "Body14 <5>",
+        "mass_g": 6.0,
+        "mass_overridden_in_onshape": true,
+        "center_of_mass_mm": [
+          87.278,
+          -89.463,
+          39.755
+        ],
+        "inertia_g_mm2": [
+          [
+            2631.346,
+            -0.065,
+            -0.011
+          ],
+          [
+            -0.065,
+            2631.22,
+            -0.002
+          ],
+          [
+            -0.011,
+            -0.002,
+            5178.475
+          ]
+        ]
+      },
+      {
+        "name": "Body14 <6>",
+        "mass_g": 6.0,
+        "mass_overridden_in_onshape": true,
+        "center_of_mass_mm": [
+          -91.356,
+          89.294,
+          39.755
+        ],
+        "inertia_g_mm2": [
+          [
+            2631.371,
+            -0.02,
+            0.01
+          ],
+          [
+            -0.02,
+            2631.195,
+            0.005
+          ],
+          [
+            0.01,
+            0.005,
+            5178.475
+          ]
+        ]
+      },
+      {
+        "name": "Body14 <2>",
+        "mass_g": 6.0,
+        "mass_overridden_in_onshape": true,
+        "center_of_mass_mm": [
+          87.341,
+          89.232,
+          38.62
+        ],
+        "inertia_g_mm2": [
+          [
+            2631.192,
+            0.023,
+            0.012
+          ],
+          [
+            0.023,
+            2631.22,
+            0.001
+          ],
+          [
+            0.012,
+            0.001,
+            5178.316
+          ]
+        ]
+      }
+    ]
+  },
+  "motor_hardware": {
+    "manufacturer": "T-Motor",
+    "model": "2203.5",
+    "kv_rpm_per_volt": 2850,
+    "provided_by": "user",
+    "note": "Possibly F2203.5; exact product series, propeller, battery and thrust curve remain to be confirmed. STEP motor label says 1500 KV but user states 2850 KV."
+  },
+  "battery": {
+    "brand": "Tattu G-Tech",
+    "capacity_mah": 2300,
+    "discharge_rating_c": 75,
+    "cells": 4,
+    "nominal_voltage_v": 14.8,
+    "energy_wh": 34.04,
+    "source": "Battery label confirmed by user"
+  },
+  "propeller_reference": {
+    "url": "https://www.printables.com/model/948910-three-blade-5-inch-propeller",
+    "blades": 3,
+    "diameter_inches": 5,
+    "pitch": "unknown",
+    "note": "User-provided stand-in; Printables page inaccessible to the browser tool, pitch and geometry unverified."
+  },
+  "motor_bench_reference": {
+    "url": "https://www.ligpower.com/product/f2203_5-kv2850-fpv-motor.html",
+    "motor": "F2203.5 2850KV",
+    "propeller": "GEMFAN 5125 (different from selected propeller)",
+    "battery": "4S",
+    "voltage_at_full_throttle_v": 15.4,
+    "max_thrust_g": 980.3,
+    "max_rpm": 33726,
+    "note": "User accepted GEMFAN 5125 4S bench data as a provisional proxy; actual propeller differs and thrust requires validation."
+  }
+}

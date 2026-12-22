@@ -1,0 +1,20 @@
+{
+  "source_step": "ICON_with_probe.step",
+  "source_sha256": "41019bc0985e5eac4a25d8062c111dd7001bb05819c321a119657ad139ee3b3b",
+  "component": "Probe assembly <1>",
+  "coordinate_frame": "arm-local FLU, origin at existing hinge",
+  "contact_point_m": [
+    0.23902,
+    0.023125,
+    -0.10066
+  ],
+  "contact_axis": [
+    0.9238795,
+    0.0,
+    -0.3826834
+  ],
+  "tip_collision_radius_m": 0.0045,
+  "source_feature": "Inferred center and normal of the small outward-facing circular planar end in the exported CAD; requires confirmation.",
+  "mass_policy": "No probe mass added; all existing mass and inertia properties retained.",
+  "collision_policy": "Simplified arm box and spherical tip; full probe housing has no collider."
+}

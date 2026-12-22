@@ -1,0 +1,224 @@
+# X500 imported from the installed PX4 SDF into Isaac Sim / Pegasus.
+# Start simulation/isaac/run.py separately, then launch this config with sim_isaac.
+# Initial validation uses PX4 position control; MPC tuning is carried over and unvalidated.
+# NOTE: every key here OVERRIDES the same key in shared_params.yaml
+
+# =========================================================================
+# SHARED — used in BOTH sim and hardware (controller, system, map, exploration)
+# =========================================================================
+
+# performance tunning parameters
+zero_threshold: 1e-6 # if |num| < zero_threshold, num is considered to be 0
+ctrl_freq: 10.0 # control frequency (Hz)
+global_map_update_freq: 2.0 # global (full) map update frequency (Hz)
+local_map_update_freq: 10.0 # local map (centered around the agent) update frequency (Hz)
+global_plan_freq: 1.0 # global path planner frequency (Hz), independent of map update freq
+use_local_map: true # if false, skip local planning and use the global path directly
+target_reached_tolerance: 0.1 # if within the tolerance (unit: meter), the target is considered reached
+# which controller closes the loop. "mpc" = controller_manager MPC; "px4_position" = PX4's own position controller (exploration→traj_server→/position_cmd→PX4).
+controller_choice: "px4_position"
+# Grounded until a finite ENU /position_cmd arrives, including when navigation is disabled.
+await_first_position_command: true
+# Controller-side clearance (m)
+escape_margin: 0.45
+# Escape end at escape_exit_clearance, must be > escape_margin.
+escape_exit_clearance: 0.50
+# Exploration-side clearance (m)
+exploration_safety_margin: 0.60
+timeout_map_init: 1.0 # for initialization of map (s); the map update timeout is inverse of map_update_freq
+timeout_global_planner_ms: 10.0  # max allowed wall-clock time for global planner per control loop (ms); keep >= astar_max_search_time, which astar enforces itself
+timeout_local_planner_ms: 2.0   # max allowed wall-clock time for local planner per control loop (ms)
+timeout_sfc_ms: 5.0             # max allowed wall-clock time for SFC generation per replan (ms)
+timeout_governor_ms: 2.0        # max allowed wall-clock time for governor per control loop (ms)
+timeout_controller_ms: 30.0      # max allowed wall-clock time for the MPC solve (ipopt max_wall_time) per control loop (ms)
+timeout_controller_total_ms: 40.0
+max_poll_failures: 5 # max consecutive poll failures before returning false (stale map warning)
+dynamic_obs_inflation: [0.3, 0.3, 1.15] # dynamic obstacle inflation radius for occupancy_buffer_inflate_[m]
+use_exploration_path: true # fly exploration's own route to the viewpoint when it publishes one; global_planner_choice is the fallback
+global_planner_choice: "rrt" # which path planner to use for global: "rrt", "rrt_star", "astar", "potential_field"
+local_planner_choice: "rrt" # which path planner to use for local: "rrt", "rrt_star", "astar", "potential_field"
+
+# system parameters
+# Sum of installed x500_base, rotor, OakD-Lite and added lidar SDF link masses.
+# This differs from the legacy Gazebo YAML calibration (2.66 kg).
+agent_mass: 2.225307692
+g: 9.80665 # Match Isaac gravity and PX4 hover trim.
+agent_size: 0.246 # radius in meters
+max_thrust: 34.19432 # 4 * SDF motor constant 8.54858e-6 * (1000 rad/s)^2
+
+# constraints
+ctrl_input_min: [-21.822813677784, -3.14, -3.14, -1.0] # [thrust, omega_x,..., omega_z] in Newtons and radians/s
+ctrl_input_max: [12.371506322216, 3.14,  3.14,  1.0]
+# state_max: [x, y, z (m), x_dot, y_dot, z_dot (m/s), roll, pitch, yaw (rad)]
+# x/y/z are overridden in C++ from sdf_map/map_size_x/y and sdf_map/box_max_z — only vel/angle limits matter here
+state_max: [7.5, 6.0, 3.0, 5.0, 5.0, 5.0, 0.5, 0.5, 20.0]
+# state_min is just -state_max
+
+# MPC parameters
+N: 10
+Q_MPC_diagonal: [1.0, 1.0, 1.0, 1.5, 1.5, 1.5, 2.0, 2.0, 1.0]
+R_MPC_diagonal: [0.5, 2.0, 2.0, 1.0]
+Q_LQR_diagonal:  [1.0, 1.0, 1.0, 0.5, 0.5, 0.5, 1.0, 1.0, 1.0]
+R_LQR_diagonal: [0.25, 0.25, 0.25, 0.25]
+repulsion_weight: 0.06       # weight for obstacle repulsion cost in the MPC objective
+repulsion_threshold: 0.6     # distance (m) below which the repulsion cost activates
+repulsion_alpha: 1.5         # exponential steepness (cost = weight*exp(alpha*(threshold-dist)))
+# The MPC's hard obstacle constraint is clamp(clearance - gap, min, max), recomputed each cycle so it stays satisfiable at the current state. min must be > 0: the ESDF is unsigned, so "SDF >= 0" holds everywhere, even inside obstacles.
+MPC_safety_margin_max: 0.15 # enforced when clearance allows
+MPC_safety_margin_gap: 0.05
+MPC_safety_margin_min: 0.05
+mpc_solver: "sqpmethod"      # CasADi nlpsol plugin: "ipopt" or "sqpmethod" (+ qrqp)
+sqp_max_iter: 10
+qp_max_iter: 200             # inner QP (qrqp) iteration cap; hitting it raises, MPC then hovers
+sqp_verbose: false           # true = per-iteration infeasibility trace; diagnostic only, costs ms
+
+# governor parameters
+scale_factor_thrust:       2.0
+scale_factor_angular_rate: 10.0
+scale_factor_obstacle:     5.0
+interpolation_factor:      0.5
+max_iter_PathFG:           50
+lower_dsm_bound_PathFG:    0.0
+upper_dsm_bound_PathFG:    1.0
+
+# path planner parameters
+pot_field_step_size: 0.1
+pot_field_smoothing_radius: 0.5
+pot_field_influence_margin: 1.5 # influence margin and static safety margin should be different
+pot_field_static_safety_margin: 0.2 # influence margin and static safety margin should be different
+pot_field_circulation_gain: 0.4 # cannot be negative
+pot_field_max_iter: 1000
+
+astar_resolution: 0.15
+astar_lambda_heu: 10.0
+astar_max_search_time: 0.01
+astar_allocate_num: 300000
+dyna_obs_clearance_radius: 0.30 # For dynamic obstacle: dynamic obstacle size + safety margin + agent size
+astar_clearance_weight: 0.5
+astar_clearance_cap: 100.0
+astar_clearance_decay_rate: 3.0
+
+# How far a planned path may stop short of the requested goal (m).
+path_planner_goal_tolerance: 0.05
+
+# RRT / RRT* parameters
+rrt_range: 1.0                # max extension step size (m)
+rrt_goal_bias: 0.1            # probability of sampling the goal [0,1]
+rrt_resolution: 0.1           # collision-checking resolution (m)
+rrt_simplify_path: true       # run OMPL path simplification (shortcut + smooth)
+
+# Geometric controller gains. kx: position [N/m], kv: velocity/damping [N·s/m],
+# kR: attitude [rad/s per rad] (tilt error -> turn rate).
+# Position loop kept slow: omega_n = sqrt(kx/mass) ~ 1.2 rad/s, zeta ~ 1.07 (no overshoot),
+# so it stays below the inner attitude/rate loops it drives.
+# kR: high kR sends sharp rate steps that PX4's heavy-frame rate PID overshoots -> attitude oscillation. Keep it moderate.
+geo_hover_kx: [4.0, 4.0, 5.0]
+geo_hover_kv: [7.0, 7.0, 8.0]
+geo_hover_kR: [4.0, 4.0, 2.0]
+
+# safe flight corridor parameters
+sfc_algorithm: 1
+sfc_path_boundary_buffer: 4.0
+sfc_surface_point_margin: 0.15
+sfc_max_polyhedra_count: 50
+sfc_min_polyhedron_volume: 0.01
+sfc_progress_value: 5.0
+sfc_range_value: 3.0
+sfc_enable_shortcut: true
+sfc_box_resolution: 0.2
+sfc_box_cloud_margin: 0.25
+sfc_box_cube_margin: 0.1
+sfc_box_max_inflate_iter: 100
+sfc_box_step_length: 10
+sfc_box_inflation_ordering: 1  # 0=single YXZ (fastest), 1=three cyclic, 2=all six
+sfc_box_max_vel: 5.0
+sfc_box_max_acc: 3.0
+sfc_use_local_map: true
+
+# The initial Isaac bridge publishes depth only. A cloud is not required in this mode.
+map_ros/sensor_mode: depth
+# 640 x 480 depth image; source OakD-Lite horizontal FOV = 1.274 rad.
+map_ros/cx: 320.0
+map_ros/cy: 240.0
+map_ros/fx: 432.496042035043
+map_ros/fy: 432.496042035043
+
+sdf_map/map_size_x: 15.0
+sdf_map/map_size_y: 12.0
+sdf_map/map_size_z: 3.5
+sdf_map/box_min_z: -0.5
+
+max_vel: 0.4
+max_acc: 0.4
+# Hover point for controller_choice: "px4_position"
+traj_server/init_x: 0.0
+traj_server/init_y: 0.0
+traj_server/init_z: 1.0
+# Hover point for controller_choice: "mpc"
+init_hover_pos_and_yaw: [0.75, 0.0, 1.0, 0.0]  # [x, y, z, yaw_rad]
+
+# --- per-drone exploration params ---
+sdf_map/resolution: 0.15
+sdf_map/local_map_size_x: 3.0
+sdf_map/local_map_size_y: 3.0
+sdf_map/local_map_size_z: 3.0
+sdf_map/obstacles_inflation: 0.3
+sdf_map/local_bound_inflate: 0.2
+sdf_map/ground_height: -1.0
+sdf_map/p_hit: 0.65
+sdf_map/p_miss: 0.35
+sdf_map/p_min: 0.12
+sdf_map/p_max: 0.90
+sdf_map/p_occ: 0.80
+sdf_map/min_ray_length: 0.5
+sdf_map/max_ray_length: 4.5
+sdf_map/clearing_penalty_factor: 1.5 # Multiplier for clearing occupied cells. >1 clears faster.
+map_ros/depth_filter_maxdist: 5.0
+map_ros/depth_filter_mindist: 0.4
+map_ros/visualization_truncate_height: 10.09
+map_ros/visualization_truncate_low: -2.0
+map_ros/time_step: 0.2
+map_ros/KFiterations: 10
+
+exploration/refined_radius: 5.0
+frontier/cluster_min: 100
+frontier/min_candidate_dist: 0.75
+frontier/min_candidate_clearance: 0.21
+frontier/candidate_rmin: 1.5
+frontier/candidate_rmax: 2.5
+frontier/min_visib_num: 15
+perception_utils/top_angle: 0.56125
+perception_utils/left_angle: 0.69222
+perception_utils/right_angle: 0.68901
+perception_utils/max_dist: 4.5
+manager/max_jerk: 4.0
+manager/local_segment_length: 6.0
+manager/clearance_threshold: 0.2
+manager/control_points_distance: 0.35
+search/vel_margin: 0.25
+search/horizon: 5.0
+search/resolution_astar: 0.025
+search/margin: 0.2
+astar/resolution_astar: 0.2
+optimization/dist0: 0.7
+
+
+# =========================================================================
+# ISAAC / PEGASUS ROS INTERFACE
+# =========================================================================
+# All streams use the simulator's /clock and world ENU poses. Mapping expects
+# camera_pose as nav_msgs/Odometry with camera FLU orientation, not optical axes.
+odometry_topic: /isaac/x500/odometry_world
+sensor_pose_topic: /isaac/x500/camera_pose
+depth_topic: /isaac/x500/depth
+# Reserved for a future lidar bridge; unused while sensor_mode is depth.
+cloud_topic: /isaac/x500/lidar_points
+
+# The existing controller ground-truth path rotates BODY-FLU linear velocity
+# into world ENU. Its historical parameter name also applies to Isaac.
+gazebo_odom_topic: /isaac/x500/odometry
+controller_use_gazebo_odom: true
+
+dynamic_obstacle_radius: 0.4
+dynamic_obstacle_height_min: -2.0
+dynamic_obstacle_height_max: 2.5

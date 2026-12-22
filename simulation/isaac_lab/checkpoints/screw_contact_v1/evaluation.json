@@ -1,0 +1,19 @@
+{
+  "description": "Deterministic policy evaluation on the provisional screw-contact task, full-distance starts",
+  "episodes": [
+    {
+      "seed": 123,
+      "num_envs": 16,
+      "successes": 16,
+      "sampled_peak_force_n": 7.0561
+    },
+    {
+      "seed": 456,
+      "num_envs": 64,
+      "successes": 64,
+      "sampled_peak_force_n": 7.6501
+    }
+  ],
+  "training": "Pose-only imitation followed by 100 PPO iterations",
+  "limitations": "Fixed target and provisional contact geometry, simulated controller and mass properties; starts vary only in horizontal position. Peak force is sampled at policy-step rate."
+}

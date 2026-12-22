@@ -1,0 +1,159 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,longtable,array,graphicx,caption,float,xcolor,tikz,pgfplots,listings,hyperref,fancyhdr,lastpage}
+\usepackage[margin=22mm]{geometry}
+\usetikzlibrary{arrows.meta,positioning}
+\pgfplotsset{compat=1.18}
+\definecolor{navy}{HTML}{13365A}\definecolor{teal}{HTML}{087C83}\definecolor{pale}{HTML}{EDF5F6}\definecolor{codebg}{HTML}{F2F5F8}
+\hypersetup{colorlinks=true,linkcolor=navy,urlcolor=teal,pdftitle={ICON drone-arm simulation and contact policy}}
+\lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{codebg},breaklines=true,columns=fullflexible,keepspaces=true,frame=single,rulecolor=\color{black!10}}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}\setlength{\emergencystretch}{3em}
+\pagestyle{fancy}\fancyhf{}\lhead{\small ICON drone--arm simulation}\rhead{\small Technical guide}\cfoot{\thepage\ / \pageref{LastPage}}
+\begin{document}
+\begin{titlepage}
+\vspace*{4mm}{\Large\color{teal}\bfseries ISAAC SIM / ISAAC LAB}\par\vspace{4mm}
+{\Huge\color{navy}\bfseries ICON Drone--Arm\\[2mm]Contact Simulation}\par\vspace{5mm}
+{\large Model, controller, policy, training and validation}\par\vspace{6mm}
+\includegraphics[width=\textwidth]{video_preview.png}\vspace{3mm}
+\begin{tabular}{@{}p{.31\textwidth}p{.31\textwidth}p{.31\textwidth}@{}}
+\textbf{Policy result} & \textbf{Contact criterion} & \textbf{Recorded episode}\\
+80 / 80 evaluated episodes & 0.2--3 N for 0.5 s & 7.84 s to completion\\
+\end{tabular}\vfill
+\textbf{Status:} a successful controlled simulation of one provisional task, not a validated real-flight or probe-contact system. The policy mostly keeps the arm at its initial angle.\\[2mm]\today
+\end{titlepage}
+\tableofcontents\newpage
+\section{What this system does}
+The simulation contains the ICON CAD-based quadrotor, its bottom-mounted single revolute arm, a vertical wall and a small target standing in for a screw. A neural policy receives simulated state and sends velocity, yaw-rate and arm-position commands. A simulated low-level controller turns the flight commands into rotor thrusts. PhysX advances the drone, arm and contact dynamics. The episode succeeds when the arm-end collision proxy has been close and aligned with the target while exerting a provisional normal force in a specified band for a continuous half-second.
+
+The accompanying MP4 is a new replay of the saved policy from a full-distance start. The main view is Isaac Sim output; the inset is a crop of the same render. Telemetry is sampled at 25 Hz for the video, and the last frame is held for about one second to make successful contact visible. The video is silent and its simulated run completes at 7.84 s. No physical flight, real screw contact, real probe, or real sensor is shown.
+\subsection{Key conclusions and boundaries}
+\begin{itemize}
+\item The saved policy completed the current success test in 16 of 16 episodes with evaluation seed 123 and 64 of 64 with seed 456. Each was a full-distance start; only the starting horizontal position varied, by up to 3 cm per axis. This is evidence for this particular simulated scenario, not real-world reliability.
+\item Contact force is used for scoring and diagnostics, but is \emph{not} a policy input. The policy relies on simulator pose and velocity information.
+\item Successful episodes need not stay below 3 N during the entire approach. Maximum sampled forces in the two batches were about 7.06 N and 7.65 N; the failure threshold was 10 N. Force is sampled at policy-step rate in evaluation, so faster peaks may be missed.
+\item The policy was seeded by imitation and then fine-tuned with PPO. In the 16-episode check its largest absolute arm position command was about 0.0026 rad (0.15 degrees). The arm is physically present and can move, but this checkpoint primarily reaches the target by moving the drone.
+\end{itemize}
+\section{Architecture and data flow}
+\begin{center}\begin{tikzpicture}[node distance=7mm and 5mm,font=\small,block/.style={draw=navy!70,rounded corners=2pt,fill=pale,align=center,minimum height=11mm,text width=30mm},arrow/.style={-{Latex[length=2mm]},thick,navy!80}]
+\node[block] (state) {Simulated state\\and target pose};\node[block,right=of state] (policy) {Neural policy\\5 actions at 50 Hz};\node[block,right=of policy] (control) {Velocity and\\attitude controller};\node[block,right=of control] (physics) {Rotor, arm and\\PhysX dynamics};
+\draw[arrow] (state)--(policy);\draw[arrow] (policy)--(control);\draw[arrow] (control)--(physics);\draw[arrow] (physics.south)--++(0,-.8)-|node[pos=.24,below]{state feedback}(state.south);
+\node[block,below=15mm of control,text width=38mm] (reward) {Filtered contact force\\reward and success};\draw[arrow](physics.south)|-(reward.east);
+\end{tikzpicture}\end{center}
+The policy and controller run within a batched Isaac Lab environment. The simulation applies an aggregate force and torque on the body, calculated from four modeled rotor thrusts. The arm is a separate rigid body connected by a revolute joint. A filtered PhysX contact sensor reports forces against the target. During training, reward and episode management use those measurements; the policy does not see them directly.
+
+This Lab environment does \textbf{not} run a PX4 SITL or INDI instance for each parallel environment. PX4/Pegasus exists as a separate simulation route in the repository. The Lab controller is a simulated stand-in with access to exact simulator state and simulated arm center of mass. Matching its interface and response to an actual low-level controller is future work.
+\section{Geometry, frames and mass properties}
+\subsection{CAD and coordinate convention}
+The visual model comes from the Onshape STEP assembly \path{simulation/isaac/assets/drone_rr/Full_Assembly.step}. The extracted distal-servo mesh is included as a visual on the arm; its mass was already included in the arm mass group. The simulation currently has one arm joint, and the RealSense camera is not part of the modeled vehicle. The rendering camera used for the MP4 is an external viewer camera, not an onboard sensor.
+
+The body convention is FLU: $+x$ forward, $+y$ left, and $+z$ up. From assembly coordinates $(x_A,y_A,z_A)$, a point in drone FLU coordinates is $(x_D,y_D,z_D)=(-y_A,x_A,z_A)$. The arm pivot selected from the assembly is approximately $(0.029,-0.024925,-0.032)$ m in FLU, with its axis along body $+y$ (assembly $+x$). The arm swings in the drone's forward/backward vertical plane. Real actuator zero, mechanical travel and mounting need verification.
+\subsection{Mass and inertias}
+Rigid-body properties were entered from the selected Onshape groups. The stationary pivot servo is included in the fixed-drone group; the moving group includes the selected arm parts and distal servo. Four 6 g propeller masses are included separately. Inertias are converted from g\,mm$^2$ to kg\,m$^2$, rotated into the drone frame and represented in principal axes in the generated USD. Accuracy depends on selections and assigned materials, and does not automatically include wiring or a future probe.
+\begin{center}\begin{tabular}{@{}lrr@{}}\toprule Component/group & Mass (g) & Source/meaning\\\midrule Fixed drone, including stationary servo & 1109.439 & Onshape selection\\ Moving arm group & 144.611 & Onshape selection\\ Four propellers & 24.000 & 4 $\times$ 6 g, override\\\midrule Total & 1278.050 & CAD-based simulation total\\\bottomrule\end{tabular}\end{center}
+The controller's initial aggregate center of mass is approximately $(0.020603,-0.000961,0.030750)$ m in drone FLU. The moving arm changes the combined center of mass. The simulated controller reads the arm body's simulated center of mass to compensate its current effect. This is privileged, ideal information unless an equivalent estimate is available in a future real controller.
+\subsection{Arm, target and collision substitutes}
+The LX-16A is modeled as a position-commanded joint, not as a verified hardware torque-command interface. Every 20 ms, the arm target is quantized to approximately $240/1000=0.24$ degrees per command step, and its change is limited using the provisional 0.19 s per 60 degrees no-load speed. A PhysX position drive uses stiffness 10, damping 0.16 and a 1 N\,m simulated effort cap. Supply voltage, real internal servo behavior, usable torque and position limits are not calibrated.
+
+The target is a fixed, kinematic cylinder of radius 5 mm and thickness 10 mm, with its front face at $(0.635,0,1.5)$ m relative to each environment origin. It is placed just in front of a vertical wall. This is a \emph{10 mm diameter target proxy}; an actual M10 fastener's head need not be 10 mm. The missing transducer is an invisible, massless collision sphere of radius 4.5 mm at the arm end. Its tip scoring point is 4.5 mm forward of the sphere's center. Neither actual probe mass nor compliance is modeled.
+
+The CAD visual is more detailed than the physical collision model. The generated asset uses simplified collision geometry and an added tip sphere; it need not reproduce all real contacts or clearances. Self-collisions are disabled in the Lab articulation configuration.
+\section{Physics and the simulated flight controller}
+\subsection{Timing and rotor model}
+PhysX runs at 250 Hz ($\Delta t=0.004$ s). The policy acts every five physics steps, at 50 Hz ($\Delta t=0.02$ s). There are four normalized rotor-speed states $u_i\in[0,1]$, and each modeled rotor's vertical thrust is
+\[ f_i = 9.61346\,u_i^2\ \mathrm{N}. \]
+The 9.61346 N maximum is a provisional proxy derived from a T-Motor F2203.5 2850 KV / Gemfan 5125 4S test, not a measurement of the actual unknown propeller. First-order motor response uses 0.020 s time constant when increasing and 0.035 s when decreasing. Modeled yaw reaction-torque magnitude is 0.010 N\,m per N of thrust, with opposite signs for the two rotor pairs. Actual aerodynamics, voltage sag and motor transients remain uncertain.
+
+Thrusts are summed into a body-frame force, and rotor lever arms and yaw reaction terms produce a body-frame torque. This wrench is applied to the articulation's body; fixed propeller bodies contribute mass and inertia, and the arm responds through its joint. The Lab propeller visuals are fixed and do not show spinning blades; thrust is calculated from the motor states.
+\subsection{Policy commands and flight loop}
+The five normalized actions are clamped to $[-1,1]$ before use:
+\begin{center}\begin{tabular}{@{}llr@{}}\toprule Action & Command & Maximum magnitude\\\midrule 0 & Forward velocity in heading frame & 0.5 m/s\\ 1 & Left velocity in heading frame & 0.5 m/s\\ 2 & World vertical velocity & 0.3 m/s\\ 3 & Body yaw-rate target & 0.6 rad/s\\ 4 & Arm position target & 0.5 rad\\\bottomrule\end{tabular}\end{center}
+A zero velocity command damps motion; it is not exact position hold. Heading-frame horizontal commands rotate into the world frame using simulated yaw. The velocity loop uses proportional gain 2.5 and integral gain 0.3, bounds its integral to $\pm0.5$, bounds acceleration components to $\pm3$ m/s$^2$, and adds gravity compensation. The resulting desired thrust direction and heading define desired attitude.
+
+An attitude and angular-rate feedback loop generates body torque. Approximate proportional gains are $(0.30,0.30,0.15)$, angular-rate gains $(0.045,0.045,0.035)$ and roll/pitch attitude-integral gains 0.08. A feedforward term accounts for the offset between simulated body and combined vehicle centers of mass. A rotor-allocation matrix maps total thrust and torque to four demands, each clipped to the rotor limit. Motors and rigid bodies are not teleported to commands.
+
+These gains and equations are implementation details of a simulated controller. They are not INDI, are not verified on the LX-16A or flight controller, and are not flight-ready parameters. Simulation still includes delay, drift, contact disturbance and thrust saturation.
+\section{Policy observations and learning}
+\subsection{What the neural network sees}
+The actor receives 22 scalars. Relative target and tip positions, body velocities and projected gravity are expressed in the body frame.
+\begin{center}\begin{tabular}{@{}lr@{}}\toprule Observation & Scalars\\\midrule Body-frame linear velocity & 3\\ Body-frame angular velocity & 3\\ Projected gravity & 3\\ Target position relative to body & 3\\ Tip position relative to body & 3\\ Arm position and velocity & 2\\ Last arm servo target & 1\\ Four normalized motor states & 4\\\midrule Total & 22\\\bottomrule\end{tabular}\end{center}
+The actor and critic are multilayer perceptrons with two 128-unit hidden layers and ELU activations. Each has observation normalization. Exact relative pose, gravity and motor states come from the simulator; a real implementation must provide equivalent measurements or estimates and cope with their uncertainty and delay. Filtered target-contact force is not an actor input.
+\subsection{How the successful checkpoint was produced}
+Early PPO runs from random actions generally learned to remain airborne but did not discover and maintain contact. A scripted pose-based demonstrator provided examples. It moved slowly toward the known target, corrected lateral and vertical tip error, and applied a small forward velocity near the target. This reference did not read contact force. Its maximum approach velocity was 0.08 m/s in the successful demonstration set, and it held the arm near its starting position.
+
+\path{imitate.py} collected 10 rounds of 400 policy steps across 64 environments: 256,000 environment transitions. Some rollouts used the demonstrator and others the student policy; all states received demonstrator action labels. The actor was trained by supervised action matching on recent rounds. This is imitation learning, not PPO.
+
+The policy was then fine-tuned using PPO for 100 iterations, 64 parallel environments and 24 steps per environment per iteration: 153,600 additional transitions. The run used action-noise standard deviation 0.005, learning rate $10^{-6}$, frozen observation statistics from the imitation checkpoint, discount $\gamma=0.99$, GAE $\lambda=0.95$, PPO clipping 0.2 and 5 learning epochs. At resets, 30\% of PPO starts were sampled nearer the target; independent evaluations used full-distance starts only. Full-distance starts place the drone near $(0,0,1.5)$ m with up to $\pm0.03$ m perturbation in each horizontal axis.
+\subsection{Reward and episode termination}
+Let $d$ be the world-space distance from the arm-tip scoring point to the target face, $a$ the alignment of the tip's forward axis with world $+x$, $F$ filtered normal force and $V$ an indicator for valid contact. Per-step reward is the 0.02 s step duration multiplied by
+\[ -2d-0.1+1.5V-0.1(1-\mathrm{clip}(a,-1,1))-0.1\|v\|^2-0.02\|\omega\|^2-0.01\|u\|^2-0.2\max(F-F_{\max},0). \]
+A completed hold receives +10; force, tilt or altitude failure receives $-5$. The distance cost provides feedback before contact and avoids rewarding indefinite loitering merely for being near the target.
+
+Valid contact requires all of: normal force between 0.2 and 3.0 N inclusive; tip-to-target distance at most 0.012 m; and tip axis within 25 degrees of the target's forward normal. A continuous 0.5 s completes the provisional task; the hold timer resets whenever validity is lost. Episodes also terminate if force exceeds 10 N, body height goes below 0.15 m or above 4 m, or projected gravity indicates extreme tilt; the time limit is 15 s. The sensor filters contact against the screw body, and validity also checks tip distance and alignment. Filtered force is a sampled normal-force measurement, not a complete pressure, friction or transducer model.
+\section{Results and recorded episode}
+\subsection{Controlled evaluations}
+\begin{center}\begin{tabular}{@{}lrrl@{}}\toprule Test & Episodes & Successes & Start conditions\\\midrule Evaluation seed 123 & 16 & 16 & full distance; randomized horizontal start\\ Evaluation seed 456 & 64 & 64 & full distance; randomized horizontal start\\\bottomrule\end{tabular}\end{center}
+Both batches used deterministic policy inference. Their starts, model, target and environment were narrowly specified; the counts do not cover differing target heights, wall orientations, payloads, probe designs, disturbances or state-estimation errors. The two seeds are repeatable simulation tests, not independent physical trials.
+
+Maximum sampled forces were approximately 7.06 N and 7.65 N, not guarantees of true peak force. The 3 N band applies to the half-second success interval; the failure cutoff is 10 N. Contact may transiently exceed 3 N and still succeed if it later settles within the band.
+\subsection{The accompanying video}
+The recorded full-distance episode completed at 7.84 s of simulated time. Its final sampled tip distance was approximately 0.46 mm, final sampled normal force was 1.45 N and the hold timer reached 0.50 s. The largest force in the \emph{video's 25 Hz telemetry samples} was 1.45 N. The renderer and video telemetry sample less frequently than 250 Hz physics; neither this figure nor the plotted curve proves there was no faster force spike.
+\begin{figure}[H]\centering\includegraphics[width=.92\textwidth]{video_preview.png}\caption{Final frame of the recorded simulation. The inset magnifies the target area; the arm-end probe geometry is a massless proxy.}\end{figure}
+\begin{figure}[H]\centering
+\begin{tikzpicture}\begin{axis}[width=.9\textwidth,height=5cm,xlabel={Simulated time (s)},ylabel={Tip distance (mm)},grid=major,grid style={black!12},xmin=0,xmax=8,ymin=0]\addplot[teal,thick] table[x=time,y=distance]{telemetry.dat};\end{axis}\end{tikzpicture}
+\begin{tikzpicture}\begin{axis}[width=.9\textwidth,height=5cm,xlabel={Simulated time (s)},ylabel={Sampled normal force (N)},grid=major,grid style={black!12},xmin=0,xmax=8,ymin=0,ymax=3.3]\addplot[navy,thick] table[x=time,y=force]{telemetry.dat};\addplot[orange,dashed] coordinates {(0,.2) (8,.2)};\addplot[orange,dashed] coordinates {(0,3) (8,3)};\end{axis}\end{tikzpicture}
+\caption{Video telemetry sampled at 25 Hz. Orange dashed lines show the provisional force band; faster changes between samples are not shown.}\end{figure}
+\section{How to run and inspect it}
+Commands assume the current local installation and repository root. The tested stack is Isaac Sim 5.1, Isaac Lab 2.3.1, RSL-RL 3.0.1 and TensorDict 0.7.2. The shell wrapper adds local dependency directories and clears the inherited conda prefix. The generated USD is rebuilt from the CAD reference under \path{build/isaac/}.
+\subsection{Replay the packaged checkpoint}
+\begin{lstlisting}
+cd ~/ICON
+bash simulation/isaac_lab/run.sh play.py --device cuda:0 \
+  --checkpoint simulation/isaac_lab/checkpoints/screw_contact_v1/model.pt
+\end{lstlisting}
+For a headless bounded run, add \texttt{--headless --steps 750}. Replay defaults to full-distance starts. A success automatically resets the environment, so a sufficiently long playback may show another episode.
+\subsection{Re-run the 64-episode evaluation}
+\begin{lstlisting}
+bash simulation/isaac_lab/run.sh evaluate.py --headless --device cuda:0 \
+  --num_envs 64 --seed 456 \
+  --checkpoint simulation/isaac_lab/checkpoints/screw_contact_v1/model.pt
+\end{lstlisting}
+Evaluation counts the first completed episode in each environment and prints success, reset reasons, closest distance, sampled force and arm movement. Test near-target starts by adding \texttt{--near\_fraction 1}; omit it for full-distance starts. Increasing environment count consumes additional GPU memory.
+\subsection{Reproduce the learning sequence}
+\begin{lstlisting}
+bash simulation/isaac_lab/run.sh imitate.py --headless --device cuda:0 \
+  --num_envs 64 --rounds 10
+
+bash simulation/isaac_lab/run.sh train.py --headless --device cuda:0 \
+  --num_envs 64 --max_iterations 100 --near_fraction 0.3 \
+  --initial_noise 0.005 --learning_rate 0.000001 \
+  --freeze_observation_stats \
+  --resume logs/rsl_rl/icon_screw_velocity/YOUR_IMITATION_RUN/model_9.pt
+\end{lstlisting}
+Replace \texttt{YOUR\_IMITATION\_RUN} with the directory printed by the first command. Results can change with software versions, device and seed. Each PPO run saves \path{task_parameters.json} alongside checkpoints; its interface marker prevents confusing velocity actions with the earlier motor-action policy.
+\subsection{Where the main pieces are}
+\begin{longtable}{@{}p{.46\textwidth}p{.48\textwidth}@{}}\toprule Path & Purpose\\\midrule\endhead
+\path{simulation/isaac_lab/icon_tasks/env.py} & Environment, controller, physics, observations, reward and resets.\\
+\path{simulation/isaac_lab/icon_tasks/agents.py} & PPO actor/critic and algorithm defaults.\\
+\path{simulation/isaac_lab/prepare_asset.py} & Rebuilds the Lab USD and adds the collision-only tip sphere.\\
+\path{simulation/isaac/cad_vehicle.py} & Loads CAD reference data and constructs the vehicle USD.\\
+\path{simulation/isaac/assets/drone_rr/cad_reference.json} & CAD selections, mass properties and assumptions.\\
+\path{simulation/isaac_lab/imitate.py} & Demonstration-seeded policy training.\\
+\path{simulation/isaac_lab/train.py} & PPO training and checkpoint metadata.\\
+\path{simulation/isaac_lab/evaluate.py} & Independent batched policy evaluation.\\
+\path{simulation/isaac_lab/play.py} & Live policy playback.\\
+\path{simulation/isaac_lab/record_contact.py} & Rendered video and telemetry recording.\\
+\path{simulation/isaac_lab/checkpoints/screw_contact_v1/} & Packaged policy, task parameters and evaluation summary.\\
+\path{docs/isaac_lab_icon.md} & Concise operational guide.\\\bottomrule\end{longtable}
+\section{What must change before a realistic probe task}
+\begin{enumerate}
+\item \textbf{Install the actual probe model.} Replace the proxy with transducer geometry, mass, center of mass, inertia, contact surface, stiffness and mounting. Update collision clearances.
+\item \textbf{Specify the interaction.} Measure real target geometry and define admissible approach direction, force range, maximum transient, dwell time, and success and abort conditions. If force must remain below a threshold at all times, encode and validate it; the present success test does not.
+\item \textbf{Train coordinated arm movement.} Vary target height and pose, initial arm angle and constraints. The current successful policy mostly holds the arm fixed and has not learned general arm manipulation.
+\item \textbf{Match sensing.} Replace perfect simulated body pose, target pose and motor states with realistic estimators, noise, latency and dropouts. Decide whether a force or contact sensor will be installed before making it a policy input.
+\item \textbf{Match actuation and flight control.} Measure the real thrust curve, propeller, battery and servo response. Tune the real low-level controller, then compare it to the simulated velocity-command interface. The present Lab controller is not PX4/INDI.
+\item \textbf{Broaden evaluation.} Test varied target positions and orientations, arm poses, masses, disturbances and contact properties. Assess force peaks at an appropriate rate, failures and recovery, not just success counts for one target.
+\end{enumerate}
+\section*{Reading the accompanying files}
+\path{ICON_drone_contact.mp4} is the annotated replay; \path{contact_telemetry.csv} contains the 25 Hz values plotted here. \path{contact_run_raw.mp4} is the unannotated render. The telemetry and screenshot belong to one recorded run; 16- and 64-episode statistics come from separate batches. The report source and plotting data are included so the document can be regenerated when the model or criteria change.
+\end{document}

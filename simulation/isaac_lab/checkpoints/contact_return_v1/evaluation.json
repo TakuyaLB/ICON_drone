@@ -1,0 +1,24 @@
+{
+  "task": "stable contact and return",
+  "evaluation": [
+    {
+      "seed": 123,
+      "episodes": 16,
+      "successes": 16,
+      "max_tilt_deg": 1.4752,
+      "max_contact_drift_m": 0.001666,
+      "max_return_error_m": 0.018884,
+      "max_sampled_force_n": 7.63885
+    },
+    {
+      "seed": 456,
+      "episodes": 64,
+      "successes": 64,
+      "max_tilt_deg": 1.6475,
+      "max_contact_drift_m": 0.005504,
+      "max_return_error_m": 0.01936,
+      "max_sampled_force_n": 8.42518
+    }
+  ],
+  "limitations": "Fixed target and provisional geometry, small horizontal start perturbations, simulated force-feedback controller; force sampled at policy rate."
+}

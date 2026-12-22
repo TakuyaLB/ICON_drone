@@ -7,6 +7,7 @@ Usage:
   ros2 launch icon_launch bringup.launch.py drone_model:=crazyflie                               # Crazyflie in Gazebo
   ros2 launch icon_launch bringup.launch.py drone_model:=crazyflie mode:=hardware_crazyflie      # Crazyflie on real hardware
   ros2 launch icon_launch bringup.launch.py log_level:=debug                                     # verbose per-cycle diagnostics
+  ros2 launch icon_launch bringup.launch.py drone_model:=x500_isaac launch_navigation:=false     # attach ROS to Isaac/Pegasus
 """
 
 from launch import LaunchDescription
@@ -16,6 +17,7 @@ from launch.actions import (
     IncludeLaunchDescription,
 )
 from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
 from ament_index_python.packages import get_package_share_directory
 import os
@@ -25,11 +27,12 @@ def launch_setup(context, *args, **kwargs):
     drone_model = LaunchConfiguration("drone_model").perform(context)
     mode = LaunchConfiguration("mode").perform(context)
 
-    # Mode default derives from the drone when left unset: the Crazyflie flies natively on
-    # CrazySim (sim_crazyflie), every other drone defaults to PX4 SITL (sim_px4). An explicit
-    # mode:= always wins (e.g. hardware_crazyflie, hardware_px4).
+    # Explicit mode:= overrides the default associated with the selected drone config.
     if not mode:
-        mode = "sim_crazyflie" if "crazyflie" in drone_model.lower() else "sim_px4"
+        if drone_model.endswith("_isaac"):
+            mode = "sim_isaac"
+        else:
+            mode = "sim_crazyflie" if "crazyflie" in drone_model.lower() else "sim_px4"
 
     share_dir = get_package_share_directory("icon_launch")
     yaml_path = os.path.join(share_dir, "config", f"{drone_model}.yaml")
@@ -58,6 +61,7 @@ def launch_setup(context, *args, **kwargs):
             PythonLaunchDescriptionSource(
                 os.path.join(launch_dir, "navigation_algorithms.launch.py")
             ),
+            condition=IfCondition(LaunchConfiguration("launch_navigation")),
             launch_arguments={
                 "yaml_path": yaml_path,
                 "mode": mode,
@@ -78,8 +82,13 @@ def generate_launch_description():
             DeclareLaunchArgument(
                 "mode",
                 default_value="",
-                description="Launch mode: sim_px4 | sim_crazyflie | hardware_px4 | hardware_crazyflie. "
-                "Leave unset to auto-pick the sim mode for the drone (crazyflie → sim_crazyflie, else sim_px4).",
+                description="Launch mode: sim_px4 | sim_isaac | sim_crazyflie | hardware_px4 | hardware_crazyflie. "
+                "Leave unset to auto-pick: *_isaac → sim_isaac, crazyflie → sim_crazyflie, else sim_px4.",
+            ),
+            DeclareLaunchArgument(
+                "launch_navigation",
+                default_value="true",
+                description="Start ICON mapping, planning, control, and RViz. Set false to validate the simulator/PX4 connection first.",
             ),
             DeclareLaunchArgument(
                 "log_level",

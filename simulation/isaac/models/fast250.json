@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "model": "icon_fast250_nuc_no_camera",
+  "fidelity": "approximate",
+  "mass_reference": {
+    "configured_camera_equipped_mass_kg": 1.6,
+    "assumed_removed_camera_mass_kg": 0.075,
+    "note": "Provisional 1.525 kg target assumes ICON's 1.6 kg included a D435. Mount/cable removal and the component mass split are unmeasured. The component masses below, not this reference, drive physics."
+  },
+  "geometry": {
+    "diagonal_motor_spacing_m": 0.25,
+    "motor_front_back_spacing_m": 0.1767766952966369,
+    "motor_plane_z_m": 0.030,
+    "propeller_diameter_m": 0.12954,
+    "note": "250 mm wheelbase and 5.1 inch propeller family from FAST-Lab; square motor layout, frame dimensions, legs and component placement are approximations."
+  },
+  "nuc": {
+    "size_m": [0.117, 0.112, 0.037],
+    "position_m": [0.0, 0.0, 0.0795],
+    "mass_kg": 0.600,
+    "note": "Cased Intel NUC11TN slim envelope from Intel; mass and mounting height estimated."
+  },
+  "battery": {
+    "size_m": [0.105, 0.034, 0.034],
+    "position_m": [0.0, 0.0, 0.024],
+    "mass_kg": 0.280,
+    "note": "Approximation of the guide's Gens Ace 2300 mAh 4S battery."
+  },
+  "frame": {
+    "lower_plate_size_m": [0.170, 0.060, 0.003],
+    "upper_plate_size_m": [0.160, 0.125, 0.002],
+    "upper_plate_z_m": 0.052,
+    "lower_plate_mass_kg": 0.080,
+    "upper_plate_mass_kg": 0.040,
+    "arm_mass_kg_each": 0.0175,
+    "motor_mass_kg_each": 0.035,
+    "esc_mass_kg_each": 0.012,
+    "leg_mass_kg_each": 0.009,
+    "flight_controller_mass_kg": 0.025,
+    "receiver_mass_kg": 0.010,
+    "wiring_mounts_fasteners_mass_kg": 0.176
+  },
+  "motor_model": {
+    "max_thrust_n_each": 12.0,
+    "max_velocity_rad_s": 2800.0,
+    "moment_constant_m": 0.010,
+    "time_constant_up_s": 0.020,
+    "time_constant_down_s": 0.035,
+    "propeller_mass_kg_each": 0.005,
+    "note": "Uncalibrated placeholders for the listed 5-inch 4S propulsion options, not a manufacturer thrust curve or values inferred from ICON's hover throttle."
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "controller_interface": "heading_velocity_v1",
+  "force_min_n": 0.2,
+  "force_max_n": 3.0,
+  "hold_time_s": 0.5,
+  "tip_tolerance_m": 0.012,
+  "near_start_fraction": 0.3,
+  "seed": 42,
+  "resume_checkpoint": "logs/rsl_rl/icon_screw_velocity/imitate_2026-12-14_01-12-50/model_9.pt",
+  "initial_noise": 0.005,
+  "learning_rate": 1e-06,
+  "freeze_observation_stats": true
+}

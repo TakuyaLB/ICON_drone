@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "fidelity": "approximate",
+  "description": "Underside planar 3R arm; all joint axes are parallel to drone FLU +Y. All dimensions, masses and actuator limits are development estimates.",
+  "mount": {
+    "position_m": [0.0, 0.0, -0.039],
+    "size_m": [0.025, 0.025, 0.016],
+    "mass_kg": 0.035,
+    "first_joint_offset_m": [0.0, 0.0, -0.010]
+  },
+  "links": [
+    {"length_m": 0.09, "width_m": 0.012, "height_m": 0.012, "mass_kg": 0.070},
+    {"length_m": 0.08, "width_m": 0.012, "height_m": 0.012, "mass_kg": 0.055},
+    {"length_m": 0.06, "width_m": 0.012, "height_m": 0.012, "mass_kg": 0.040}
+  ],
+  "joints": [
+    {"axis": "Y", "lower_limit_rad": -1.5707963267948966, "upper_limit_rad": 1.5707963267948966, "stiffness_nm_per_rad": 8.0, "damping_nm_s_per_rad": 0.3, "max_torque_nm": 1.0, "max_velocity_rad_s": 1.5},
+    {"axis": "Y", "lower_limit_rad": -2.356194490192345, "upper_limit_rad": 2.356194490192345, "stiffness_nm_per_rad": 6.0, "damping_nm_s_per_rad": 0.2, "max_torque_nm": 0.8, "max_velocity_rad_s": 1.5},
+    {"axis": "Y", "lower_limit_rad": -2.356194490192345, "upper_limit_rad": 2.356194490192345, "stiffness_nm_per_rad": 4.0, "damping_nm_s_per_rad": 0.15, "max_torque_nm": 0.5, "max_velocity_rad_s": 1.5}
+  ],
+  "initial_positions_rad": [0.0, 0.0, 0.0],
+  "transducer": {
+    "radius_m": 0.009,
+    "length_m": 0.020,
+    "mass_kg": 0.030,
+    "note": "Rigid cylindrical surrogate with its contact face normal along final-link +X; no gripper or additional carried object."
+  },
+  "contact_task": {
+    "surface": "vertical_wall",
+    "desired_normal_force_n": null,
+    "note": "Force target, compliance, tolerances and onboard force/target sensing remain undecided."
+  }
+}

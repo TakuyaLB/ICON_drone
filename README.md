@@ -5,6 +5,12 @@ Currently supported drone platforms:
 - **X500 with depth camera + LiDAR** (`x500_depth`) — simulation only
 - **Crazyflie 2.1 with flow deck + multi-ranger** (`crazyflie`) — simulation and hardware, in development
 
+An experimental **Isaac Sim 5.1 + Pegasus + PX4** path now defaults to a
+provisional **Fast-Drone-250 with a cased NUC and no camera**. The SDF-derived
+X500 remains available with `--model x500` and the `x500_isaac` ROS configuration.
+See [Isaac setup and validation](docs/isaac_sim.md)
+for commands, current limitations and the path toward manipulator RL.
+
 
 ## Prerequisites
 

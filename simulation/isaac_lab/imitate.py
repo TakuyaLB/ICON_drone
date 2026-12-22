@@ -1,0 +1,61 @@
+"""Seed the velocity policy from a pose-based approach demonstrator (no force input)."""
+import argparse, json
+from datetime import datetime
+from pathlib import Path
+from isaaclab.app import AppLauncher
+p=argparse.ArgumentParser();p.add_argument('--num_envs',type=int,default=64);p.add_argument('--rounds',type=int,default=10);p.add_argument('--seed',type=int,default=42);p.add_argument('--speed',type=float,default=.08)
+AppLauncher.add_app_launcher_args(p);args=p.parse_args();app=AppLauncher(args).app
+try:
+ import gymnasium as gym
+ import torch
+ from isaaclab.utils.math import quat_apply
+ from isaaclab_rl.rsl_rl import RslRlVecEnvWrapper
+ from rsl_rl.runners import OnPolicyRunner
+ from prepare_asset import prepare_asset
+ prepare_asset()
+ import icon_tasks
+ from icon_tasks.env import IconArmEnvCfg
+ from icon_tasks.agents import IconPpoCfg
+ cfg=IconArmEnvCfg();cfg.scene.num_envs=args.num_envs;cfg.sim.device=args.device;cfg.seed=args.seed;cfg.near_start_fraction=.5
+ env=RslRlVecEnvWrapper(gym.make('Isaac-ICON-Screw-Velocity-v0',cfg=cfg));e=env.unwrapped
+ agent=IconPpoCfg();agent.device=args.device;agent.seed=args.seed
+ logdir=Path('logs/rsl_rl/icon_screw_velocity')/('imitate_'+datetime.now().strftime('%Y-%m-%d_%H-%M-%S'));logdir.mkdir(parents=True)
+ (logdir/'task_parameters.json').write_text(json.dumps({'controller_interface':'heading_velocity_v1','force_min_n':cfg.force_min_n,'force_max_n':cfg.force_max_n,'hold_time_s':cfg.hold_time_s,'tip_tolerance_m':cfg.tip_tolerance_m,'near_start_fraction':cfg.near_start_fraction,'seed':args.seed,'demonstrator_max_speed_m_s':args.speed},indent=2)+'\n')
+ runner=OnPolicyRunner(env,agent.to_dict(),log_dir=None,device=args.device);net=runner.alg.policy
+ runner.logger_type='tensorboard'
+ optimizer=torch.optim.Adam(net.actor.parameters(),lr=0.0003)
+ obs=env.get_observations();samples=[];labels=[]
+ for round_idx in range(args.rounds):
+  use_teacher=(torch.rand((args.num_envs,1),device=e.device)<max(.2,1.-round_idx*.1))
+  batch_states=[];batch_targets=[];successes=0
+  for step in range(400):
+   with torch.no_grad():
+    tip,_,_,_,_=e._metrics();err=e.target-tip
+    vel=2.*err;vel[:,0]=torch.where(err[:,0]>.03,(1.2*err[:,0]).clamp(0.,args.speed),torch.full_like(err[:,0],.035));vel[:,1:]=vel[:,1:].clamp(-.1,.1)
+    q=e.robot.data.root_quat_w;yaw=torch.atan2(2*(q[:,0]*q[:,3]+q[:,1]*q[:,2]),1-2*(q[:,2]**2+q[:,3]**2));c=torch.cos(yaw);s=torch.sin(yaw)
+    teacher=torch.zeros((args.num_envs,5),device=e.device)
+    teacher[:,0]=(c*vel[:,0]+s*vel[:,1])/.5;teacher[:,1]=(-s*vel[:,0]+c*vel[:,1])/.5;teacher[:,2]=vel[:,2]/.3
+    state=obs['policy'].clone();student=net.act_inference(obs).clamp(-1.,1.)
+    batch_states.append(state);batch_targets.append(teacher.clone())
+    obs,_,done,info=env.step(torch.where(use_teacher,teacher,student))
+    successes+=int((done.bool() & e.last_success).sum())
+  batch_states=torch.cat(batch_states);batch_targets=torch.cat(batch_targets)
+  samples.append(batch_states);labels.append(batch_targets)
+  net.actor_obs_normalizer.update(batch_states);net.critic_obs_normalizer.update(batch_states)
+  # Keep the last 6 rounds to limit memory while including student rollouts.
+  samples=samples[-6:];labels=labels[-6:]
+  x=torch.cat(samples);y=torch.cat(labels)
+  for epoch in range(18):
+   order=torch.randperm(len(x),device=e.device)
+   for ids in order.split(4096):
+    pred=net.actor(net.actor_obs_normalizer(x[ids]))
+    loss=(pred-y[ids]).square().mean()
+    optimizer.zero_grad();loss.backward();optimizer.step()
+  print('IMITATION',round_idx,'samples',len(x),'loss',float(loss),'teacher_fraction',float(use_teacher.float().mean()),'successful_episodes',successes,flush=True)
+  runner.save(str(logdir/f'model_{round_idx}.pt'))
+ print('IMITATION COMPLETED',logdir,flush=True)
+ env.close()
+except BaseException:
+ import traceback,sys,os
+ traceback.print_exc();sys.stdout.flush();sys.stderr.flush();os._exit(1)
+finally:app.close()

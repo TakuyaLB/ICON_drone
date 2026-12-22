@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>max_thrust_estimator</name>
+  <version>0.1.0</version>
+  <description>Online-learned max thrust (thr2acc), shared by every controller that sends a throttle to PX4. Plain C++, no ROS.</description>
+  <maintainer email="szhang.bc@gmail.com">Serena Zhang</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

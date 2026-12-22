@@ -1,0 +1,49 @@
+{
+  "model": "probe_return_v1",
+  "training": "20 rounds weighted imitation followed by 20 conservative PPO iterations",
+  "evaluations": [
+    {
+      "seed": 123,
+      "episodes": 16,
+      "contact_completed": 16,
+      "successes": 16,
+      "reasons": {
+        "altitude": 0,
+        "tilt": 0,
+        "force": 0,
+        "timeout": 0
+      },
+      "max_contact_speed_m_s": 0.01580466888844967,
+      "max_contact_angular_speed_rad_s": 0.19949738681316376,
+      "max_contact_tilt_deg": 1.3619998693466187,
+      "max_contact_drift_m": 0.0016093826852738857,
+      "max_success_return_error_m": 0.009850648231804371,
+      "max_sampled_force_n": 5.857466220855713,
+      "min_arm_angle_rad": -0.38039645552635193,
+      "max_arm_angle_rad": 0.0,
+      "steps": 884
+    },
+    {
+      "seed": 789,
+      "episodes": 64,
+      "contact_completed": 64,
+      "successes": 64,
+      "reasons": {
+        "altitude": 0,
+        "tilt": 0,
+        "force": 0,
+        "timeout": 0
+      },
+      "max_contact_speed_m_s": 0.015751399099826813,
+      "max_contact_angular_speed_rad_s": 0.19802343845367432,
+      "max_contact_tilt_deg": 1.3650137186050415,
+      "max_contact_drift_m": 0.0016341194277629256,
+      "max_success_return_error_m": 0.011091082356870174,
+      "max_sampled_force_n": 6.157426357269287,
+      "min_arm_angle_rad": -0.38039690256118774,
+      "max_arm_angle_rad": 0.0,
+      "steps": 903
+    }
+  ],
+  "limitations": "Fixed target and provisional contact geometry; small horizontal start perturbations; assumed simulated force feedback and old mass and inertias; forces sampled at policy rate."
+}

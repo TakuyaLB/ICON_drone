@@ -59,6 +59,7 @@ private:
   double g_;
   bool use_px4_position_ctrl_;
   bool holding_init_hover_ = false;
+  bool awaiting_position_command_ = false;
 
   px4_msgs::msg::TrajectorySetpoint traj_setpoint_msg_;
   px4_msgs::msg::VehicleRatesSetpoint thrust_omega_msg_;

@@ -1,6 +1,7 @@
 #include "geometry_msgs/msg/pose_stamped.hpp"
 #include "nav_msgs/msg/odometry.hpp"
 #include "px4_msgs/msg/vehicle_odometry.hpp"
+#include "px4_interface/topic_name.h"
 #include "px4_ros_com/frame_transforms.h"
 #include <Eigen/Geometry>
 #include <array>
@@ -16,7 +17,7 @@ public:
 
     // Subscriber to PX4 odometry
     subscription_ = this->create_subscription<px4_msgs::msg::VehicleOdometry>(
-      "/fmu/out/vehicle_odometry", rclcpp::SensorDataQoS(),
+      px4_interface::topic_name<px4_msgs::msg::VehicleOdometry>("/fmu/out/vehicle_odometry"), rclcpp::SensorDataQoS(),
       std::bind(&PX4OdomNode::odometry_callback, this, _1));
 
     // Publisher for standard Odometry

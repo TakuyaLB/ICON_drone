@@ -26,7 +26,7 @@ _TRIGGER_CF_TAKEOFF = ("{cf}/icon_takeoff_started", "std_msgs/msg/Empty", True)
 
 _CONTROLLERS = {
     "mpc": ("ICON controller_manager (MPC)", None),
-    "px4_position": ("PX4 onboard position controller", ("sim_px4", "hardware_px4")),
+    "px4_position": ("PX4 onboard position controller", ("sim_px4", "sim_isaac", "hardware_px4")),
     "cf_mellinger": (
         "Crazyflie firmware Mellinger",
         ("sim_crazyflie", "hardware_crazyflie"),
@@ -120,8 +120,7 @@ def launch_setup(context):
     ros_params.update(cfg)
     for key in _LAUNCH_KEYS:
         ros_params.pop(key, None)
-    # clock source: sim follows Gazebo's /clock; hardware uses the wall clock.
-    # Both sim_px4 and sim_crazyflie run in Gazebo, so any sim_* mode uses sim time.
+    # Simulation follows the active simulator's /clock; hardware uses wall time.
     use_sim_time = mode.startswith("sim_")
     ros_params["use_sim_time"] = use_sim_time
     # Controller odom source: sim uses the YAML value (copied above); hardware has no Gazebo, so force PX4/EKF.

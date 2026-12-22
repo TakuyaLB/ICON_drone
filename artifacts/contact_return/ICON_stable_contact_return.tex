@@ -1,0 +1,64 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage{lmodern,amsmath,amssymb,booktabs,graphicx,float,xcolor,tikz,pgfplots,listings,hyperref,geometry}
+\geometry{margin=22mm}\pgfplotsset{compat=1.18}\definecolor{navy}{HTML}{13365A}\definecolor{teal}{HTML}{087C83}\hypersetup{colorlinks=true,linkcolor=navy,urlcolor=teal}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,columns=fullflexible,frame=single}\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}\setlength{\emergencystretch}{3em}
+\begin{document}
+{\Large\color{teal}\bfseries ISAAC LAB}\par\vspace{3mm}
+{\Huge\color{navy}\bfseries Stable Contact and Return}\par\vspace{3mm}
+{\large Updated task, results and implementation}\par\vspace{5mm}
+\includegraphics[width=\textwidth]{contact_preview.png}
+\textbf{Purpose.} The drone now holds the arm tip against the target while restricting vehicle motion, returns to the exact episode-start position and settles into a hover. The attached video is a simulation replay of the learned policy. It uses a provisional probe and target and is not a real-flight test.
+\section{Task and acceptance criteria}
+Each episode has two phases. The contact phase approaches the target and only counts hold time while all force, geometric and motion checks are satisfied. The return phase commands the vehicle back to its recorded starting body position and only counts hover time when it is near that point and steady.
+\begin{center}\begin{tabular}{@{}lll@{}}\toprule
+Condition & Contact hold & Returned hover\\\midrule
+Duration & 1.0 s continuous & 1.0 s continuous\\
+Normal force & 0.2--3 N & no requirement\\
+Position & tip within 12 mm of target & body within 60 mm of start\\
+Tip alignment & within 25 degrees of target normal & no requirement\\
+Linear speed & at most 0.06 m/s & at most 0.06 m/s\\
+Angular speed & at most 0.20 rad/s & at most 0.20 rad/s\\
+Body tilt & at most 5 degrees & at most 5 degrees\\\bottomrule\end{tabular}\end{center}
+The timer resets when a relevant condition is broken. These thresholds are provisional and configurable; the user has not yet specified the final probe force or dwell time. Excessive sampled force above 10 N, large altitude or tilt excursions, or a 30 s timeout end the episode. The 3 N upper band applies during the qualifying hold, not necessarily to the whole approach. Reported peak forces must be interpreted with the simulation's sampling rate.
+\section{What changed from the prior contact-only policy}
+The prior task ended immediately after 0.5 s of contact, without requiring the drone to settle or return. In the measured replay its tilt grew to about 7.3 degrees as the hold ended. The updated task requires one second of contact with explicit limits on tilt and motion, penalizes motion and drift during that period, then requires a one-second settled return.
+
+The simulated low-level controller now includes idealized contact-disturbance compensation. It filters the simulated force against the screw with a 20 ms time constant, computes its moment about the combined vehicle center of mass and commands a counteracting rotor torque. This is an ideal simulation assumption: the real aircraft would need an equivalent contact-force sensor or disturbance estimator. The policy observes hold progress and phase, which are also derived in part from simulated contact force. Neither capability has been established on the physical hardware. This simulated controller is not PX4 or INDI.
+
+The policy receives 28 observations: the previous 22 state values, three values for start position relative to the body, a phase flag, contact-hold progress and return-hold progress. Its five outputs remain heading-frame horizontal velocity, vertical velocity, yaw rate and arm position. The current demonstration-seeded policy mostly holds the arm near its starting angle; it has not learned general coordinated arm repositioning across target heights.
+\section{Reward and phase transition}
+The contact-stage reward penalizes tip-to-target distance, action magnitude and excess contact force. Near the target it increasingly penalizes the following motion cost:
+\[ C_m=3\|v\|^2+0.7\|\omega\|^2+12(1-\cos\theta). \]
+While contact is valid it also penalizes displacement from the vehicle position at the beginning of that continuous hold. Once contact has been valid for one second, a bonus is awarded and the phase changes to return. The return reward penalizes distance from the recorded start and the same motion cost, with an additional reward for remaining inside the settled-hover limits. Successful completion earns a bonus; excessive force or unsafe altitude/tilt receives a penalty.
+
+The policy was seeded by supervised imitation of a pose-based approach-and-return reference, then fine-tuned for 100 PPO iterations in 64 parallel environments. The phase and task parameters are saved with the checkpoint. The reference itself does not read force to issue velocity commands, but the simulated controller and phase manager do use contact force.
+\section{Evaluation and video}
+\begin{center}\begin{tabular}{@{}lrrrr@{}}\toprule
+Evaluation & Episodes & Successes & Max tilt & Max final error\\\midrule
+Seed 123 & 16 & 16 & 1.48 degrees & 1.89 cm\\
+Seed 456 & 64 & 64 & 1.65 degrees & 1.94 cm\\\bottomrule\end{tabular}\end{center}
+The reported tilt is the maximum sampled during valid contact-hold segments. In the 64-episode test the maximum sampled body speed during those segments was 1.73 cm/s and the maximum displacement from the beginning of a valid hold was 5.6 mm. The largest sampled force over those episodes was 8.43 N, outside the provisional hold band but below the current 10 N termination threshold. All starts were full distance with only small horizontal randomization; these results do not establish performance for other targets, probe designs, masses or physical hardware.
+
+The accompanying video completed the sequence at 20.5 s of simulated time, with 1.95 cm final position error. During its final continuous contact hold, the 25 Hz sampled maximum tilt was about 1.24 degrees, maximum speed about 0.56 cm/s and displacement about 0.8 mm. The largest sampled force in that recorded episode was about 0.98 N. Samples can miss faster force or motion peaks.
+\begin{figure}[H]\centering\includegraphics[width=.88\textwidth]{return_preview.png}\caption{The policy has returned to its starting hover region and satisfied the provisional settle condition.}\end{figure}
+\begin{figure}[H]\centering
+\begin{tikzpicture}\begin{axis}[width=.86\textwidth,height=4.5cm,xlabel={Simulated time (s)},ylabel={Home distance (cm)},grid=major,grid style={black!12},xmin=0,xmax=21,ymin=0]\addplot[teal,thick] table[x=time,y=home]{telemetry.dat};\end{axis}\end{tikzpicture}
+\begin{tikzpicture}\begin{axis}[width=.86\textwidth,height=4.5cm,xlabel={Simulated time (s)},ylabel={Body tilt (degrees)},grid=major,grid style={black!12},xmin=0,xmax=21,ymin=0]\addplot[navy,thick] table[x=time,y=tilt]{telemetry.dat};\end{axis}\end{tikzpicture}
+\caption{Recorded episode at 25 Hz. Distance from start grows during approach and falls during return; tilt varies during the maneuver. These are sampled, not continuous-time extrema.}\end{figure}
+\section{Reproduce and modify}
+From the repository root, run the saved policy in the Isaac window:
+\begin{lstlisting}
+cd ~/ICON
+bash simulation/isaac_lab/run.sh return_play.py --device cuda:0 \
+  --checkpoint simulation/isaac_lab/checkpoints/contact_return_v1/model.pt
+\end{lstlisting}
+Re-run the full-distance evaluation:
+\begin{lstlisting}
+bash simulation/isaac_lab/run.sh return_evaluate.py --headless \
+  --device cuda:0 --num_envs 64 --seed 456 \
+  --checkpoint simulation/isaac_lab/checkpoints/contact_return_v1/model.pt
+\end{lstlisting}
+The environment and reward are in \path{simulation/isaac_lab/icon_tasks/return_env.py}; training and inference use \path{return_imitate.py}, \path{return_train.py}, \path{return_evaluate.py} and \path{return_play.py}. The task's default criteria can be changed in the environment configuration or via the training arguments documented in \path{docs/isaac_lab_contact_return.md}. Checkpoints save their criteria; changed requirements require re-evaluation and potentially retraining.
+
+The file \path{ICON_stable_contact_return.mp4} is the updated video. \path{contact_return_telemetry.csv} contains its 25 Hz samples, and \path{contact_return_raw.mp4} is the unannotated render. For the detailed geometry, original propulsion model and original training background, see the earlier \textit{ICON Drone--Arm Contact Simulation} PDF; this document supersedes its contact-only task and result descriptions.
+\end{document}

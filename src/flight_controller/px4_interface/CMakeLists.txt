@@ -18,6 +18,8 @@ find_package(Eigen3 REQUIRED)
 add_executable(px4_command_node 
   src/px4_command_node.cpp
 )
+# Keep std::isfinite checks effective despite the package-wide -Ofast flag.
+target_compile_options(px4_command_node PRIVATE -fno-finite-math-only)
 
 ament_target_dependencies(px4_command_node
   rclcpp 
@@ -36,6 +38,7 @@ target_include_directories(px4_command_node PUBLIC
 add_executable(px4_odom_node 
   src/px4_odom_node.cpp
 )
+target_include_directories(px4_odom_node PRIVATE include)
 
 ament_target_dependencies(px4_odom_node
   rclcpp 

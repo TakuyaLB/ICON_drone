@@ -1,4 +1,5 @@
 #include "px4_interface/px4_command_node.h"
+#include "px4_interface/topic_name.h"
 
 PX4CommandNode::PX4CommandNode()
 : Node("px4_command_node", rclcpp::NodeOptions().allow_undeclared_parameters(true)),
@@ -22,6 +23,8 @@ PX4CommandNode::PX4CommandNode()
     throw std::runtime_error("invalid controller_choice for px4_command_node: " + controller_choice);
   }
   use_px4_position_ctrl_ = (controller_choice == "px4_position");
+  const bool await_first_position_command = declare_parameter("await_first_position_command", false);
+  awaiting_position_command_ = use_px4_position_ctrl_ && await_first_position_command;
   RCLCPP_INFO(get_logger(),
               "controller_choice='%s' — %s", controller_choice.c_str(),
               use_px4_position_ctrl_ ? "PX4 position controller tracks /position_cmd" : "controller_manager tracks /ctrl_cmd/thrust_omega");
@@ -43,24 +46,27 @@ PX4CommandNode::PX4CommandNode()
   // contains a lot of useful information
   offboard_control_mode_publisher_ =
     create_publisher<px4_msgs::msg::OffboardControlMode>(
-      "/fmu/in/offboard_control_mode", rclcpp::QoS(10));
+      px4_interface::topic_name<px4_msgs::msg::OffboardControlMode>("/fmu/in/offboard_control_mode"), rclcpp::QoS(10));
   trajectory_setpoint_publisher_ =
     create_publisher<px4_msgs::msg::TrajectorySetpoint>(
-      "/fmu/in/trajectory_setpoint", rclcpp::QoS(10));
+      px4_interface::topic_name<px4_msgs::msg::TrajectorySetpoint>("/fmu/in/trajectory_setpoint"), rclcpp::QoS(10));
   vehicle_command_publisher_ =
     create_publisher<px4_msgs::msg::VehicleCommand>(
-      "/fmu/in/vehicle_command", rclcpp::QoS(10));
+      px4_interface::topic_name<px4_msgs::msg::VehicleCommand>("/fmu/in/vehicle_command"), rclcpp::QoS(10));
   thrust_omega_publisher_ =
     create_publisher<px4_msgs::msg::VehicleRatesSetpoint>(
-      "/fmu/in/vehicle_rates_setpoint", rclcpp::QoS(10));
+      px4_interface::topic_name<px4_msgs::msg::VehicleRatesSetpoint>("/fmu/in/vehicle_rates_setpoint"), rclcpp::QoS(10));
 
-  if (use_px4_position_ctrl_) {
+  if (use_px4_position_ctrl_ && !awaiting_position_command_) {
     const Eigen::Vector3d hover(declare_parameter("traj_server/init_x", 0.0), declare_parameter("traj_server/init_y", 0.0), declare_parameter("traj_server/init_z", 0.0));
     setTrajSetpointFromENU(hover, 0.0);
     holding_init_hover_ = true;
     RCLCPP_INFO(get_logger(),
                 "Streaming traj_server/init_* [%.2f, %.2f, %.2f] until the first /position_cmd",
                 hover(0), hover(1), hover(2));
+  } else if (awaiting_position_command_) {
+    RCLCPP_INFO(get_logger(),
+                "Waiting for a finite ENU /position_cmd before streaming setpoints or requesting offboard/arm");
   }
 
   // NOTE: we have to add PX4CommandNode:: before the function name because ISO
@@ -78,11 +84,13 @@ PX4CommandNode::PX4CommandNode()
 
   acknowledge_sub_ = // acknowledgement from PX4
     create_subscription<px4_msgs::msg::VehicleCommandAck>(
-      "/fmu/out/vehicle_command_ack", rclcpp::QoS(10).best_effort(), // dds_topics.yaml saved the day
+      px4_interface::topic_name<px4_msgs::msg::VehicleCommandAck>("/fmu/out/vehicle_command_ack"), rclcpp::QoS(10).best_effort(),
       std::bind(&PX4CommandNode::acknowledgeCallback, this, _1));
 
   // this doesn't work if we use a normal function for unknown reasons
   auto timer_callback = [this]() -> void {
+    if (awaiting_position_command_)
+      return;
     if (timer_counter_ >= arm_delay_) {
       if (!acknowledged_mode_switch_) // continue doing it until PX4 says no
         // the 1 means that we're using a custom mode (at least MAVLink sees it as custom)
@@ -151,6 +159,16 @@ void PX4CommandNode::setTrajSetpointFromENU(const Eigen::Vector3d& pos_enu, doub
 
 void PX4CommandNode::bsplineNextPosAndYawCallback(const quadrotor_msgs::msg::PositionCommand::SharedPtr msg)
 {
+  if (!std::isfinite(msg->position.x) || !std::isfinite(msg->position.y) ||
+      !std::isfinite(msg->position.z) || !std::isfinite(msg->yaw)) {
+    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000,
+                         "Ignoring /position_cmd with non-finite position or yaw");
+    return;
+  }
+  if (awaiting_position_command_) {
+    awaiting_position_command_ = false;
+    RCLCPP_INFO(get_logger(), "First valid /position_cmd received — starting PX4 setpoint stream");
+  }
   if (holding_init_hover_) {
     holding_init_hover_ = false;
     RCLCPP_INFO(get_logger(), "First /position_cmd received — traj_server now owns the setpoint");
