@@ -4,12 +4,89 @@ ICON is an autonomous drone navigation system built on ROS 2 Humble.
 Currently supported drone platforms:
 - **X500 with depth camera + LiDAR** (`x500_depth`) — simulation only
 - **Crazyflie 2.1 with flow deck + multi-ranger** (`crazyflie`) — simulation and hardware, in development
+- **ICON CAD drone with a single-joint arm and probe** — experimental Isaac Lab simulation
 
-An experimental **Isaac Sim 5.1 + Pegasus + PX4** path now defaults to a
-provisional **Fast-Drone-250 with a cased NUC and no camera**. The SDF-derived
-X500 remains available with `--model x500` and the `x500_isaac` ROS configuration.
-See [Isaac setup and validation](docs/isaac_sim.md)
-for commands, current limitations and the path toward manipulator RL.
+The experimental Isaac integration provides two separate paths: Isaac Sim +
+Pegasus + PX4 for SITL flight, and an Isaac Lab environment for training and
+evaluating the CAD drone-arm system. See [Isaac simulation and probe policy](#isaac-simulation-and-probe-policy) below.
+
+## Isaac simulation and probe policy
+
+The Isaac Lab task uses the Onshape-derived ICON drone, its NUC, a single
+revolute arm and a probe, with a screw-sized target on a vertical wall. The
+packaged policy aligns the arm, holds stable contact for one second, returns
+to the starting position and settles into a hover. The hold duration, return
+criteria and other task settings are provisional and configurable.
+
+The evaluated policy completed the full task in **16/16** simulated episodes
+at seed 123 and **64/64** at seed 789. During valid contact holds in the
+64-episode batch, maximum sampled tilt was 1.37°, maximum body drift was
+1.64 mm, and the largest final position error was 1.11 cm. These tests use one
+fixed target and small randomized horizontal starting offsets; they do not
+establish performance on real hardware. The maximum sampled force across the
+whole batch was 6.16 N, above the provisional 3 N upper limit for a qualifying
+hold. Faster peaks may be missed at the 50 Hz sampling rate.
+
+[Watch the probe contact-and-return run](artifacts/probe_policy/ICON_probe_contact_return.mp4) ·
+[Probe model, training and evaluation guide](docs/isaac_lab_probe.md) ·
+[Stable-contact task details](docs/isaac_lab_contact_return.md)
+
+The probe's mass, center of mass and inertia have not been added. Its inferred
+contact face uses a spherical collision proxy, and its housing is visual only.
+The simulated flight controller uses idealized contact-force feedback; the
+real system would need an equivalent sensor or disturbance estimate. The Lab
+task does not run PX4 or INDI in each environment.
+
+### Isaac Lab setup and replay
+
+The tested setup uses Isaac Sim 5.1, Isaac Lab 2.3.1 and an NVIDIA GPU with a
+working driver. Set `ISAACLAB_PATH` if Isaac Lab is not at `~/IsaacLab`.
+`simulation/isaac_lab/run.sh` expects isolated Python dependencies under
+`build/isaac_lab_deps/`; that generated directory is **not included in a fresh
+clone**. With Isaac Sim's `python.sh` at `~/isaacsim/python.sh`, the local setup
+used these commands:
+
+```bash
+cd ~/ICON
+env -u CONDA_PREFIX ~/isaacsim/python.sh -m pip install \
+  --target build/isaac_lab_deps/core 'packaging<24' hydra-core tensorboard flatdict
+env -u CONDA_PREFIX ~/isaacsim/python.sh -m pip install --no-deps \
+  --target build/isaac_lab_deps/core h5py GitPython gitdb smmap onnx 'rsl-rl-lib==3.0.1'
+env -u CONDA_PREFIX ~/isaacsim/python.sh -m pip install --no-deps \
+  --target build/isaac_lab_deps/tensordict 'tensordict==0.7.2' orjson cloudpickle
+```
+
+Use the Isaac Sim Python path for your installation if it differs. Then replay
+the saved policy or run the 64-episode evaluation:
+
+```bash
+bash simulation/isaac_lab/run.sh probe_play.py --device cuda:0 \
+  --checkpoint simulation/isaac_lab/checkpoints/probe_return_v1/model.pt
+
+bash simulation/isaac_lab/run.sh probe_evaluate.py --headless --device cuda:0 \
+  --num_envs 64 --seed 789 \
+  --checkpoint simulation/isaac_lab/checkpoints/probe_return_v1/model.pt
+```
+
+For model preview, contact checks and commands to retrain the policy, see the
+[probe guide](docs/isaac_lab_probe.md). Checkpoints from the earlier arm
+geometry are separate and have not been validated on the probe-equipped model.
+
+### Isaac Sim + Pegasus + PX4 SITL
+
+The separate PX4 launcher defaults to a provisional Fast-Drone-250 with a cased
+NUC and no camera. It requires Isaac Sim, Pegasus and a built PX4 SITL checkout:
+
+```bash
+python3 simulation/isaac/run.py --check
+bash simulation/isaac/run.sh
+```
+
+The launcher defaults to `~/isaacsim`, `~/PegasusSimulator` and
+`~/PX4-Autopilot`; set `ISAAC_SIM_PATH`, `PEGASUS_PATH` or `PX4_DIR` to use
+other locations. The earlier X500 is selectable with `--model x500`. See the
+[Isaac setup and validation guide](docs/isaac_sim.md) for the PX4/ROS workflow,
+model options and limitations.
 
 
 ## Prerequisites
@@ -18,6 +95,8 @@ Clone this repo into your ROS 2 workspace:
 ```sh
 git clone --recurse-submodules --shallow-submodules https://github.com/ShuSerena/ICON.git
 cd ICON
+# For the Isaac work while it is on this branch:
+git switch isaac-sim
 ```
 > **Note** *The `--shallow-submodules` flag is used to avoid downloading the full history of Git submodules.*
 
@@ -157,7 +236,7 @@ ros2 launch icon_launch bringup.launch.py drone_model:=crazyflie mode:=sim_px4
 ros2 launch icon_launch bringup.launch.py drone_model:=crazyflie mode:=hardware_crazyflie
 ```
 
-`mode` values: `sim_px4` | `sim_crazyflie` | `hardware_px4` | `hardware_crazyflie`. Leave `mode` unset to auto-pick the simulation mode for the drone — `crazyflie` → `sim_crazyflie`, every other drone → `sim_px4`; pass `mode:=` to override (hardware, or Crazyflie via PX4 SITL). The clock source is selected automatically from the mode — Gazebo's `/clock` in the `sim_*` modes, the wall clock on both hardware modes.
+`mode` values: `sim_px4` | `sim_isaac` | `sim_crazyflie` | `hardware_px4` | `hardware_crazyflie`. Leave `mode` unset to auto-pick: a `*_isaac` config uses `sim_isaac`, `crazyflie` uses `sim_crazyflie`, and other configs use `sim_px4`. Pass `mode:=` to override. Simulation modes use the active simulator's `/clock`; hardware modes use wall time. The Isaac launcher runs separately; see the [Isaac guide](docs/isaac_sim.md).
 
 ### Logging
 
@@ -262,11 +341,12 @@ Two consumers need odometry — 1. **map building + trajectory server**, and 2. 
 | Mode | Map + traj server | Controller |
 |---|---|---|
 | `sim_px4` (x500) | Gazebo ground truth | PX4 EKF2 (`/odom` via `px4_odom_node`) |
+| `sim_isaac` (x500) | Isaac ground truth (`/isaac/x500/odometry_world`) | Isaac ground truth (`/isaac/x500/odometry`) |
 | `sim_px4` (crazyflie) | Gazebo ground truth | Gazebo ground truth |
 | `sim_crazyflie` (crazyflie) | Gazebo ground truth | Gazebo ground truth |
 | `hardware_crazyflie` | firmware estimate (`/crazyflie_0/odom`) | same, relayed to `/odom` by `cf_odom_node` |
 
-**Why ground truth in sim:** PX4 EKF2 initializes heading from the (non-zero) simulated magnetic field, so feeding it to map building would rotate the initial map. Map building always uses Gazebo ground truth in sim; the Crazyflie's controller_manager runs on ground truth too (`controller_use_gazebo_odom: true`), while the x500 *controller_manager* runs on EKF2 (`controller_use_gazebo_odom: false`) due to slightly better performance.
+**Why ground truth in sim:** PX4 EKF2 initializes heading from the (non-zero) simulated magnetic field, so feeding it to map building would rotate the initial map. The simulation configurations use their simulator's ground truth for mapping. The Crazyflie controller and the Isaac X500 controller also use ground truth (`controller_use_gazebo_odom: true`); the Gazebo X500 controller uses EKF2 (`controller_use_gazebo_odom: false`). The parameter name is historical and also selects Isaac odometry in `x500_isaac.yaml`.
 
 ### Agent mass
 
@@ -293,7 +373,7 @@ multiranger_deck: true    # +2.3 g
 | Value | Controller | Modes | Hover point |
 |---|---|---|---|
 | `"mpc"` | ICON `controller_manager` → `/ctrl_cmd/thrust_omega` | all | `init_hover_pos_and_yaw` |
-| `"px4_position"` | PX4 position controller ← `/position_cmd` | `*_px4` | `traj_server/init_x/y/z` |
+| `"px4_position"` | PX4 position controller ← `/position_cmd` | `sim_px4`, `sim_isaac`, `hardware_px4` | `traj_server/init_x/y/z` |
 | `"cf_mellinger"` | Crazyflie Mellinger ← `cmd_full_state` | `*_crazyflie` | `init_hover_pos_and_yaw` |
 
 In `"px4_position"` PX4 flies the takeoff to the hover point (`px4_command_node` holds that setpoint at 5 Hz until exploration takes over).
