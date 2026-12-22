@@ -1,4 +1,6 @@
-> The newer [stable-contact and return task](isaac_lab_contact_return.md) adds a stationary hold and return-to-start phase. This document describes the earlier contact-only task.
+> **Historical task:** This page describes the earlier contact-only task. The
+> current recommended run is the [probe-equipped contact-and-return policy](isaac_lab_probe.md),
+> documented in the [current architecture and policy report](ICON_probe_policy_architecture.pdf).
 
 # ICON drone-arm screw-contact task
 

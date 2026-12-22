@@ -12,6 +12,12 @@ evaluating the CAD drone-arm system. See [Isaac simulation and probe policy](#is
 
 ## Isaac simulation and probe policy
 
+**Current recommended run:** the probe-equipped `probe_return_v1` policy,
+stored at [`simulation/isaac_lab/checkpoints/probe_return_v1/model.pt`](simulation/isaac_lab/checkpoints/probe_return_v1/model.pt).
+Use the replay and evaluation commands below. The older `screw_contact_v1`
+and `contact_return_v1` checkpoints, videos and reports describe earlier
+geometry and tasks; they are retained for reference and are not the current run.
+
 The Isaac Lab task uses the Onshape-derived ICON drone, its NUC, a single
 revolute arm and a probe, with a screw-sized target on a vertical wall. The
 packaged policy aligns the arm, holds stable contact for one second, returns
@@ -28,8 +34,9 @@ whole batch was 6.16 N, above the provisional 3 N upper limit for a qualifying
 hold. Faster peaks may be missed at the 50 Hz sampling rate.
 
 [Watch the probe contact-and-return run](artifacts/probe_policy/ICON_probe_contact_return.mp4) ·
+[Current architecture and policy report (PDF)](docs/ICON_probe_policy_architecture.pdf) ·
 [Probe model, training and evaluation guide](docs/isaac_lab_probe.md) ·
-[Stable-contact task details](docs/isaac_lab_contact_return.md)
+[Earlier stable-contact task](docs/isaac_lab_contact_return.md)
 
 The probe's mass, center of mass and inertia have not been added. Its inferred
 contact face uses a spherical collision proxy, and its housing is visual only.

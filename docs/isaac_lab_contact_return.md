@@ -1,5 +1,10 @@
 # Stable contact and return task
 
+> **Historical task:** This page, its checkpoint and its PDF describe the
+> earlier arm geometry without the current probe. For the latest recommended
+> probe-equipped policy, see the [probe guide](isaac_lab_probe.md) and
+> [architecture and policy report](ICON_probe_policy_architecture.pdf).
+
 This task extends the original contact-only simulation. The drone approaches
 the screw, holds contact while remaining steady, returns to the exact position
 at which the episode started and settles into a hover. The original task and

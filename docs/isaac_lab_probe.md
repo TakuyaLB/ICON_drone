@@ -1,5 +1,13 @@
 # Probe-equipped ICON model
 
+**Current recommended run:** `probe_return_v1`, the probe-equipped stable
+contact-and-return policy. Its checkpoint is
+[`model.pt`](../simulation/isaac_lab/checkpoints/probe_return_v1/model.pt), its
+recording is [here](../artifacts/probe_policy/ICON_probe_contact_return.mp4),
+and the [architecture and policy report](ICON_probe_policy_architecture.pdf)
+describes the current setup. The earlier contact-only and contact-return
+checkpoints and their PDFs are historical, pre-probe results.
+
 The `ICON_with_probe.step` export adds the probe assembly and contains an arm
 in a different pose and with different visible dimensions from the earlier
 export. The probe-equipped Isaac Lab task is separate from the prior

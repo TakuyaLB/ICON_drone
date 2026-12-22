@@ -1,0 +1,91 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,amsmath,booktabs,graphicx,float,xcolor,tikz,listings,hyperref,geometry}
+\usetikzlibrary{arrows.meta,positioning}
+\geometry{margin=22mm}
+\definecolor{navy}{HTML}{13365A}\definecolor{teal}{HTML}{087C83}
+\hypersetup{colorlinks=true,linkcolor=navy,urlcolor=teal}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,frame=single}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}\setlength{\emergencystretch}{3em}
+\begin{document}
+{\Large\color{teal}\bfseries ICON / ISAAC LAB}\par\vspace{3mm}
+{\Huge\color{navy}\bfseries Probe Contact and Return}\par\vspace{3mm}
+{\large Current simulation architecture, policy and evaluation}\par\vspace{2mm}
+{\small Current packaged run: \texttt{probe\_return\_v1} \quad | \quad 22 December 2026}\par\vspace{4mm}
+\includegraphics[width=\textwidth]{artifacts/probe_policy/contact_preview.png}
+\textbf{Purpose.} The probe-equipped drone approaches a screw-sized target, holds steady contact for one second, then returns to its episode-start position and settles. This report describes the latest packaged policy and its simulation assumptions. The earlier contact-only and pre-probe return reports are historical and describe different tasks and geometry.
+\newpage
+\tableofcontents
+\newpage
+\section{What to run}
+The recommended checkpoint is \path{simulation/isaac_lab/checkpoints/probe_return_v1/model.pt}. Its task settings and measured evaluations are in the same directory, in \path{task_parameters.json} and \path{evaluation.json}. The matching recording is \path{artifacts/probe_policy/ICON_probe_contact_return.mp4}. The step-by-step setup is in \path{docs/isaac_lab_probe.md} and the repository README. The \texttt{screw\_contact\_v1} and \texttt{contact\_return\_v1} checkpoints are earlier runs and should not be confused with this probe-equipped policy.
+
+This is a simulation experiment, not a demonstrated physical flight controller. The current task uses an idealized contact-force measurement for attitude compensation and for judging contact. Probe mass and inertia, contact compliance, real sensing, and low-level flight-controller behavior remain to be established.
+\section{System architecture}
+\begin{center}
+\begin{tikzpicture}[node distance=5mm, every node/.style={font=\small}, block/.style={draw=navy,rounded corners,align=center,minimum width=110mm,minimum height=9mm}, arrow/.style={-Latex,thick,draw=teal}]
+\node[block] (obs) {Simulated drone, arm, target and contact state};
+\node[block,below=of obs] (policy) {Observation assembly and normalized neural policy};
+\node[block,below=of policy] (action) {Velocity, yaw-rate and arm-position commands};
+\node[block,below=of action] (ctrl) {Simulated velocity/attitude controller and servo model};
+\node[block,below=of ctrl] (phys) {Rotor allocation, motor dynamics and PhysX articulation};
+\draw[arrow] (obs)--(policy); \draw[arrow] (policy)--(action); \draw[arrow] (action)--(ctrl); \draw[arrow] (ctrl)--(phys);
+\draw[arrow] (phys.east) -- ++(1,0) |- (obs.east);
+\end{tikzpicture}
+\end{center}
+Each Isaac Lab environment contains a copy of the articulated CAD-derived vehicle, a fixed wall and a cylindrical target. A task step gathers state, applies the policy's five commands, advances physics and evaluates task progress and reward. Many environments run in parallel on the GPU during training and evaluation. Physics runs at 250 Hz; actions and reward update every five physics steps, or 50 Hz.
+
+This is a separate path from the Isaac Sim + Pegasus + PX4 SITL launcher. The Lab experiments do not run PX4 or INDI for each environment. They use the simulated controller described below; its behavior must not be assumed to transfer to the eventual physical controller.
+\section{Model and contact geometry}
+The vehicle is the Onshape-derived drone with the NUC and one revolute arm. The newer STEP export supplies the probe and moving-arm visuals; zero arm angle corresponds to the new exported pose, approximately 22.5 degrees downward. The inferred probe contact point in the arm joint frame is approximately $(0.23902,\,0.023125,\,-0.10066)$ m with outward axis $(0.92388,\,0,\,-0.38268)$. These are geometry-based estimates, not verified probe specifications.
+
+The tip uses a 4.5 mm radius collision sphere and the rest of the housing is visual only; the arm has a simplified box collider. The target is a fixed cylinder of 5 mm radius, representing a screw-sized head on a vertical wall. Contact stiffness, friction, and the exact active face have not been calibrated. The model retains the previous mass, center of mass and inertia values: no mass or inertia was added for the probe. Consequently the geometry is newer than the physical parameters.
+\section{Policy and control}
+\subsection{Observations and outputs}
+The policy receives 28 values: body-frame linear and angular velocity (six), projected gravity (three), target and tip positions relative to the body (six), arm joint position and velocity (two), servo target (one), four motor states, start position relative to the body (three), return-phase flag (one), and contact and return hold progress (two). The policy therefore has access to simulator-derived state and progress; it is not a vision policy and the equivalent real-world state estimation and contact sensing still need to be designed.
+
+The actor and critic are separate neural networks with two 128-unit hidden layers and ELU activations. Observations are normalized. The actor emits five normalized actions: heading-frame forward and lateral velocity, vertical velocity, yaw rate, and arm position. Commands are bounded and converted to the simulator's velocity and servo targets. The position interface includes quantization and a rate limit inspired by an LX-16A servo; the simulated actuator is an approximation, not a verified servo model.
+\subsection{Simulated low-level control}
+A velocity loop produces an acceleration request, which defines desired attitude and collective thrust. An attitude loop produces torque; rotor allocation converts the requested wrench into four nonnegative thrusts with motor lag. The controller also compensates the moving combined center of mass. A filtered \emph{simulated} screw contact force and the known contact location are used to estimate its moment and command a counteracting torque. The filter has a 20 ms time constant.
+
+This contact compensation is an idealized feedback path, as are the simulator state inputs. A real system would require an appropriate contact-force sensor or disturbance estimator, validated state estimates and a separately tuned controller. The use of rotor and servo dynamics in simulation does not establish that this controller can be implemented unchanged on the real aircraft.
+\section{Task, reward and phase logic}
+The episode starts with a recorded body position and a fixed target. During approach and contact, a continuous hold only advances while the tip is close and aligned, the force is in the provisional band, and the vehicle is sufficiently steady. After the hold completes, the phase switches to return. A separate timer then counts a steady hover near the recorded starting position. Either timer resets when its conditions are broken.
+\begin{center}\begin{tabular}{@{}lll@{}}\toprule
+Criterion & Contact & Return \\\midrule
+Continuous duration & 1 s & 1 s \\
+Normal force & 0.2--3 N & no force requirement \\
+Position & tip within 12 mm of target & body within 60 mm of start \\
+Tip alignment & within 25 degrees of target normal & not checked \\
+Linear / angular speed & at most 0.06 m/s / 0.20 rad/s & same \\
+Tilt & at most 5 degrees & same \\\bottomrule\end{tabular}\end{center}
+A 30 s timeout, broad altitude or tilt bounds, or sampled normal force over 10 N terminates an episode. The 3 N limit is a \emph{qualifying-hold} criterion, not a hard limit for the approach. All task thresholds are provisional.
+
+The reward encourages progress to the tip target, qualifying contact, return to home and a settled return. It penalizes action magnitude, excess normal force, body motion and tilt. During a valid contact hold it also penalizes displacement from the body position at the beginning of that hold. The motion cost combines speed $v$, angular speed $\omega$ and body tilt $\theta$:
+\[ C_{motion}=3\lVert v\rVert^2+0.7\lVert\omega\rVert^2+12(1-\cos\theta). \]
+The approach weights motion more heavily near the target; bonuses mark completed contact and return. Failure receives a penalty. Implementation details are in \path{simulation/isaac_lab/icon_tasks/return_env.py}.
+\section{Training and evaluation}
+The policy was seeded with 20 rounds of contact-weighted supervised imitation of a pose-based reference, including student rollouts, then fine-tuned for 20 conservative PPO iterations in 64 environments. PPO used a 0.002 initial action-noise setting, a $10^{-8}$ learning rate and frozen observation normalization. The demonstrator aligns the probe using an arm target; it does not read force to issue velocity commands. The simulator controller and task phase checks do use contact force. Training parameters are recorded with the checkpoint; earlier arm-geometry weights should not be substituted.
+
+\begin{center}\begin{tabular}{@{}lrrrr@{}}\toprule
+Evaluation & Episodes & Successes & Max hold tilt & Max return error \\\midrule
+Seed 123 & 16 & 16 & 1.36$^\circ$ & 0.99 cm \\
+Seed 789 & 64 & 64 & 1.37$^\circ$ & 1.11 cm \\\bottomrule\end{tabular}\end{center}
+In the 64-episode batch, the maximum sampled speed during valid holds was 1.58 cm/s and the largest displacement from the beginning of a valid hold was 1.64 mm. The largest sampled normal force anywhere in the batch was 6.16 N, above the hold band's 3 N upper bound. Metrics were sampled at 50 Hz, so faster force and motion peaks may be missed. The full recorded episode completed in 14.8 s of simulated time, with approximately 4.7 mm final position error; its video telemetry is sampled at 25 Hz.
+
+The tests used a fixed target and small randomized horizontal start offsets; they do not establish robustness to different targets, probe masses, sensing errors, disturbances or real hardware. The exact active probe face, desired force, hold duration and return requirements still need confirmation.
+\section{Reproduce and extend}
+After setting up the local Isaac Lab dependencies as documented in the README, replay the packaged policy:
+\begin{lstlisting}
+bash simulation/isaac_lab/run.sh probe_play.py --device cuda:0 \
+  --checkpoint simulation/isaac_lab/checkpoints/probe_return_v1/model.pt
+\end{lstlisting}
+Re-evaluate the 64-environment scenario:
+\begin{lstlisting}
+bash simulation/isaac_lab/run.sh probe_evaluate.py --headless --device cuda:0 \
+  --num_envs 64 --seed 789 \
+  --checkpoint simulation/isaac_lab/checkpoints/probe_return_v1/model.pt
+\end{lstlisting}
+The probe asset and task are in \path{probe_asset.py} and \path{icon_tasks/probe_env.py}; shared physics and the policy interface are in \path{icon_tasks/env.py}; hold logic and reward are in \path{icon_tasks/return_env.py}; network and PPO configuration are in \path{icon_tasks/agents.py}. These paths are under \path{simulation/isaac_lab/}. The training and evaluation commands, model assumptions and linked artifacts are maintained in \path{docs/isaac_lab_probe.md}. Re-evaluate or retrain after physical parameters, sensor assumptions or task criteria change.
+\end{document}
